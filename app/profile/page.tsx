@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import PageHeader from "@/components/PageHeader";
 import Card from "@/components/Card";
+import AccountCard from "@/components/auth/AccountCard";
 
 export const metadata: Metadata = { title: "Profile & Settings" };
 
@@ -10,9 +11,7 @@ export default function ProfilePage() {
     <>
       <PageHeader title="Profile & Settings" description="Your account, fitness profile, and preferences." />
       <div className="card-grid">
-        <Card title="Account" placeholder>
-          <p>Sign in / sign out and synced data (Supabase, in a later stage).</p>
-        </Card>
+        <AccountCard />
         <Card title="Fitness profile" placeholder>
           <p>Height, weight, experience levels per activity, and available equipment.</p>
         </Card>

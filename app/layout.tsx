@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
-import AppShell from "@/components/AppShell";
+import { AuthProvider } from "@/components/auth/AuthProvider";
+import AuthGate from "@/components/auth/AuthGate";
 import { APP_NAME, APP_TAGLINE } from "@/lib/navigation";
 import "./globals.css";
 
@@ -24,7 +25,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={geistSans.variable}>
       <body>
-        <AppShell>{children}</AppShell>
+        {/* AuthProvider tracks who is signed in; AuthGate shows the login page
+            or the app shell (navigation) depending on that. */}
+        <AuthProvider>
+          <AuthGate>{children}</AuthGate>
+        </AuthProvider>
       </body>
     </html>
   );

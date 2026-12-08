@@ -17,7 +17,13 @@ Other commands: `npm run build` (production build check), `npm run lint`.
 
 - **Next.js (App Router) + React + TypeScript**: each folder in `app/` is a page/URL.
 - **Plain CSS** with variables in `app/globals.css` (palette and dark mode will be swapped there).
-- **Planned:** Supabase for accounts and database (not connected yet).
+- **Supabase** for accounts (email/password) and the database.
+
+## First-time setup
+
+1. Copy `.env.example` to `.env.local` and fill in your Supabase project URL and publishable key.
+2. In Supabase → SQL Editor, run `supabase/schema.sql` (safe to re-run).
+3. Optional for personal use: Supabase → Authentication → Sign In / Providers → Email → turn off "Confirm email".
 
 ## Project structure
 
@@ -32,7 +38,11 @@ app/
   challenge/        Challenge (optional)
   progress/         Progress
   profile/          Profile & settings (opened from header icon)
+  login/            Sign in / create account (no navigation)
 components/
+  auth/             AuthProvider (who is signed in), AuthGate (login redirect), LoginForm, AccountCard
+  habits/           HabitsManager (Habits page logic), HabitForm
+  ui/               Small reusable controls (SegmentedControl)
   AppShell.tsx      Header + navigation + content frame
   MainNav.tsx       Main nav (sidebar on desktop, bottom bar on mobile)
   PageHeader.tsx    Page title + description
@@ -40,15 +50,17 @@ components/
   Icon.tsx          Inline SVG icons
 lib/
   navigation.ts     Nav items, app name, tagline (single source of truth)
+  supabase.ts       The Supabase client
+  types.ts          Shared data shapes (mirror the database tables)
+  habits.ts         Habit presets, validation, goal wording
+  data/habits.ts    All habit database reads/writes (pages never call Supabase directly)
+supabase/
+  schema.sql        Database tables + Row Level Security rules
 ```
-
-Planned additions (not created yet):
-
-- `lib/types.ts`: shared data shapes (Habit, HabitLog, Workout, ...)
-- `lib/supabase.ts`: Supabase client
-- `lib/data/`: functions that read/write data, so pages never talk to the database directly
 
 ## Status
 
-Stage 1 (foundation): layout, navigation, and placeholder pages only.
+- Stage 1: layout, navigation, placeholder pages.
+- Stage 2: email/password login; Habits page (create, edit, archive, restore, delete).
+
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.
