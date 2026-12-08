@@ -87,3 +87,64 @@ drop policy if exists "Users can delete their own habits" on public.habits;
 create policy "Users can delete their own habits"
   on public.habits for delete to authenticated
   using ((select auth.uid()) = user_id);
+
+
+-- ---------------------------------------------------------------------------
+-- habit_logs (Stage 3)
+-- One row per habit per day. `value` is the day's total:
+--   checkbox habits → 1 = done (unchecking deletes the row)
+--   numeric habits  → the amount (0 is allowed, e.g. "0 drinks" for a max goal)
+-- log_date is the user's LOCAL calendar date, set by the app.
+-- updated_at shows when an entry was last changed (e.g. a past day fixed later).
+-- ---------------------------------------------------------------------------
+create table if not exists public.habit_logs (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid()
+                references auth.users (id) on delete cascade,
+  habit_id    uuid not null references public.habits (id) on delete cascade,
+  log_date    date not null,
+  value       numeric(10, 2) not null default 0 check (value >= 0),
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  -- Only one entry per habit per day (the app updates it instead of adding more).
+  constraint habit_logs_one_per_day unique (habit_id, log_date)
+);
+
+create index if not exists habit_logs_user_date_idx on public.habit_logs (user_id, log_date);
+
+drop trigger if exists habit_logs_set_updated_at on public.habit_logs;
+create trigger habit_logs_set_updated_at
+  before update on public.habit_logs
+  for each row execute function public.set_updated_at();
+
+alter table public.habit_logs enable row level security;
+
+drop policy if exists "Users can read their own logs" on public.habit_logs;
+create policy "Users can read their own logs"
+  on public.habit_logs for select to authenticated
+  using ((select auth.uid()) = user_id);
+
+-- Adding/changing a log also requires the habit itself to belong to the user.
+drop policy if exists "Users can add logs to their own habits" on public.habit_logs;
+create policy "Users can add logs to their own habits"
+  on public.habit_logs for insert to authenticated
+  with check (
+    (select auth.uid()) = user_id
+    and exists (select 1 from public.habits h
+                where h.id = habit_id and h.user_id = (select auth.uid()))
+  );
+
+drop policy if exists "Users can update their own logs" on public.habit_logs;
+create policy "Users can update their own logs"
+  on public.habit_logs for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check (
+    (select auth.uid()) = user_id
+    and exists (select 1 from public.habits h
+                where h.id = habit_id and h.user_id = (select auth.uid()))
+  );
+
+drop policy if exists "Users can delete their own logs" on public.habit_logs;
+create policy "Users can delete their own logs"
+  on public.habit_logs for delete to authenticated
+  using ((select auth.uid()) = user_id);

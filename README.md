@@ -42,6 +42,7 @@ app/
 components/
   auth/             AuthProvider (who is signed in), AuthGate (login redirect), LoginForm, AccountCard
   habits/           HabitsManager (Habits page logic), HabitForm
+  today/            TodayHabits (logging section), HabitLogRow, DateSwitcher
   ui/               Small reusable controls (SegmentedControl)
   AppShell.tsx      Header + navigation + content frame
   MainNav.tsx       Main nav (sidebar on desktop, bottom bar on mobile)
@@ -53,7 +54,10 @@ lib/
   supabase.ts       The Supabase client
   types.ts          Shared data shapes (mirror the database tables)
   habits.ts         Habit presets, validation, goal wording
+  dates.ts          Local-date helpers ("YYYY-MM-DD" keys, Monday–Sunday weeks)
+  progress.ts       Habit progress/status (goal met, within/over limit, ...)
   data/habits.ts    All habit database reads/writes (pages never call Supabase directly)
+  data/logs.ts      Habit log reads/writes (one entry per habit per day)
 supabase/
   schema.sql        Database tables + Row Level Security rules
 ```
@@ -62,5 +66,6 @@ supabase/
 
 - Stage 1: layout, navigation, placeholder pages.
 - Stage 2: email/password login; Habits page (create, edit, archive, restore, delete).
+- Stage 3: Today page habit logging (checkbox, amounts, weekly totals, min/max goals), past-day arrows.
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.

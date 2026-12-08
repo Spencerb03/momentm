@@ -1,0 +1,167 @@
+"use client";
+// One habit on the Today page: shows progress and lets the user log it.
+// - Checkbox habits: one tap marks the day done / not done.
+// - Amount habits: "Add" adds to the day's total; "Set" replaces the total.
+
+import { useState } from "react";
+import { categoryLabel } from "@/lib/habits";
+import { formatTimestamp, toDateKey } from "@/lib/dates";
+import { formatAmount, habitProgress, type ProgressStatus } from "@/lib/progress";
+import type { Habit, HabitLog } from "@/lib/types";
+
+const STATUS_TEXT: Record<ProgressStatus, string> = {
+  done: "Goal met",
+  in_progress: "In progress",
+  not_started: "Not logged",
+  within_limit: "Within limit",
+  over_limit: "Over limit",
+};
+
+export default function HabitLogRow({
+  habit,
+  log,
+  weekTotal,
+  onChange,
+}: {
+  habit: Habit;
+  log: HabitLog | undefined;
+  weekTotal: number;
+  /** New value for the selected day, or null to remove the day's entry. */
+  onChange: (value: number | null) => Promise<void>;
+}) {
+  const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const dayValue = log ? log.value : null;
+  const progress = habitProgress(habit, dayValue, weekTotal);
+  const isCheckbox = habit.tracking_type === "checkbox";
+  const isWeekly = habit.frequency === "weekly";
+  const unit = habit.unit ? ` ${habit.unit}` : "";
+
+  // Show when an entry was changed on a later day than the day it belongs to.
+  const editedLater = log && toDateKey(new Date(log.updated_at)) !== log.log_date;
+
+  async function save(value: number | null) {
+    setError("");
+    setBusy(true);
+    try {
+      await onChange(value);
+      setAmount("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't save.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const typed = Number(amount);
+  const amountValid = amount.trim() !== "" && Number.isFinite(typed) && typed >= 0;
+
+  const checked = isCheckbox && dayValue !== null && dayValue > 0;
+
+  return (
+    <li className={`log-row status-${progress.status}`}>
+      <div className="log-main">
+        {isCheckbox && (
+          <button
+            type="button"
+            className={checked ? "check-button checked" : "check-button"}
+            aria-pressed={checked}
+            aria-label={checked ? `Mark ${habit.name} not done` : `Mark ${habit.name} done`}
+            disabled={busy}
+            onClick={() => save(checked ? null : 1)}
+          >
+            {checked ? "✓" : ""}
+          </button>
+        )}
+
+        <div className="log-info">
+          <span className="habit-name">{habit.name}</span>
+          <span className="muted small">
+            {categoryLabel(habit.category)}
+            {" · "}
+            {isCheckbox && !isWeekly
+              ? checked
+                ? "Done"
+                : "Not done"
+              : `${formatAmount(progress.current)} / ${formatAmount(progress.target)}${
+                  isCheckbox ? "" : unit
+                }${isWeekly ? " this week" : ""}`}
+          </span>
+        </div>
+
+        {!(isCheckbox && !isWeekly) && (
+          <span className={`status-pill pill-${progress.status}`}>{STATUS_TEXT[progress.status]}</span>
+        )}
+      </div>
+
+      {!(isCheckbox && !isWeekly) && (
+        <div className="progress-bar" aria-hidden="true">
+          <span style={{ width: `${Math.round(progress.fraction * 100)}%` }} />
+        </div>
+      )}
+
+      {!isCheckbox && (
+        <form
+          className="log-amount"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (amountValid) save((dayValue ?? 0) + typed);
+          }}
+        >
+          <input
+            className="input"
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="any"
+            placeholder={habit.unit ?? "Amount"}
+            aria-label={`Amount for ${habit.name}`}
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+          <button type="submit" className="btn btn-primary btn-small" disabled={busy || !amountValid}>
+            Add
+          </button>
+          <button
+            type="button"
+            className="btn btn-small"
+            disabled={busy || !amountValid}
+            onClick={() => save(typed)}
+            title="Replace the day's total with this amount"
+          >
+            Set total
+          </button>
+          {dayValue !== null && (
+            <button
+              type="button"
+              className="btn btn-small"
+              disabled={busy}
+              onClick={() => save(null)}
+              title="Remove this day's entry (back to “Not logged”)"
+            >
+              Clear
+            </button>
+          )}
+          {isWeekly && dayValue !== null && (
+            <span className="muted small">
+              Logged this day: {formatAmount(dayValue)}
+              {unit}
+            </span>
+          )}
+        </form>
+      )}
+
+      {(editedLater || error) && (
+        <p className="log-footnote small">
+          {error ? (
+            <span className="error-text">{error}</span>
+          ) : (
+            <span className="muted">Edited {formatTimestamp(log!.updated_at)}</span>
+          )}
+        </p>
+      )}
+    </li>
+  );
+}

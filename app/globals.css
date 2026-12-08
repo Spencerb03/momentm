@@ -14,6 +14,8 @@
   --color-border: #e2e5ea;
   --color-accent: #2563eb;
   --color-accent-soft: #e8efff;
+  --color-success: #1e8e3e;
+  --color-success-soft: #e6f4ea;
   --color-danger: #c62828;
   --color-danger-soft: #fdecec;
 
@@ -570,4 +572,149 @@ ul {
 
 .archived > p {
   margin-bottom: var(--space-2);
+}
+
+/* ---------- Today: habit logging ---------- */
+
+.btn-icon {
+  width: 40px;
+  padding: 0;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.date-switcher {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.date-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 150px;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.log-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.log-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.log-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.log-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.check-button {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid var(--color-border);
+  background: var(--color-surface);
+  color: #fff;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.check-button:hover {
+  border-color: var(--color-success);
+}
+
+.check-button.checked {
+  background: var(--color-success);
+  border-color: var(--color-success);
+}
+
+.status-pill {
+  flex-shrink: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+}
+
+.pill-done,
+.pill-within_limit {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.pill-in_progress {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.pill-over_limit {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.progress-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-bg);
+  overflow: hidden;
+}
+
+.progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+  transition: width 0.2s ease;
+}
+
+.status-done .progress-bar span,
+.status-within_limit .progress-bar span {
+  background: var(--color-success);
+}
+
+.status-over_limit .progress-bar span {
+  background: var(--color-danger);
+}
+
+.log-amount {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.log-amount .input {
+  width: 110px;
+  min-height: 36px;
+}
+
+.log-footnote {
+  margin-top: calc(-1 * var(--space-1));
+}
+
+.error-text {
+  color: var(--color-danger);
 }

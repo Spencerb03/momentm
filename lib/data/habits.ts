@@ -7,6 +7,9 @@ import { supabase } from "@/lib/supabase";
 import type { Habit, HabitInput } from "@/lib/types";
 import { normalizeHabit } from "@/lib/habits";
 
+// Postgres "numeric" can arrive as a string; make sure math works on numbers.
+const toHabit = (row: Habit): Habit => ({ ...row, target: Number(row.target) });
+
 function db() {
   if (!supabase) throw new Error("Supabase is not configured.");
   return supabase;
@@ -19,7 +22,7 @@ export async function listHabits(): Promise<Habit[]> {
     .select("*")
     .order("created_at", { ascending: true });
   if (error) throw new Error(error.message);
-  return data as Habit[];
+  return (data as Habit[]).map(toHabit);
 }
 
 export async function createHabit(input: HabitInput): Promise<Habit> {
@@ -29,7 +32,7 @@ export async function createHabit(input: HabitInput): Promise<Habit> {
     .select()
     .single();
   if (error) throw new Error(error.message);
-  return data as Habit;
+  return toHabit(data as Habit);
 }
 
 export async function updateHabit(id: string, input: HabitInput): Promise<Habit> {
@@ -58,5 +61,5 @@ async function patchHabit(id: string, changes: Partial<Habit>): Promise<Habit> {
     .select()
     .single();
   if (error) throw new Error(error.message);
-  return data as Habit;
+  return toHabit(data as Habit);
 }
