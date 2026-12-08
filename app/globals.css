@@ -1,0 +1,275 @@
+/* ==========================================================================
+   MOMENTM global styles
+   --------------------------------------------------------------------------
+   All colors/sizes are CSS variables. The palette is temporary (neutral +
+   one accent). Dark mode later = add a second set of these variables, e.g.
+   under :root[data-theme="dark"], without touching component styles.
+   ========================================================================== */
+
+:root {
+  --color-bg: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-text: #1a1d23;
+  --color-text-muted: #5f6672;
+  --color-border: #e2e5ea;
+  --color-accent: #2563eb;
+  --color-accent-soft: #e8efff;
+
+  --radius: 12px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --header-height: 60px;
+  --bottom-nav-height: 64px;
+  --sidebar-width: 220px;
+
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* ---------- Base ---------- */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+ul {
+  list-style: none;
+}
+
+/* ---------- App shell (mobile first) ---------- */
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  height: var(--header-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-4);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.brand-name {
+  font-weight: 800;
+  font-size: 1.2rem;
+  letter-spacing: 0.08em;
+}
+
+.brand-tagline {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.profile-button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border);
+}
+
+.profile-button:hover {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+/* Main nav: fixed bottom tab bar on phones */
+.main-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  height: var(--bottom-nav-height);
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.main-nav ul {
+  display: flex;
+  height: 100%;
+}
+
+.main-nav li {
+  flex: 1;
+}
+
+.nav-link {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 0.7rem;
+  color: var(--color-text-muted);
+}
+
+.nav-link:hover {
+  color: var(--color-text);
+}
+
+.nav-link.active {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.app-content {
+  padding: var(--space-4);
+  /* leave room so the bottom bar never covers content */
+  padding-bottom: calc(var(--bottom-nav-height) + var(--space-6));
+  max-width: 960px;
+}
+
+/* ---------- Desktop / tablet: sidebar layout ---------- */
+
+@media (min-width: 768px) {
+  .app-header {
+    padding: 0 var(--space-6);
+  }
+
+  .main-nav {
+    position: fixed;
+    top: var(--header-height);
+    bottom: 0;
+    left: 0;
+    right: auto;
+    width: var(--sidebar-width);
+    height: auto;
+    border-top: none;
+    border-right: 1px solid var(--color-border);
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .main-nav ul {
+    flex-direction: column;
+    gap: var(--space-1);
+    height: auto;
+  }
+
+  .nav-link {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: 8px;
+    font-size: 0.95rem;
+  }
+
+  .nav-link:hover {
+    background: var(--color-bg);
+  }
+
+  .nav-link.active {
+    background: var(--color-accent-soft);
+  }
+
+  .app-content {
+    margin-left: var(--sidebar-width);
+    padding: var(--space-8);
+  }
+}
+
+/* ---------- Reusable page pieces ---------- */
+
+.page-header {
+  margin-bottom: var(--space-6);
+}
+
+.page-header h1 {
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.page-header p {
+  color: var(--color-text-muted);
+}
+
+.card-grid {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 1024px) {
+  .card-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.card-header h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.card-body {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+/* Placeholder cards: dashed border = "not built yet" */
+.card-placeholder {
+  border-style: dashed;
+  background: transparent;
+}
+
+.badge {
+  flex-shrink: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
