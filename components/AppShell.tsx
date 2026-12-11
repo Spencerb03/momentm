@@ -2,7 +2,7 @@
 // main navigation (sidebar on desktop, bottom bar on mobile), and content area.
 
 import Link from "next/link";
-import { APP_NAME, APP_TAGLINE, PROFILE_HREF } from "@/lib/navigation";
+import { APP_CREDIT, APP_NAME, APP_TAGLINE, PROFILE_HREF } from "@/lib/navigation";
 import MainNav from "./MainNav";
 import Icon from "./Icon";
 
@@ -21,7 +21,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       <MainNav />
 
-      <main className="app-content">{children}</main>
+      <main className="app-content">
+        {children}
+        <footer className="app-footer">{APP_CREDIT}</footer>
+      </main>
     </div>
   );
 }

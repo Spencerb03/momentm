@@ -43,6 +43,7 @@ components/
   auth/             AuthProvider (who is signed in), AuthGate (login redirect), LoginForm, AccountCard
   habits/           HabitsManager (Habits page logic), HabitForm
   today/            TodayHabits (logging section), HabitLogRow, DateSwitcher
+  workouts/         WorkoutsManager (log + history), WorkoutForm
   ui/               Small reusable controls (SegmentedControl)
   AppShell.tsx      Header + navigation + content frame
   MainNav.tsx       Main nav (sidebar on desktop, bottom bar on mobile)
@@ -58,6 +59,8 @@ lib/
   progress.ts       Habit progress/status (goal met, within/over limit, ...)
   data/habits.ts    All habit database reads/writes (pages never call Supabase directly)
   data/logs.ts      Habit log reads/writes (one entry per habit per day)
+  workouts.ts       Workout activities, validation, display helpers
+  data/workouts.ts  Workout reads/writes
 supabase/
   schema.sql        Database tables + Row Level Security rules
 ```
@@ -67,5 +70,6 @@ supabase/
 - Stage 1: layout, navigation, placeholder pages.
 - Stage 2: email/password login; Habits page (create, edit, archive, restore, delete).
 - Stage 3: Today page habit logging (checkbox, amounts, weekly totals, min/max goals), past-day arrows.
+- Stage 4: workout logging (swim/walk/run/cycle/strength) with history, edit, delete; "Made for MIS325" footer.
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.

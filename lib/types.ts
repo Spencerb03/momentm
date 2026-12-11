@@ -37,3 +37,27 @@ export type HabitInput = Pick<
   Habit,
   "name" | "category" | "tracking_type" | "goal_direction" | "target" | "unit" | "frequency"
 >;
+
+export type Activity = "swim" | "walk" | "run" | "cycle" | "strength";
+export type DistanceUnit = "mi" | "km" | "yd" | "m";
+export type Setting = "indoor" | "outdoor";
+
+/** A manually logged workout (see workouts in schema.sql). */
+export type Workout = {
+  id: string;
+  user_id: string;
+  workout_date: string; // "YYYY-MM-DD", local date
+  activity: Activity;
+  duration_minutes: number;
+  distance: number | null;
+  distance_unit: DistanceUnit | null;
+  setting: Setting | null;
+  difficulty: number | null; // 1–5
+  enjoyment: number | null; // 1–5
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** The fields a user fills in when logging or editing a workout. */
+export type WorkoutInput = Omit<Workout, "id" | "user_id" | "created_at" | "updated_at">;

@@ -4,7 +4,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { APP_NAME, APP_TAGLINE } from "@/lib/navigation";
+import { APP_CREDIT, APP_NAME, APP_TAGLINE } from "@/lib/navigation";
 import { useAuth } from "./AuthProvider";
 
 type Mode = "signin" | "signup";
@@ -109,6 +109,8 @@ export default function LoginForm() {
           </button>
         </p>
       </section>
+
+      <footer className="app-footer">{APP_CREDIT}</footer>
     </div>
   );
 }

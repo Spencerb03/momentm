@@ -22,3 +22,4 @@ export const PROFILE_HREF = "/profile";
 
 export const APP_NAME = "MOMENTM";
 export const APP_TAGLINE = "Build momentum. Every day.";
+export const APP_CREDIT = "Made for MIS325";

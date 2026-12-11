@@ -148,3 +148,57 @@ drop policy if exists "Users can delete their own logs" on public.habit_logs;
 create policy "Users can delete their own logs"
   on public.habit_logs for delete to authenticated
   using ((select auth.uid()) = user_id);
+
+
+-- ---------------------------------------------------------------------------
+-- workouts (Stage 4)
+-- Manually logged workout sessions. Optional fields are null when not given.
+-- ---------------------------------------------------------------------------
+create table if not exists public.workouts (
+  id                uuid primary key default gen_random_uuid(),
+  user_id           uuid not null default auth.uid()
+                      references auth.users (id) on delete cascade,
+  workout_date      date not null,             -- user's local calendar date
+  activity          text not null check (activity in ('swim', 'walk', 'run', 'cycle', 'strength')),
+  duration_minutes  integer not null check (duration_minutes between 1 and 600),
+  distance          numeric(8, 2) check (distance is null or distance > 0),
+  distance_unit     text check (distance_unit is null or distance_unit in ('mi', 'km', 'yd', 'm')),
+  setting           text check (setting is null or setting in ('indoor', 'outdoor')),
+  difficulty        smallint check (difficulty is null or difficulty between 1 and 5),
+  enjoyment         smallint check (enjoyment is null or enjoyment between 1 and 5),
+  notes             text check (notes is null or char_length(notes) <= 1000),
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+  -- A distance needs a unit (and a unit needs a distance).
+  constraint workouts_distance_has_unit check ((distance is null) = (distance_unit is null))
+);
+
+create index if not exists workouts_user_date_idx on public.workouts (user_id, workout_date desc);
+
+drop trigger if exists workouts_set_updated_at on public.workouts;
+create trigger workouts_set_updated_at
+  before update on public.workouts
+  for each row execute function public.set_updated_at();
+
+alter table public.workouts enable row level security;
+
+drop policy if exists "Users can read their own workouts" on public.workouts;
+create policy "Users can read their own workouts"
+  on public.workouts for select to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can add their own workouts" on public.workouts;
+create policy "Users can add their own workouts"
+  on public.workouts for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can update their own workouts" on public.workouts;
+create policy "Users can update their own workouts"
+  on public.workouts for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can delete their own workouts" on public.workouts;
+create policy "Users can delete their own workouts"
+  on public.workouts for delete to authenticated
+  using ((select auth.uid()) = user_id);
