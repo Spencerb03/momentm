@@ -9,6 +9,7 @@ import DateSwitcher from "./DateSwitcher";
 import HabitLogRow from "./HabitLogRow";
 import ActiveChallengeCard from "./ActiveChallengeCard";
 import JournalCard from "./JournalCard";
+import ScheduledWorkoutsCard from "./ScheduledWorkoutsCard";
 import { listHabits } from "@/lib/data/habits";
 import { clearLog, listLogsBetween, setLogValue } from "@/lib/data/logs";
 import { addDays, toDateKey, todayKey, weekRange } from "@/lib/dates";
@@ -147,6 +148,8 @@ export default function TodayHabits() {
           {renderRows(weekly)}
         </div>
       )}
+
+      <ScheduledWorkoutsCard date={date} workouts={workouts} />
 
       {challengeMsg && <p className="muted small">{challengeMsg}</p>}
       {habits !== null && challenge && (

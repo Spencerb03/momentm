@@ -70,6 +70,7 @@ lib/
   profile.ts        Profile defaults, unit conversions, preferred units, greeting
   theme.ts          Appearance (System / Light / Dark), saved per device
   journal.ts        Journal moods, daily prompt, "Last edited" note
+  schedule.ts       Workout schedule rules (repeating/one-time, done/missed)
 supabase/
   schema.sql        Database tables + Row Level Security rules
 ```
@@ -86,5 +87,6 @@ supabase/
 - Stage 8: habits can count logged workouts (by activity; minutes/hours add time, mi/km/yd/m add converted distance, checkbox habits complete), calculated live on Today, Progress, and linked challenge items; workout favorites with "Log again".
 - Stage 9: Profile & Settings: System/Light/Dark appearance (no flash on load); display name and Today greeting; height/weight; fitness profile (levels, equipment, exercises to avoid) that pre-fills the generator; units (mi/km, yd/m) used by new workouts.
 - Stage 10: daily journal on Today (optional mood, daily writing prompt, edit past days with a "Last edited" note, drafts kept in the browser, delete); Progress shows entries one Monday–Sunday week at a time with arrows and a date picker.
+- Stage 11: weekly workout schedule: repeating plans on chosen weekdays or one-time dates (no days = one time), optional duration/note or start from a favorite; Done/Missed/Planned calculated from logged workouts; Skip a day, Log it (pre-filled), Today card. Header stays fixed while scrolling.
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.

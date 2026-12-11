@@ -5,10 +5,11 @@ import { useEffect, useState } from "react";
 import Card from "@/components/Card";
 import WorkoutForm from "./WorkoutForm";
 import WorkoutGenerator from "./WorkoutGenerator";
+import WeeklySchedule from "./WeeklySchedule";
 import { createWorkout, deleteWorkout, listWorkouts, setFavorite, updateWorkout } from "@/lib/data/workouts";
 import { formatDayLabel, todayKey } from "@/lib/dates";
 import { RATING_LABELS, activityInfo, copyWorkout, describeWorkout, emptyWorkout } from "@/lib/workouts";
-import type { Workout } from "@/lib/types";
+import type { PlannedWorkout, Workout, WorkoutInput } from "@/lib/types";
 
 // "new" = log form, "generate" = generator, "again" = log a favorite again,
 // any other string = id of the workout being edited.
@@ -17,8 +18,11 @@ type Editing = null | "new" | "generate" | "again" | string;
 export default function WorkoutsManager() {
   const [workouts, setWorkouts] = useState<Workout[] | null>(null);
   const [error, setError] = useState("");
-  const [editing, setEditing] = useState<Editing>(null);
-  const [againFrom, setAgainFrom] = useState<Workout | null>(null);
+  const [editing, setEditing] = useState<Editing>(() => (prefillFromUrl() ? "again" : null));
+  // Pre-filled log form (Log again from a favorite, or Log it from the schedule).
+  const [prefill, setPrefill] = useState<{ key: string; title: string; input: WorkoutInput } | null>(() =>
+    prefillFromUrl(),
+  );
   const [starring, setStarring] = useState<string | null>(null);
 
   async function toggleFavorite(w: Workout) {
@@ -38,11 +42,20 @@ export default function WorkoutsManager() {
     }
   }
 
-  const logAgain = (w: Workout) => {
-    setAgainFrom(w);
+  const openPrefill = (key: string, title: string, input: WorkoutInput) => {
+    setPrefill({ key, title, input });
     setEditing("again");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+  const logAgain = (w: Workout) =>
+    openPrefill(w.id, `Log again: ${activityInfo(w.activity).label}`, copyWorkout(w, todayKey()));
+  const logPlanned = (plan: PlannedWorkout, date: string) =>
+    openPrefill(`${plan.id}-${date}`, `Log planned ${activityInfo(plan.activity).label}`, plannedInput(plan.activity, plan.duration_minutes, plan.note, date));
+
+  // Clear ?log=… from the address bar so a reload doesn't reopen the form.
+  useEffect(() => {
+    if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
+  }, []);
 
   useEffect(() => {
     listWorkouts()
@@ -101,17 +114,21 @@ export default function WorkoutsManager() {
             setEditing(null);
           }}
         />
-      ) : editing === "again" && againFrom ? (
+      ) : editing === "again" && prefill ? (
         <WorkoutForm
-          key={againFrom.id}
-          title={`Log again: ${activityInfo(againFrom.activity).label}`}
-          initial={copyWorkout(againFrom, todayKey())}
+          key={prefill.key}
+          title={prefill.title}
+          initial={prefill.input}
           submitLabel="Save workout"
-          onCancel={() => setEditing(null)}
+          onCancel={() => {
+            setEditing(null);
+            setPrefill(null);
+          }}
           onSubmit={async (input) => {
             const saved = await createWorkout(input);
             setWorkouts((list) => sortNewest([...(list ?? []), saved]));
             setEditing(null);
+            setPrefill(null);
           }}
         />
       ) : editing === "generate" ? (
@@ -132,6 +149,8 @@ export default function WorkoutsManager() {
           </button>
         </div>
       )}
+
+      <WeeklySchedule workouts={workouts ?? []} onLog={logPlanned} />
 
       <section>
         <h2 className="group-title">Favorites</h2>
@@ -216,4 +235,29 @@ export default function WorkoutsManager() {
       </section>
     </div>
   );
+}
+
+/** Log form values for a planned workout on `date`. */
+function plannedInput(
+  activity: Workout["activity"],
+  duration: number | null,
+  note: string | null,
+  date: string,
+): WorkoutInput {
+  return { ...emptyWorkout(date), activity, duration_minutes: duration ?? 30, notes: note };
+}
+
+/** Today's "Log it" links here as /workouts?log=run&date=…&duration=…&note=… */
+function prefillFromUrl(): { key: string; title: string; input: WorkoutInput } | null {
+  if (typeof window === "undefined") return null;
+  const q = new URLSearchParams(window.location.search);
+  const activity = q.get("log");
+  const date = q.get("date");
+  if (!activity || !date || !activityInfo(activity as Workout["activity"]) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const duration = Number(q.get("duration"));
+  return {
+    key: "url",
+    title: `Log planned ${activityInfo(activity as Workout["activity"]).label}`,
+    input: plannedInput(activity as Workout["activity"], duration > 0 ? duration : null, q.get("note"), date),
+  };
 }

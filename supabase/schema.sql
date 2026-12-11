@@ -399,3 +399,63 @@ create policy "Users manage their own journal"
   on public.journal_entries for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+
+
+-- ---------------------------------------------------------------------------
+-- Stage 11: weekly workout schedule
+-- planned_workouts: one-time (plan_date) or repeating (weekdays, 0 = Monday
+--   … 6 = Sunday, from start_date on). Done-ness is calculated from logged
+--   workouts, not stored.
+-- planned_workout_skips: a repeating plan skipped on one date.
+-- ---------------------------------------------------------------------------
+create table if not exists public.planned_workouts (
+  id                uuid primary key default gen_random_uuid(),
+  user_id           uuid not null default auth.uid()
+                      references auth.users (id) on delete cascade,
+  activity          text not null check (activity in ('swim', 'walk', 'run', 'cycle', 'strength')),
+  duration_minutes  integer check (duration_minutes is null or duration_minutes between 1 and 600),
+  note              text check (note is null or char_length(note) <= 80),
+  plan_date         date,
+  weekdays          smallint[],
+  start_date        date not null,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+  constraint planned_workouts_one_kind check (
+    (plan_date is not null and weekdays is null)
+    or (plan_date is null and weekdays is not null and cardinality(weekdays) > 0
+        and weekdays <@ array[0, 1, 2, 3, 4, 5, 6]::smallint[])
+  )
+);
+
+drop trigger if exists planned_workouts_set_updated_at on public.planned_workouts;
+create trigger planned_workouts_set_updated_at
+  before update on public.planned_workouts
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.planned_workout_skips (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid()
+               references auth.users (id) on delete cascade,
+  plan_id    uuid not null references public.planned_workouts (id) on delete cascade,
+  skip_date  date not null,
+  constraint planned_workout_skips_one_per_day unique (plan_id, skip_date)
+);
+
+alter table public.planned_workouts enable row level security;
+alter table public.planned_workout_skips enable row level security;
+
+drop policy if exists "Users manage their own planned workouts" on public.planned_workouts;
+create policy "Users manage their own planned workouts"
+  on public.planned_workouts for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users manage their own planned workout skips" on public.planned_workout_skips;
+create policy "Users manage their own planned workout skips"
+  on public.planned_workout_skips for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check (
+    (select auth.uid()) = user_id
+    and exists (select 1 from public.planned_workouts p
+                where p.id = plan_id and p.user_id = (select auth.uid()))
+  );

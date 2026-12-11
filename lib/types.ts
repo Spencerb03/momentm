@@ -133,3 +133,21 @@ export type JournalEntry = {
   created_at: string;
   updated_at: string;
 };
+
+/** A planned workout: one-time (plan_date) or repeating (weekdays, 0 = Mon). */
+export type PlannedWorkout = {
+  id: string;
+  activity: Activity;
+  duration_minutes: number | null;
+  note: string | null;
+  plan_date: string | null;
+  weekdays: number[] | null;
+  start_date: string;
+  created_at: string;
+  updated_at: string;
+};
+export type PlannedWorkoutInput = Pick<
+  PlannedWorkout,
+  "activity" | "duration_minutes" | "note" | "plan_date" | "weekdays" | "start_date"
+>;
+export type PlanSkip = { id: string; plan_id: string; skip_date: string };

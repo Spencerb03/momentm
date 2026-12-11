@@ -83,7 +83,7 @@
 html,
 body {
   max-width: 100vw;
-  overflow-x: hidden;
+  overflow-x: clip; /* "clip" (not "hidden") so the sticky header keeps working */
 }
 
 body {
@@ -1188,4 +1188,75 @@ textarea.input {
   inset: 0;
   opacity: 0;
   pointer-events: none;
+}
+
+/* ---------- Workout schedule ---------- */
+
+.weekday-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.weekday-picker .btn.selected {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.schedule-days {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.schedule-day {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.schedule-day:first-child {
+  border-top: none;
+}
+
+.schedule-day.today {
+  background: var(--color-accent-soft);
+}
+
+@media (min-width: 768px) {
+  .schedule-day {
+    grid-template-columns: 110px 1fr;
+    align-items: start;
+  }
+}
+
+.schedule-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.schedule-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.schedule-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.schedule-item .row-actions {
+  margin-left: auto;
 }

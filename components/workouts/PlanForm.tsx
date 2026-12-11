@@ -1,0 +1,213 @@
+"use client";
+// Plan a workout: one-time on a date, or repeating on chosen weekdays.
+// Optional duration and short note; can start from a favorite.
+
+import { useState } from "react";
+import SegmentedControl from "@/components/ui/SegmentedControl";
+import ConfirmButton from "@/components/ui/ConfirmButton";
+import { todayKey } from "@/lib/dates";
+import { WEEKDAYS, validatePlan } from "@/lib/schedule";
+import { ACTIVITIES, activityInfo, describeWorkout } from "@/lib/workouts";
+import type { Activity, PlannedWorkoutInput, Workout } from "@/lib/types";
+
+type Kind = "repeat" | "once";
+
+export default function PlanForm({
+  title,
+  initial,
+  favorites,
+  onSubmit,
+  onCancel,
+  onDelete,
+}: {
+  title: string;
+  initial: PlannedWorkoutInput;
+  favorites: Workout[];
+  onSubmit: (input: PlannedWorkoutInput) => Promise<void>;
+  onCancel: () => void;
+  onDelete?: () => Promise<void>;
+}) {
+  const [activity, setActivity] = useState<Activity>(initial.activity);
+  const [kind, setKind] = useState<Kind>(initial.plan_date ? "once" : "repeat");
+  const [date, setDate] = useState(initial.plan_date ?? todayKey());
+  const [weekdays, setWeekdays] = useState<number[]>(initial.weekdays ?? []);
+  const [start, setStart] = useState(initial.start_date);
+  const [duration, setDuration] = useState(initial.duration_minutes === null ? "" : String(initial.duration_minutes));
+  const [note, setNote] = useState(initial.note ?? "");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const toggleDay = (d: number) =>
+    setWeekdays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]));
+
+  function applyFavorite(id: string) {
+    const fav = favorites.find((f) => f.id === id);
+    if (!fav) return;
+    setActivity(fav.activity);
+    setDuration(String(fav.duration_minutes));
+  }
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't save.");
+      setBusy(false);
+    }
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    // "Repeats weekly" with no days picked = a one-time workout on the start date.
+    const once = kind === "once" || weekdays.length === 0;
+    const onceDate = kind === "once" ? date : start;
+    const input: PlannedWorkoutInput = {
+      activity,
+      duration_minutes: duration.trim() === "" ? null : Number(duration),
+      note: note.trim() || null,
+      plan_date: once ? onceDate : null,
+      weekdays: once ? null : weekdays,
+      start_date: once ? onceDate : start,
+    };
+    const problem = validatePlan(input);
+    if (problem) return setError(problem);
+    run(() => onSubmit(input));
+  }
+
+  return (
+    <section className="card">
+      <div className="card-header">
+        <h2>{title}</h2>
+      </div>
+      <form className="form card-body" onSubmit={submit} noValidate>
+        {favorites.length > 0 && (
+          <label className="field">
+            <span>Start from a favorite (optional)</span>
+            <select className="input" value="" onChange={(e) => applyFavorite(e.target.value)}>
+              <option value="">Choose a favorite…</option>
+              {favorites.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {activityInfo(f.activity).label}: {describeWorkout(f)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        <SegmentedControl<Activity>
+          name="plan-activity"
+          label="Activity"
+          value={activity}
+          onChange={setActivity}
+          options={ACTIVITIES.map((a) => ({ value: a.key, label: a.label }))}
+        />
+
+        <SegmentedControl<Kind>
+          name="plan-kind"
+          label="When"
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: "repeat", label: "Repeats weekly" },
+            { value: "once", label: "One time" },
+          ]}
+        />
+
+        {kind === "repeat" ? (
+          <>
+            <fieldset className="field">
+              <legend>Days</legend>
+              <div className="weekday-picker">
+                {WEEKDAYS.map((label, d) => {
+                  const on = weekdays.includes(d);
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      className={on ? "btn btn-small selected" : "btn btn-small"}
+                      aria-pressed={on}
+                      onClick={() => toggleDay(d)}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              {weekdays.length === 0 && (
+                <p className="muted small">No days picked: it will be a one-time workout on the start date.</p>
+              )}
+            </fieldset>
+            <label className="field">
+              <span>{weekdays.length === 0 ? "Date" : "Starting"}</span>
+              <input className="input" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+            </label>
+          </>
+        ) : (
+          <label className="field">
+            <span>Date</span>
+            <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+        )}
+
+        <div className="field-row">
+          <label className="field">
+            <span>Duration (optional)</span>
+            <div className="input-with-unit">
+              <input
+                className="input"
+                type="number"
+                min={1}
+                max={600}
+                value={duration}
+                onChange={(e) => setDuration(e.target.value)}
+              />
+              <span className="muted small">min</span>
+            </div>
+          </label>
+          <label className="field">
+            <span>Note (optional)</span>
+            <input
+              className="input"
+              maxLength={80}
+              placeholder="e.g. Leg day"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+        </div>
+
+        {error && (
+          <p className="form-message" role="alert">
+            {error}
+          </p>
+        )}
+
+        <div className="card-actions">
+          <button type="submit" className="btn btn-primary" disabled={busy}>
+            {busy ? "Saving…" : "Save plan"}
+          </button>
+          <button type="button" className="btn" disabled={busy} onClick={onCancel}>
+            Cancel
+          </button>
+          {onDelete && (
+            <ConfirmButton
+              className="push-right"
+              label="Delete plan"
+              danger
+              disabled={busy}
+              question={
+                kind === "repeat"
+                  ? "Delete this repeating plan from every week?"
+                  : "Delete this planned workout?"
+              }
+              confirmLabel="Delete"
+              onConfirm={() => run(onDelete)}
+            />
+          )}
+        </div>
+      </form>
+    </section>
+  );
+}

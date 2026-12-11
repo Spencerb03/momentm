@@ -15,9 +15,6 @@ export default function TodayPage() {
       <TodayHabits />
 
       <div className="card-grid">
-        <Card title="Scheduled workout" placeholder>
-          <p>Any workout planned for today, with a shortcut to log it.</p>
-        </Card>
         <Card title="End-of-day review" placeholder>
           <p>A quick review to confirm habits and finalize the day.</p>
         </Card>
