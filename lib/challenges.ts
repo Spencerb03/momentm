@@ -9,9 +9,11 @@
 //   a cheat day. A day is "missed" once it's over (before today) and incomplete.
 // - Hardcore: any missed day fails the challenge (the user restarts at Day 1).
 // - Flexible: missed days are only counted.
+// - Paused days don't count at all: the day counter freezes and the end date
+//   moves later. An ongoing pause covers its start date through today.
 // Status changes are never written automatically; the UI asks the user.
 
-import { addDays, parseDateKey } from "./dates";
+import { addDays, parseDateKey, todayKey } from "./dates";
 import { habitProgress } from "./progress";
 import { combinedValue, type Credit } from "./workoutCredit";
 import type {
@@ -127,11 +129,17 @@ export function goalHabit(req: ChallengeRequirement, habits: Habit[]): Habit | u
  */
 export function applyChallengeGoals(
   habits: Habit[],
-  active: { challenge: Challenge; requirements: ChallengeRequirement[] } | null,
+  active: { challenge: Challenge; requirements: ChallengeRequirement[]; pauses?: PauseSpan[] } | null,
   date: string,
 ): { habits: Habit[]; overridden: Set<string> } {
   const overridden = new Set<string>();
-  if (!active || date < active.challenge.start_date || date > endDate(active.challenge)) {
+  const pauses = active?.pauses ?? [];
+  if (
+    !active ||
+    date < active.challenge.start_date ||
+    date > endDate(active.challenge, pauses) ||
+    isPausedOn(date, pauses)
+  ) {
     return { habits, overridden };
   }
   const result = habits.map((h) => {
@@ -143,14 +151,52 @@ export function applyChallengeGoals(
   return { habits: result, overridden };
 }
 
-export function endDate(c: Pick<Challenge, "start_date" | "length_days">): string {
-  return addDays(c.start_date, c.length_days - 1);
+export type PauseSpan = { start_date: string; end_date: string | null };
+
+/** True when `date` falls in a pause (an ongoing pause runs through today). */
+export function isPausedOn(date: string, pauses: PauseSpan[], today: string = todayKey()): boolean {
+  return pauses.some((p) => date >= p.start_date && (p.end_date ? date < p.end_date : date <= today));
 }
 
-/** Day number of `date` within the challenge (Day 1 = start date). */
-export function dayNumber(c: Pick<Challenge, "start_date">, date: string): number {
+/** Last day of the challenge, pushed later by paused days. */
+export function endDate(
+  c: Pick<Challenge, "start_date" | "length_days">,
+  pauses: PauseSpan[] = [],
+  today: string = todayKey(),
+): string {
+  if (pauses.length === 0) return addDays(c.start_date, c.length_days - 1);
+  let count = 0;
+  let d = c.start_date;
+  for (let i = 0; i < 5000; i++, d = addDays(d, 1)) {
+    if (!isPausedOn(d, pauses, today) && ++count === c.length_days) return d;
+  }
+  return d;
+}
+
+/** Day number of `date` (Day 1 = start date), not counting paused days. */
+export function dayNumber(
+  c: Pick<Challenge, "start_date">,
+  date: string,
+  pauses: PauseSpan[] = [],
+  today: string = todayKey(),
+): number {
   const ms = parseDateKey(date).getTime() - parseDateKey(c.start_date).getTime();
-  return Math.round(ms / 86_400_000) + 1;
+  const calendarDays = Math.round(ms / 86_400_000) + 1;
+  if (pauses.length === 0 || date < c.start_date) return calendarDays;
+  let paused = 0;
+  for (let d = c.start_date; d <= date; d = addDays(d, 1)) if (isPausedOn(d, pauses, today)) paused++;
+  // On a paused day, show the last counted day (the counter is frozen).
+  return Math.max(calendarDays - paused, 1);
+}
+
+/** Total paused days so far. */
+export function pausedDayCount(pauses: PauseSpan[], today: string = todayKey()): number {
+  let n = 0;
+  for (const p of pauses) {
+    const last = p.end_date ? addDays(p.end_date, -1) : today;
+    for (let d = p.start_date; d <= last; d = addDays(d, 1)) n++;
+  }
+  return n;
 }
 
 export type ChallengeData = {
@@ -160,6 +206,7 @@ export type ChallengeData = {
   habits: Habit[];
   logs: HabitLog[]; // hand-logged entries
   credit?: Credit; // what workouts add (see lib/workoutCredit.ts)
+  pauses?: PauseSpan[];
 };
 
 export function requirementMet(req: ChallengeRequirement, date: string, d: ChallengeData): boolean {
@@ -186,6 +233,8 @@ export function dayComplete(c: Challenge, date: string, d: ChallengeData): boole
 
 export type ChallengeSummary = {
   today: number; // today's day number (may exceed length when finished)
+  paused: boolean; // a pause is ongoing
+  pausedDays: number; // total paused days so far
   end: string;
   completedDays: number;
   missedDays: string[]; // past, incomplete days
@@ -196,20 +245,25 @@ export type ChallengeSummary = {
 };
 
 export function summarize(c: Challenge, d: ChallengeData, today: string): ChallengeSummary {
-  const end = endDate(c);
+  const pauses = d.pauses ?? [];
+  const paused = (day: string) => isPausedOn(day, pauses, today);
+  const end = endDate(c, pauses, today);
   const lastPast = addDays(today, -1) < end ? addDays(today, -1) : end;
   let completed = 0;
   const missed: string[] = [];
   for (let day = c.start_date; day <= lastPast; day = addDays(day, 1)) {
+    if (paused(day)) continue; // paused days don't count either way
     if (dayComplete(c, day, d)) completed++;
     else missed.push(day);
   }
   // Today counts as completed once it's complete (it can't be missed yet).
-  if (today >= c.start_date && today <= end && dayComplete(c, today, d)) completed++;
+  if (today >= c.start_date && today <= end && !paused(today) && dayComplete(c, today, d)) completed++;
 
   const used = c.mode === "flexible" ? d.cheatDays.length : 0;
   return {
-    today: dayNumber(c, today),
+    today: dayNumber(c, today, pauses, today),
+    paused: pauses.some((p) => p.end_date === null),
+    pausedDays: pausedDayCount(pauses, today),
     end,
     completedDays: completed,
     missedDays: missed,

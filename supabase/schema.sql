@@ -459,3 +459,32 @@ create policy "Users manage their own planned workout skips"
     and exists (select 1 from public.planned_workouts p
                 where p.id = plan_id and p.user_id = (select auth.uid()))
   );
+
+
+-- ---------------------------------------------------------------------------
+-- Stage 12: challenge pauses. Paused days don't count (the day counter
+-- freezes and the end date moves later). end_date = the day it resumed
+-- (not paused); null while still paused.
+-- ---------------------------------------------------------------------------
+create table if not exists public.challenge_pauses (
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null default auth.uid()
+                  references auth.users (id) on delete cascade,
+  challenge_id  uuid not null references public.challenges (id) on delete cascade,
+  start_date    date not null,
+  end_date      date,
+  created_at    timestamptz not null default now(),
+  constraint challenge_pauses_dates check (end_date is null or end_date > start_date)
+);
+
+alter table public.challenge_pauses enable row level security;
+
+drop policy if exists "Users manage their own challenge pauses" on public.challenge_pauses;
+create policy "Users manage their own challenge pauses"
+  on public.challenge_pauses for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check (
+    (select auth.uid()) = user_id
+    and exists (select 1 from public.challenges c
+                where c.id = challenge_id and c.user_id = (select auth.uid()))
+  );

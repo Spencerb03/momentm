@@ -7,7 +7,7 @@ import Link from "next/link";
 import Card from "@/components/Card";
 import ChallengeChecklist from "@/components/challenge/ChallengeChecklist";
 import { setCheck, type ActiveChallenge } from "@/lib/data/challenges";
-import { dayComplete, dayNumber, endDate } from "@/lib/challenges";
+import { dayComplete, dayNumber, endDate, isPausedOn } from "@/lib/challenges";
 import type { Credit } from "@/lib/workoutCredit";
 import type { Habit, HabitLog } from "@/lib/types";
 
@@ -27,7 +27,22 @@ export default function ActiveChallengeCard({
   logs: HabitLog[];
 }) {
   const { challenge } = active;
-  if (date < challenge.start_date || date > endDate(challenge)) return null;
+  const pauses = active.pauses;
+  if (date < challenge.start_date || date > endDate(challenge, pauses)) return null;
+  const title = `${challenge.name}: Day ${dayNumber(challenge, date, pauses)} of ${challenge.length_days}`;
+
+  if (isPausedOn(date, pauses)) {
+    return (
+      <Card title={title}>
+        <p className="muted small">
+          Paused on this day, so it doesn&apos;t count.{" "}
+          <Link href="/challenge" className="link-button">
+            Open challenge
+          </Link>
+        </p>
+      </Card>
+    );
+  }
 
   const data = { ...active, habits, logs, credit };
   const done = active.requirements.filter((r) => dayComplete(challenge, date, { ...data, requirements: [r] })).length;
@@ -44,7 +59,7 @@ export default function ActiveChallengeCard({
   }
 
   return (
-    <Card title={`${challenge.name}: Day ${dayNumber(challenge, date)} of ${challenge.length_days}`}>
+    <Card title={title}>
       <p className="muted small">
         {complete ? "All requirements done for this day." : `${done} of ${active.requirements.length} requirements done.`}{" "}
         <Link href="/challenge" className="link-button">

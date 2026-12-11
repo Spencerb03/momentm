@@ -1260,3 +1260,25 @@ textarea.input {
 .schedule-item .row-actions {
   margin-left: auto;
 }
+
+/* ---------- Challenge pause ---------- */
+
+.challenge-day .status-pill {
+  margin-left: var(--space-2);
+  vertical-align: middle;
+}
+
+.pause-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-accent-soft);
+}
+
+.pause-row p {
+  flex: 1 1 240px;
+}

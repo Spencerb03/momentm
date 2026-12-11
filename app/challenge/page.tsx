@@ -14,8 +14,8 @@ export default function ChallengePage() {
       />
       <ChallengeManager />
       <div className="card-grid">
-        <Card title="Pause & exemptions" placeholder>
-          <p>Pause a challenge (the day counter stops) or excuse a single requirement for a day.</p>
+        <Card title="Exemptions" placeholder>
+          <p>Excuse a single requirement for a day (e.g. no outdoor workout during a storm).</p>
         </Card>
       </div>
     </div>

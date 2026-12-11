@@ -151,3 +151,6 @@ export type PlannedWorkoutInput = Pick<
   "activity" | "duration_minutes" | "note" | "plan_date" | "weekdays" | "start_date"
 >;
 export type PlanSkip = { id: string; plan_id: string; skip_date: string };
+
+/** A pause in a challenge: start_date up to (not including) end_date; end_date null = still paused. */
+export type ChallengePause = { id: string; challenge_id: string; start_date: string; end_date: string | null };

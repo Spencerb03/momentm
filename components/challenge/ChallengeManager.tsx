@@ -13,7 +13,10 @@ import {
   challengeError,
   createChallenge,
   listChallenges,
+  listPauses,
   loadActiveChallenge,
+  pauseChallenge,
+  resumeChallenge,
   setChallengeStatus,
   setCheatDay,
   setCheck,
@@ -25,9 +28,16 @@ import { listHabits } from "@/lib/data/habits";
 import { listWorkouts } from "@/lib/data/workouts";
 import { buildCredit } from "@/lib/workoutCredit";
 import { clearLog, listLogsBetween, setLogValue } from "@/lib/data/logs";
-import { dayComplete, dayNumber, isCheatDay, summarize, type ChallengeData } from "@/lib/challenges";
+import {
+  dayComplete,
+  dayNumber,
+  isCheatDay,
+  isPausedOn,
+  summarize,
+  type ChallengeData,
+} from "@/lib/challenges";
 import { formatDayLabel, formatLongDate, todayKey } from "@/lib/dates";
-import type { Challenge, ChallengeStatus, Habit, HabitLog, Workout } from "@/lib/types";
+import type { Challenge, ChallengePause, ChallengeStatus, Habit, HabitLog, Workout } from "@/lib/types";
 
 const STATUS_LABEL: Record<ChallengeStatus, string> = {
   active: "Active",
@@ -38,6 +48,7 @@ const STATUS_LABEL: Record<ChallengeStatus, string> = {
 
 export default function ChallengeManager() {
   const [history, setHistory] = useState<Challenge[]>([]);
+  const [historyPauses, setHistoryPauses] = useState<ChallengePause[]>([]);
   const [habits, setHabits] = useState<Habit[]>([]);
   const [active, setActive] = useState<ActiveChallenge | null>(null);
   const [logs, setLogs] = useState<HabitLog[]>([]);
@@ -50,12 +61,14 @@ export default function ChallengeManager() {
 
   const load = useCallback(async () => {
     try {
-      const [all, hs, act, ws] = await Promise.all([
+      const [all, hs, act, ws, ps] = await Promise.all([
         listChallenges(),
         listHabits(),
         loadActiveChallenge(),
         listWorkouts(),
+        listPauses(),
       ]);
+      setHistoryPauses(ps);
       setWorkouts(ws);
       setHistory(all.filter((c) => c.status !== "active"));
       setHabits(hs);
@@ -121,7 +134,7 @@ export default function ChallengeManager() {
             </>
           )}
         </Card>
-        <History list={history} />
+        <History list={history} pauses={historyPauses} />
       </div>
     );
   }
@@ -130,11 +143,14 @@ export default function ChallengeManager() {
   const { challenge } = active;
   const data: ChallengeData = { ...active, habits, logs, credit: buildCredit(habits, workouts) };
   const s = summarize(challenge, data, today);
-  const dayN = dayNumber(challenge, date);
+  const pauses = active.pauses;
+  const ongoingPause = pauses.find((p) => p.end_date === null);
+  const dayN = dayNumber(challenge, date, pauses, today);
+  const pausedDay = isPausedOn(date, pauses, today);
   const inRange = date >= challenge.start_date && date <= s.end;
   const flexible = challenge.mode === "flexible";
   const cheat = isCheatDay(date, data);
-  const complete = inRange && dayComplete(challenge, date, data);
+  const complete = inRange && !pausedDay && dayComplete(challenge, date, data);
   const shownDay = Math.min(Math.max(s.today, 0), challenge.length_days);
 
   async function onCheck(requirementId: string, on: boolean) {
@@ -183,6 +199,28 @@ export default function ChallengeManager() {
       await load();
     });
 
+  const pause = () =>
+    run(async () => {
+      const p = await pauseChallenge(challenge.id, today);
+      setActive((a) => a && { ...a, pauses: [...a.pauses, p] });
+    });
+
+  const resume = () =>
+    run(async () => {
+      if (!ongoingPause) return;
+      await resumeChallenge(ongoingPause, today);
+      setActive(
+        (a) =>
+          a && {
+            ...a,
+            pauses:
+              today <= ongoingPause.start_date
+                ? a.pauses.filter((p) => p.id !== ongoingPause.id)
+                : a.pauses.map((p) => (p.id === ongoingPause.id ? { ...p, end_date: today } : p)),
+          },
+      );
+    });
+
   const finish = (status: ChallengeStatus) =>
     run(async () => {
       await setChallengeStatus(challenge.id, status, today);
@@ -196,13 +234,40 @@ export default function ChallengeManager() {
       <Card title={challenge.name}>
         <p className="challenge-day">
           {s.today < 1 ? `Starts ${formatLongDate(challenge.start_date)}` : `Day ${shownDay} of ${challenge.length_days}`}
+          {s.paused && <span className="status-pill pill-in_progress">Paused</span>}
         </p>
         <div className="progress-bar" aria-hidden="true">
           <span style={{ width: `${Math.round((shownDay / challenge.length_days) * 100)}%` }} />
         </div>
         <p className="muted small">
           {flexible ? "Flexible" : "Hardcore"} · {formatLongDate(challenge.start_date)} to {formatLongDate(s.end)}
+          {s.pausedDays > 0 && ` · ${s.pausedDays} paused ${s.pausedDays === 1 ? "day" : "days"}`}
         </p>
+        {ongoingPause ? (
+          <div className="pause-row">
+            <p className="small">
+              <strong>Paused since {formatLongDate(ongoingPause.start_date)}.</strong> The day counter is frozen and
+              the end date moves later until you resume.
+            </p>
+            <button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={resume}>
+              Resume challenge
+            </button>
+          </div>
+        ) : (
+          s.today >= 1 &&
+          !s.finished && (
+            <div className="card-actions">
+              <ConfirmButton
+                label="Pause challenge"
+                small
+                question="Pause starting today? Today and the days until you resume won't count, and the end date moves later."
+                confirmLabel="Pause"
+                disabled={busy}
+                onConfirm={pause}
+              />
+            </div>
+          )
+        )}
         <div className="stat-grid">
           <div className="stat-tile">
             <span className="stat-label">Days completed</span>
@@ -226,7 +291,7 @@ export default function ChallengeManager() {
       {s.failed && (
         <div className="challenge-banner danger">
           <p>
-            <strong>You missed Day {dayNumber(challenge, s.missedDays[0])}</strong> (
+            <strong>You missed Day {dayNumber(challenge, s.missedDays[0], pauses, today)}</strong> (
             {formatDayLabel(s.missedDays[0])}). In Hardcore mode a missed day means starting over at Day 1.
           </p>
           <p className="muted small">
@@ -255,7 +320,7 @@ export default function ChallengeManager() {
               <span key={d}>
                 {i > 0 && ", "}
                 <button type="button" className="link-button" onClick={() => setDate(d)}>
-                  Day {dayNumber(challenge, d)}
+                  Day {dayNumber(challenge, d, pauses, today)}
                 </button>
               </span>
             ))}
@@ -288,6 +353,8 @@ export default function ChallengeManager() {
           <p className="muted">
             {date < challenge.start_date ? "This day is before the challenge started." : "This day is after the challenge ended."}
           </p>
+        ) : pausedDay ? (
+          <p className="muted">The challenge was paused on this day, so it doesn&apos;t count.</p>
         ) : (
           <>
             <h2 className="group-title">
@@ -332,7 +399,7 @@ export default function ChallengeManager() {
         />
       </div>
 
-      <History list={history} />
+      <History list={history} pauses={historyPauses} />
     </div>
   );
 }
@@ -346,7 +413,7 @@ function pickSettings(c: Challenge): Omit<NewChallenge, "start_date"> {
   };
 }
 
-function History({ list }: { list: Challenge[] }) {
+function History({ list, pauses }: { list: Challenge[]; pauses: ChallengePause[] }) {
   if (list.length === 0) return null;
   return (
     <section>
@@ -359,7 +426,11 @@ function History({ list }: { list: Challenge[] }) {
               <span className="muted small">
                 {STATUS_LABEL[c.status]} · {formatLongDate(c.start_date)}
                 {c.ended_on && ` to ${formatLongDate(c.ended_on)}`}
-                {c.ended_on && ` · reached Day ${Math.min(dayNumber(c, c.ended_on), c.length_days)} of ${c.length_days}`}
+                {c.ended_on &&
+                  ` · reached Day ${Math.min(
+                    dayNumber(c, c.ended_on, pauses.filter((p) => p.challenge_id === c.id), c.ended_on),
+                    c.length_days,
+                  )} of ${c.length_days}`}
               </span>
             </div>
           </li>

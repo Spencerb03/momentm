@@ -6,6 +6,7 @@ import type {
   Challenge,
   ChallengeCheatDay,
   ChallengeCheck,
+  ChallengePause,
   ChallengeRequirement,
   ChallengeStatus,
 } from "@/lib/types";
@@ -131,6 +132,7 @@ export type ActiveChallenge = {
   requirements: ChallengeRequirement[];
   checks: ChallengeCheck[];
   cheatDays: ChallengeCheatDay[];
+  pauses: ChallengePause[];
 };
 
 /** The running challenge with its checklist, check-offs, and cheat days, or null. */
@@ -139,12 +141,13 @@ export async function loadActiveChallenge(): Promise<ActiveChallenge | null> {
     await db().from("challenges").select("*").eq("status", "active").maybeSingle(),
   );
   if (!challenge) return null;
-  const [requirements, cheatDays] = await Promise.all([
+  const [requirements, cheatDays, pauses] = await Promise.all([
     listRequirements(challenge.id),
     listCheatDays(challenge.id),
+    listPauses(challenge.id),
   ]);
   const checks = await listChecks(requirements.map((r) => r.id));
-  return { challenge, requirements, checks, cheatDays };
+  return { challenge, requirements, checks, cheatDays, pauses };
 }
 
 /** Friendlier message when the challenge tables haven't been created yet. */
@@ -152,4 +155,32 @@ export function challengeError(err: Error): string {
   if (err.message.includes("Could not find the table") || err.message.includes("does not exist"))
     return "The challenge tables don't exist yet. Run supabase/schema.sql in the Supabase SQL Editor, then reload.";
   return err.message;
+}
+
+/** Pauses for one challenge, or for all challenges (history) when no id is given. */
+export async function listPauses(challengeId?: string): Promise<ChallengePause[]> {
+  let q = db().from("challenge_pauses").select("*").order("start_date", { ascending: true });
+  if (challengeId) q = q.eq("challenge_id", challengeId);
+  const { data, error } = await q;
+  if (error) {
+    // Before the pause table exists, behave as if there are no pauses.
+    if (error.message.includes("challenge_pauses")) return [];
+    throw new Error(error.message);
+  }
+  return data as ChallengePause[];
+}
+
+export async function pauseChallenge(challengeId: string, date: string): Promise<ChallengePause> {
+  return check(
+    await db().from("challenge_pauses").insert({ challenge_id: challengeId, start_date: date }).select().single(),
+  );
+}
+
+/** Ends a pause. Resuming on the day it started removes it (no days were paused). */
+export async function resumeChallenge(pause: ChallengePause, date: string): Promise<void> {
+  if (date <= pause.start_date) {
+    check(await db().from("challenge_pauses").delete().eq("id", pause.id));
+  } else {
+    check(await db().from("challenge_pauses").update({ end_date: date }).eq("id", pause.id));
+  }
 }
