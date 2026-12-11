@@ -104,5 +104,6 @@ supabase/
   - Appearance: System/Light/Dark, 7 preset themes, primary and secondary colors (swatches, picker, typed hex), optional background/card colors per mode, live preview, saved custom themes, reset. Colors are nudged for readable contrast; success/danger colors never change.
   - Dashboard & layout: show/hide and reorder Today sections, end-of-day review toggle, habit order, comfortable/compact, completed habits stay or move to bottom, default landing page, reset.
   - General: Imperial/Metric switch plus separate weight, height, distance, swimming, and hydration units (moved from Profile); pool length with a Laps box on swims; week starts Sunday or Monday everywhere; default workout duration and intensity; motivational messages, completion animations, and reduced motion.
+- Stage 18: Reset data (Settings): permanently erases all tracked data and history (habits and logs, workouts, plans, challenges, journal, reviews, weigh-ins) after typing RESET; keeps the account, profile, and settings.
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.
