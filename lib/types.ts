@@ -157,3 +157,6 @@ export type ChallengePause = { id: string; challenge_id: string; start_date: str
 
 /** One requirement excused on one day (counts as met). */
 export type ChallengeExemption = { id: string; requirement_id: string; exempt_date: string };
+
+/** The day was reviewed (end-of-day review) at reviewed_at. */
+export type DayReview = { id: string; review_date: string; reviewed_at: string };

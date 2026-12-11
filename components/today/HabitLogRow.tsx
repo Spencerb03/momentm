@@ -27,7 +27,10 @@ export default function HabitLogRow({
   challengeGoal = false,
   fromWorkouts = 0,
   footer,
+  anchorId,
 }: {
+  /** id on the row so other parts of the page can link to it (#habit-…). */
+  anchorId?: string;
   /** Extra controls under the row (e.g. a challenge's "Excuse for this day"). */
   footer?: React.ReactNode;
   /** Amount logged workouts add on this day (calculated, not stored in the log). */
@@ -81,7 +84,7 @@ export default function HabitLogRow({
   const checked = isCheckbox && dayValue !== null && dayValue > 0;
 
   return (
-    <li className={`log-row status-${progress.status}`}>
+    <li id={anchorId} className={`log-row status-${progress.status}`}>
       <div className="log-main">
         {isCheckbox && (
           <button

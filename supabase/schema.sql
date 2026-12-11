@@ -515,3 +515,24 @@ create policy "Users manage their own challenge exemptions"
     and exists (select 1 from public.challenge_requirements r
                 where r.id = requirement_id and r.user_id = (select auth.uid()))
   );
+
+
+-- ---------------------------------------------------------------------------
+-- Stage 14: end-of-day review (one per user per day; marks the day reviewed)
+-- ---------------------------------------------------------------------------
+create table if not exists public.day_reviews (
+  id           uuid primary key default gen_random_uuid(),
+  user_id      uuid not null default auth.uid()
+                 references auth.users (id) on delete cascade,
+  review_date  date not null,
+  reviewed_at  timestamptz not null default now(),
+  constraint day_reviews_one_per_day unique (user_id, review_date)
+);
+
+alter table public.day_reviews enable row level security;
+
+drop policy if exists "Users manage their own day reviews" on public.day_reviews;
+create policy "Users manage their own day reviews"
+  on public.day_reviews for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);

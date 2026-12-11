@@ -71,6 +71,7 @@ lib/
   theme.ts          Appearance (System / Light / Dark), saved per device
   journal.ts        Journal moods, daily prompt, "Last edited" note
   schedule.ts       Workout schedule rules (repeating/one-time, done/missed)
+  review.ts         End-of-day review rules (when it shows, habit summary)
 supabase/
   schema.sql        Database tables + Row Level Security rules
 ```
@@ -90,5 +91,6 @@ supabase/
 - Stage 11: weekly workout schedule: repeating plans on chosen weekdays or one-time dates (no days = one time), optional duration/note or start from a favorite; Done/Missed/Planned calculated from logged workouts; Skip a day, Log it (pre-filled), Today card. Header stays fixed while scrolling.
 - Stage 12: challenge pausing (both modes): the day counter freezes, paused days are never missed, and the end date moves later; Resume restarts counting.
 - Stage 13: Settings tab under Progress (blank System settings page for future development); challenge exemptions: excuse one requirement for one day (counts as done, Undo, count shown), highlighted "Excused" label.
+- Stage 14: end-of-day review: a button beside the greeting/date on Today (from 6 PM for today, any time for past days; highlighted until finished) opening a dropdown with the daily-habit summary, "Stayed within limit" for at-most habits, challenge and scheduled-workout status, and Finish day / Reopen.
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.

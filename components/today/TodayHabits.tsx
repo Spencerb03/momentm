@@ -10,6 +10,8 @@ import HabitLogRow from "./HabitLogRow";
 import ActiveChallengeCard from "./ActiveChallengeCard";
 import JournalCard from "./JournalCard";
 import ScheduledWorkoutsCard from "./ScheduledWorkoutsCard";
+import DayReviewCard from "./DayReviewCard";
+import TodayGreeting from "./TodayGreeting";
 import { listHabits } from "@/lib/data/habits";
 import { clearLog, listLogsBetween, setLogValue } from "@/lib/data/logs";
 import { addDays, toDateKey, todayKey, weekRange } from "@/lib/dates";
@@ -110,6 +112,7 @@ export default function TodayHabits() {
           challengeGoal={goals.overridden.has(h.id)}
           fromWorkouts={credit(h.id, date)}
           onChange={(value) => change(h.id, value)}
+          anchorId={`habit-${h.id}`}
         />
       ))}
     </ul>
@@ -117,7 +120,26 @@ export default function TodayHabits() {
 
   return (
     <section className="stack">
-      <DateSwitcher date={date} onChange={setDate} />
+      {/* Top row: greeting + day picker, with the end-of-day review beside them. */}
+      <div className="today-top">
+        <div className="today-top-left">
+          <TodayGreeting />
+          <DateSwitcher date={date} onChange={setDate} />
+        </div>
+        {habits !== null && (
+          <DayReviewCard
+            key={`review-${date}`}
+            date={date}
+            daily={daily}
+            allHabits={habits}
+            logs={logs}
+            credit={credit}
+            challenge={challenge}
+            workouts={workouts}
+            onLogZero={(habitId) => change(habitId, 0)}
+          />
+        )}
+      </div>
 
       {error && (
         <p className="form-message" role="alert">
@@ -163,7 +185,8 @@ export default function TodayHabits() {
         />
       )}
 
-      <JournalCard key={date} date={date} />
+      <JournalCard key={`journal-${date}`} date={date} />
+
     </section>
   );
 }
