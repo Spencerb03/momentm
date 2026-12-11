@@ -160,3 +160,6 @@ export type ChallengeExemption = { id: string; requirement_id: string; exempt_da
 
 /** The day was reviewed (end-of-day review) at reviewed_at. */
 export type DayReview = { id: string; review_date: string; reviewed_at: string };
+
+/** One day's weigh-in (see weigh_ins in schema.sql). Stored in kg. */
+export type WeighIn = { id: string; weigh_date: string; weight_kg: number };

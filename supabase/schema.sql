@@ -536,3 +536,25 @@ create policy "Users manage their own day reviews"
   on public.day_reviews for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+
+
+-- ---------------------------------------------------------------------------
+-- Stage 16: weigh-ins (one per user per day, stored in kg)
+-- ---------------------------------------------------------------------------
+create table if not exists public.weigh_ins (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid()
+                references auth.users (id) on delete cascade,
+  weigh_date  date not null,
+  weight_kg   numeric(6, 2) not null check (weight_kg between 20 and 400),
+  created_at  timestamptz not null default now(),
+  constraint weigh_ins_one_per_day unique (user_id, weigh_date)
+);
+
+alter table public.weigh_ins enable row level security;
+
+drop policy if exists "Users manage their own weigh-ins" on public.weigh_ins;
+create policy "Users manage their own weigh-ins"
+  on public.weigh_ins for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);

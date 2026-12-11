@@ -7,7 +7,13 @@ import Link from "next/link";
 import Card from "@/components/Card";
 import Icon from "@/components/Icon";
 import { journalError, listEntriesBetween } from "@/lib/data/journal";
-import { addDays, formatDayLabel, formatLongDate, todayKey, weekRange } from "@/lib/dates";
+import {
+  addDays,
+  formatDayLabel,
+  formatLongDate,
+  todayKey,
+  weekRange,
+} from "@/lib/dates";
 import { MOODS, editedNote, preview } from "@/lib/journal";
 import type { JournalEntry } from "@/lib/types";
 
@@ -54,15 +60,24 @@ export default function JournalWeek() {
         ? "Last week"
         : `${formatLongDate(week)} – ${formatLongDate(end)}`;
 
-  const moods = (entries ?? []).map((e) => e.mood).filter((m): m is number => m !== null);
-  const avg = moods.length ? moods.reduce((a, b) => a + b, 0) / moods.length : null;
+  const moods = (entries ?? [])
+    .map((e) => e.mood)
+    .filter((m): m is number => m !== null);
+  const avg = moods.length
+    ? moods.reduce((a, b) => a + b, 0) / moods.length
+    : null;
 
   return (
     <section>
       <h2 className="group-title">Journal</h2>
 
       <div className="date-switcher">
-        <button type="button" className="btn btn-icon" aria-label="Previous week" onClick={() => go(addDays(week, -7))}>
+        <button
+          type="button"
+          className="btn btn-icon"
+          aria-label="Previous week"
+          onClick={() => go(addDays(week, -7))}
+        >
           ‹
         </button>
         <div className="date-label">
@@ -83,7 +98,13 @@ export default function JournalWeek() {
           ›
         </button>
         <span className="calendar-pick">
-          <button type="button" className="btn btn-icon" aria-label="Pick a date" title="Pick a date" onClick={openPicker}>
+          <button
+            type="button"
+            className="btn btn-icon"
+            aria-label="Pick a date"
+            title="Pick a date"
+            onClick={openPicker}
+          >
             <Icon name="today" size={18} />
           </button>
           <input
@@ -94,18 +115,25 @@ export default function JournalWeek() {
             aria-hidden="true"
             max={today}
             value=""
-            onChange={(e) => e.target.value && go(weekRange(e.target.value).start)}
+            onChange={(e) =>
+              e.target.value && go(weekRange(e.target.value).start)
+            }
           />
         </span>
         {week !== thisWeek && (
-          <button type="button" className="link-button small" onClick={() => go(thisWeek)}>
+          <button
+            type="button"
+            className="link-button small"
+            onClick={() => go(thisWeek)}
+          >
             Back to this week
           </button>
         )}
         {entries && entries.length > 0 && (
           <span className="muted small push-right">
             {entries.length} {entries.length === 1 ? "entry" : "entries"}
-            {avg !== null && ` · Avg mood: ${avg.toFixed(1)} (${MOODS[Math.round(avg) - 1]})`}
+            {avg !== null &&
+              ` · Avg mood: ${avg.toFixed(1)} (${MOODS[Math.round(avg) - 1]})`}
           </span>
         )}
       </div>
@@ -128,13 +156,25 @@ export default function JournalWeek() {
                   <div className="habit-summary">
                     <span className="habit-name">
                       {formatDayLabel(e.entry_date)}
-                      {e.mood !== null && <span className="muted small"> · {MOODS[e.mood - 1]}</span>}
+                      {e.mood !== null && (
+                        <span className="muted small">
+                          {" "}
+                          · {MOODS[e.mood - 1]}
+                        </span>
+                      )}
                     </span>
-                    {e.body && <span className="small journal-preview">{preview(e.body)}</span>}
+                    {e.body && (
+                      <span className="small journal-preview">
+                        {preview(e.body)}
+                      </span>
+                    )}
                     {note && <span className="muted small">{note}</span>}
                   </div>
                   <div className="row-actions">
-                    <Link href={`/today?date=${e.entry_date}`} className="btn btn-small">
+                    <Link
+                      href={`/today?date=${e.entry_date}`}
+                      className="btn btn-small"
+                    >
                       Open
                     </Link>
                   </div>

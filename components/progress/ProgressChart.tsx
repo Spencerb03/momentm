@@ -93,7 +93,12 @@ export default function ProgressChart({
     .filter((v): v is number => v !== null);
   const hasData = values.some((v) => v > 0);
   const top = chart.max ?? Math.max(...values, 0);
-  const ticks = niceTicks(top);
+  // Weight on a line/area uses a tight axis around the data, not 0.
+  const tight = !chart.zeroBased && type !== "columns" && values.length > 0;
+  const ticks = tight
+    ? niceTicks(Math.max(...values), Math.min(...values))
+    : niceTicks(top);
+  const yMin = ticks[0];
   const yMax = ticks[ticks.length - 1];
 
   const plotW = width - M.left - M.right;
@@ -101,7 +106,7 @@ export default function ProgressChart({
   const n = chart.points.length;
   const slot = n ? plotW / n : plotW;
   const barW = Math.max(1, Math.min(24, slot * 0.7, slot - 2));
-  const y = (v: number) => M.top + plotH - (v / yMax) * plotH;
+  const y = (v: number) => M.top + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
   const labelEvery = Math.max(
     1,
     Math.ceil(n / Math.max(1, Math.floor(plotW / 56))),
@@ -243,7 +248,14 @@ export default function ProgressChart({
 
             {type !== "columns" && (
               <g>
-                {lineRuns(chart.points.map((p) => p.value)).map((run) => {
+                {(chart.connectGaps
+                  ? [
+                      chart.points.flatMap((p, i) =>
+                        p.value === null ? [] : [i],
+                      ),
+                    ].filter((r) => r.length)
+                  : lineRuns(chart.points.map((p) => p.value))
+                ).map((run) => {
                   const xy = run.map((i) => [
                     M.left + slot * i + slot / 2,
                     y(chart.points[i].value!),
@@ -305,7 +317,9 @@ export default function ProgressChart({
 
             {chart.points.map((p, i) => {
               const cx = M.left + slot * i + slot / 2;
-              const h = p.value ? (p.value / yMax) * plotH : 0;
+              const h = p.value
+                ? ((p.value - yMin) / (yMax - yMin)) * plotH
+                : 0;
               const r = Math.min(4, barW / 2, h);
               const x0 = cx - barW / 2;
               const yb = M.top + plotH;

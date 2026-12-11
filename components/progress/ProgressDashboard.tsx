@@ -8,27 +8,46 @@ import Card from "@/components/Card";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import { listHabits } from "@/lib/data/habits";
 import { listEntriesBetween } from "@/lib/data/journal";
+import { listWeighIns } from "@/lib/data/weights";
+import { useProfile } from "@/components/ProfileProvider";
+import { showWeight } from "@/lib/weight";
 import { listLogsBetween } from "@/lib/data/logs";
 import { listWorkouts } from "@/lib/data/workouts";
 import { todayKey } from "@/lib/dates";
 import { formatAmount } from "@/lib/progress";
-import { habitStats, overallRate, workoutStats, type Period } from "@/lib/stats";
+import {
+  habitStats,
+  overallRate,
+  workoutStats,
+  type Period,
+} from "@/lib/stats";
 import { activityInfo, formatDuration, RATING_LABELS } from "@/lib/workouts";
 import { mergeWorkoutLogs } from "@/lib/workoutCredit";
 import JournalWeek from "./JournalWeek";
 import ProgressChart from "./ProgressChart";
+import WeightCard from "./WeightCard";
 import type { ChartInput } from "@/lib/chartData";
-import type { Habit, HabitLog, Workout } from "@/lib/types";
+import type { Habit, HabitLog, WeighIn, Workout } from "@/lib/types";
 
-type Data = { habits: Habit[]; logs: HabitLog[]; workouts: Workout[]; moods: ChartInput["moods"] };
+type Data = {
+  habits: Habit[];
+  logs: HabitLog[];
+  workouts: Workout[];
+  moods: ChartInput["moods"];
+  weighIns: WeighIn[];
+};
 
-const pct = (r: number | null) => (r === null ? "–" : `${Math.round(r * 100)}%`);
+const pct = (r: number | null) =>
+  r === null ? "–" : `${Math.round(r * 100)}%`;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export default function ProgressDashboard() {
   const [period, setPeriod] = useState<Period>("7d");
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
+  // Weight follows the profile's units (miles → pounds).
+  const { profile } = useProfile();
+  const weightUnit = profile.distance_unit === "mi" ? "lb" : "kg";
 
   useEffect(() => {
     const today = todayKey();
@@ -38,8 +57,11 @@ export default function ProgressDashboard() {
       listWorkouts(),
       // Moods are only for the chart; a missing journal table just means none.
       listEntriesBetween("2000-01-01", today).catch(() => []),
+      listWeighIns(),
     ])
-      .then(([habits, logs, workouts, entries]) => setData({ habits, logs, workouts, moods: entries }))
+      .then(([habits, logs, workouts, entries, weighIns]) =>
+        setData({ habits, logs, workouts, moods: entries, weighIns }),
+      )
       .catch((err: Error) => setError(err.message));
   }, []);
 
@@ -51,8 +73,13 @@ export default function ProgressDashboard() {
         logs: mergeWorkoutLogs(data.habits, data.logs, data.workouts),
         workouts: data.workouts,
         moods: data.moods,
+        weights: data.weighIns.map((w) => ({
+          weigh_date: w.weigh_date,
+          weight: showWeight(w.weight_kg, weightUnit),
+        })),
+        weightUnit,
       },
-    [data],
+    [data, weightUnit],
   );
 
   if (error)
@@ -94,14 +121,18 @@ export default function ProgressDashboard() {
           <span className="stat-value">{pct(rate)}</span>
           {rate === null && (
             <span className="muted small">
-              {stats.length === 0 ? "No active habits" : "Nothing to count yet: a day or week counts once it's met or over"}
+              {stats.length === 0
+                ? "No active habits"
+                : "Nothing to count yet: a day or week counts once it's met or over"}
             </span>
           )}
         </div>
         <div className="stat-tile">
           <span className="stat-label">Top current streak</span>
           <span className="stat-value">
-            {bestCurrent && bestCurrent.currentStreak > 0 ? bestCurrent.currentStreak : "–"}
+            {bestCurrent && bestCurrent.currentStreak > 0
+              ? bestCurrent.currentStreak
+              : "–"}
           </span>
           <span className="muted small">
             {bestCurrent && bestCurrent.currentStreak > 0
@@ -115,18 +146,29 @@ export default function ProgressDashboard() {
         </div>
         <div className="stat-tile">
           <span className="stat-label">Active time</span>
-          <span className="stat-value">{w.minutes ? formatDuration(w.minutes) : "–"}</span>
+          <span className="stat-value">
+            {w.minutes ? formatDuration(w.minutes) : "–"}
+          </span>
         </div>
       </div>
 
       <ProgressChart input={chartInput} period={period} />
+
+      <WeightCard
+        weighIns={data.weighIns}
+        unit={weightUnit}
+        onChange={(weighIns) => setData((d) => d && { ...d, weighIns })}
+      />
 
       <section>
         <h2 className="group-title">Habits</h2>
         {stats.length === 0 ? (
           <Card>
             <p>
-              No active habits yet. <Link href="/habits" className="link-button">Create a habit</Link>
+              No active habits yet.{" "}
+              <Link href="/habits" className="link-button">
+                Create a habit
+              </Link>
             </p>
           </Card>
         ) : (
@@ -149,10 +191,13 @@ export default function ProgressDashboard() {
                   <span className="stat-rate">{pct(s.rate)}</span>
                 </div>
                 <div className="progress-bar" aria-hidden="true">
-                  <span style={{ width: `${Math.round((s.rate ?? 0) * 100)}%` }} />
+                  <span
+                    style={{ width: `${Math.round((s.rate ?? 0) * 100)}%` }}
+                  />
                 </div>
                 <span className="muted small">
-                  Current streak: <strong>{plural(s.currentStreak, s.unit)}</strong> · Best:{" "}
+                  Current streak:{" "}
+                  <strong>{plural(s.currentStreak, s.unit)}</strong> · Best:{" "}
                   <strong>{plural(s.bestStreak, s.unit)}</strong>
                 </span>
               </li>
@@ -175,7 +220,9 @@ export default function ProgressDashboard() {
                   <strong>{activityInfo(a.activity).label}</strong>
                   <span className="muted">
                     {plural(a.count, "workout")} · {formatDuration(a.minutes)}
-                    {Object.entries(a.distances).map(([unit, d]) => ` · ${formatAmount(d)} ${unit}`)}
+                    {Object.entries(a.distances).map(
+                      ([unit, d]) => ` · ${formatAmount(d)} ${unit}`,
+                    )}
                   </span>
                 </li>
               ))}
