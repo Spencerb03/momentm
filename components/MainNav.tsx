@@ -7,11 +7,28 @@ import { usePathname } from "next/navigation";
 import { MAIN_NAV } from "@/lib/navigation";
 import Icon from "./Icon";
 
-export default function MainNav() {
+export default function MainNav({
+  collapsed,
+  onToggle,
+}: {
+  collapsed: boolean;
+  onToggle: () => void;
+}) {
   const pathname = usePathname();
 
   return (
     <nav className="main-nav" aria-label="Main">
+      {/* Desktop only (hidden on phones by CSS). */}
+      <button
+        type="button"
+        className="nav-toggle"
+        onClick={onToggle}
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+      >
+        <Icon name={collapsed ? "expand" : "collapse"} size={18} />
+      </button>
       <ul>
         {MAIN_NAV.map((item) => {
           const active = pathname === item.href || pathname.startsWith(item.href + "/");
@@ -21,9 +38,10 @@ export default function MainNav() {
                 href={item.href}
                 className={active ? "nav-link active" : "nav-link"}
                 aria-current={active ? "page" : undefined}
+                title={collapsed ? item.label : undefined}
               >
                 <Icon name={item.icon} />
-                <span>{item.label}</span>
+                <span className="nav-label">{item.label}</span>
               </Link>
             </li>
           );

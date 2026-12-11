@@ -4,12 +4,13 @@
 import { useEffect, useState } from "react";
 import Card from "@/components/Card";
 import WorkoutForm from "./WorkoutForm";
+import WorkoutGenerator from "./WorkoutGenerator";
 import { createWorkout, deleteWorkout, listWorkouts, updateWorkout } from "@/lib/data/workouts";
 import { formatDayLabel, todayKey } from "@/lib/dates";
 import { RATING_LABELS, activityInfo, describeWorkout, emptyWorkout } from "@/lib/workouts";
 import type { Workout } from "@/lib/types";
 
-type Editing = null | "new" | string; // string = id of the workout being edited
+type Editing = null | "new" | "generate" | string; // string = id of the workout being edited
 
 export default function WorkoutsManager() {
   const [workouts, setWorkouts] = useState<Workout[] | null>(null);
@@ -56,10 +57,21 @@ export default function WorkoutsManager() {
             setEditing(null);
           }}
         />
+      ) : editing === "generate" ? (
+        <WorkoutGenerator
+          onClose={() => setEditing(null)}
+          onLog={async (input) => {
+            const saved = await createWorkout(input);
+            setWorkouts((list) => sortNewest([...(list ?? []), saved]));
+          }}
+        />
       ) : (
-        <div>
+        <div className="card-actions">
           <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
             + Log workout
+          </button>
+          <button type="button" className="btn" onClick={() => setEditing("generate")}>
+            Generate a workout
           </button>
         </div>
       )}

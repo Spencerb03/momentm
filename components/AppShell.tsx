@@ -1,14 +1,33 @@
+"use client";
 // The frame around every page: top header (brand + profile button),
 // main navigation (sidebar on desktop, bottom bar on mobile), and content area.
+// On desktop the sidebar can be collapsed to icons; the choice is remembered
+// in this browser (localStorage).
 
 import Link from "next/link";
+import { useState } from "react";
 import { APP_CREDIT, APP_NAME, APP_TAGLINE, PROFILE_HREF } from "@/lib/navigation";
 import MainNav from "./MainNav";
 import Icon from "./Icon";
 
+const STORAGE_KEY = "momentm.navCollapsed";
+
 export default function AppShell({ children }: { children: React.ReactNode }) {
+  // AppShell only renders in the browser (after sign-in is checked), so
+  // reading localStorage here is safe.
+  const [collapsed, setCollapsed] = useState(
+    () => typeof window !== "undefined" && localStorage.getItem(STORAGE_KEY) === "1",
+  );
+
+  function toggle() {
+    setCollapsed((c) => {
+      localStorage.setItem(STORAGE_KEY, c ? "0" : "1");
+      return !c;
+    });
+  }
+
   return (
-    <div className="app-shell">
+    <div className={collapsed ? "app-shell nav-collapsed" : "app-shell"}>
       <header className="app-header">
         <Link href="/today" className="brand">
           <span className="brand-name">{APP_NAME}</span>
@@ -19,7 +38,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
       </header>
 
-      <MainNav />
+      <MainNav collapsed={collapsed} onToggle={toggle} />
 
       <main className="app-content">
         {children}

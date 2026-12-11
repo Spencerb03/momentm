@@ -1,0 +1,265 @@
+"use client";
+// Workout generator panel: choose settings, get 1–3 template-based options,
+// and log one in a tap (it's saved like any other workout, plan in the notes).
+
+import { useState } from "react";
+import SegmentedControl from "@/components/ui/SegmentedControl";
+import { todayKey } from "@/lib/dates";
+import {
+  DURATIONS,
+  SWIM_ELEMENTS,
+  avoidableExercises,
+  generateOptions,
+  workoutToText,
+  type Equipment,
+  type GenType,
+  type GeneratedWorkout,
+  type GeneratorInput,
+  type Level,
+  type StrengthFocus,
+  type SwimFocus,
+} from "@/lib/generator";
+import type { WorkoutInput } from "@/lib/types";
+
+const START: GeneratorInput = {
+  type: "strength",
+  duration: 45,
+  level: "intermediate",
+  strengthFocus: "full",
+  swimFocus: "endurance",
+  equipment: "dumbbells",
+  poolUnit: "yd",
+  avoid: [],
+};
+
+export default function WorkoutGenerator({
+  onLog,
+  onClose,
+}: {
+  onLog: (input: WorkoutInput) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [input, setInput] = useState<GeneratorInput>(START);
+  const [count, setCount] = useState("1");
+  const [options, setOptions] = useState<GeneratedWorkout[]>([]);
+  const [loggedIndex, setLoggedIndex] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const update = (changes: Partial<GeneratorInput>) => setInput((cur) => ({ ...cur, ...changes }));
+
+  const avoidable =
+    input.type === "swim" ? SWIM_ELEMENTS : avoidableExercises(input.strengthFocus, input.equipment);
+  // Only count avoid choices that apply to the current settings.
+  const activeAvoid = input.avoid.filter((name) => avoidable.includes(name));
+
+  function toggleAvoid(name: string) {
+    update({
+      avoid: input.avoid.includes(name) ? input.avoid.filter((n) => n !== name) : [...input.avoid, name],
+    });
+  }
+
+  function generate() {
+    setOptions(generateOptions({ ...input, avoid: activeAvoid }, Number(count)));
+    setLoggedIndex(null);
+    setError("");
+  }
+
+  async function log(w: GeneratedWorkout, index: number) {
+    setBusy(true);
+    setError("");
+    try {
+      await onLog({
+        workout_date: todayKey(),
+        activity: w.type === "swim" ? "swim" : "strength",
+        duration_minutes: w.duration,
+        distance: w.totalDistance ?? null,
+        distance_unit: w.unit ?? null,
+        setting: null,
+        difficulty: null,
+        enjoyment: null,
+        notes: workoutToText(w),
+      });
+      setLoggedIndex(index);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't save.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card">
+      <div className="card-header">
+        <h2>Generate a workout</h2>
+        <button type="button" className="btn btn-small" onClick={onClose}>
+          Close
+        </button>
+      </div>
+
+      <div className="form">
+        <SegmentedControl<GenType>
+          name="gen-type"
+          label="Type"
+          value={input.type}
+          onChange={(v) => update({ type: v })}
+          options={[
+            { value: "strength", label: "Strength" },
+            { value: "swim", label: "Swim" },
+          ]}
+        />
+
+        <div className="field-row">
+          <label className="field">
+            <span>Duration</span>
+            <select className="input" value={input.duration} onChange={(e) => update({ duration: Number(e.target.value) })}>
+              {DURATIONS.map((d) => (
+                <option key={d} value={d}>
+                  {d} min
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Focus</span>
+            {input.type === "strength" ? (
+              <select
+                className="input"
+                value={input.strengthFocus}
+                onChange={(e) => update({ strengthFocus: e.target.value as StrengthFocus })}
+              >
+                <option value="full">Full body</option>
+                <option value="upper">Upper body</option>
+                <option value="lower">Lower body</option>
+                <option value="core">Core</option>
+              </select>
+            ) : (
+              <select
+                className="input"
+                value={input.swimFocus}
+                onChange={(e) => update({ swimFocus: e.target.value as SwimFocus })}
+              >
+                <option value="endurance">Endurance</option>
+                <option value="speed">Speed</option>
+                <option value="technique">Technique</option>
+                <option value="mixed">Mixed</option>
+              </select>
+            )}
+          </label>
+        </div>
+
+        <div className="field-row">
+          <label className="field">
+            <span>Experience</span>
+            <select className="input" value={input.level} onChange={(e) => update({ level: e.target.value as Level })}>
+              <option value="beginner">Beginner</option>
+              <option value="intermediate">Intermediate</option>
+              <option value="advanced">Advanced</option>
+            </select>
+          </label>
+          {input.type === "strength" ? (
+            <label className="field">
+              <span>Equipment</span>
+              <select
+                className="input"
+                value={input.equipment}
+                onChange={(e) => update({ equipment: e.target.value as Equipment })}
+              >
+                <option value="bodyweight">Bodyweight only</option>
+                <option value="dumbbells">Dumbbells</option>
+                <option value="gym">Full gym</option>
+              </select>
+            </label>
+          ) : (
+            <label className="field">
+              <span>Pool</span>
+              <select
+                className="input"
+                value={input.poolUnit}
+                onChange={(e) => update({ poolUnit: e.target.value as "yd" | "m" })}
+              >
+                <option value="yd">Yards</option>
+                <option value="m">Meters</option>
+              </select>
+            </label>
+          )}
+          <label className="field">
+            <span>Options</span>
+            <select className="input" value={count} onChange={(e) => setCount(e.target.value)}>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+            </select>
+          </label>
+        </div>
+
+        <details className="avoid-picker">
+          <summary>
+            {input.type === "swim" ? "Leave out" : "Exercises to avoid"}
+            {activeAvoid.length > 0 && ` (${activeAvoid.length} selected)`}
+          </summary>
+          <div className="avoid-grid">
+            {avoidable.map((name) => (
+              <label key={name} className="check-label">
+                <input type="checkbox" checked={input.avoid.includes(name)} onChange={() => toggleAvoid(name)} />
+                {name}
+              </label>
+            ))}
+          </div>
+        </details>
+
+        <div>
+          <button type="button" className="btn btn-primary" onClick={generate}>
+            {options.length ? "Generate again" : "Generate"}
+          </button>
+        </div>
+
+        {error && (
+          <p className="form-message" role="alert">
+            {error}
+          </p>
+        )}
+
+        {options.length > 0 && options.length < Number(count) && (
+          <p className="muted small">
+            Only {options.length} different workout{options.length === 1 ? "" : "s"} fit these settings. Try
+            avoiding fewer exercises or another focus for more variety.
+          </p>
+        )}
+
+        {options.map((w, i) => (
+          <div key={i} className="generated">
+            <div className="card-header">
+              <h3>
+                {options.length > 1 && `Option ${i + 1}: `}
+                {w.title}
+              </h3>
+              <span className="muted small">
+                {w.duration} min{w.totalDistance ? ` · ${w.totalDistance} ${w.unit}` : ""}
+              </span>
+            </div>
+            {w.sections.map((s) => (
+              <div key={s.name} className="generated-section">
+                <strong className="small">{s.name}</strong>
+                <ul>
+                  {s.items.map((item, j) => (
+                    <li key={j}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+            <div className="card-actions">
+              {loggedIndex === i ? (
+                <span className="logged-note">✓ Logged to today&apos;s history</span>
+              ) : (
+                <button type="button" className="btn btn-small" disabled={busy} onClick={() => log(w, i)}>
+                  Log this workout
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

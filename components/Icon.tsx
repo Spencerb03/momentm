@@ -7,7 +7,9 @@ type IconName =
   | "workouts"
   | "challenge"
   | "progress"
-  | "profile";
+  | "profile"
+  | "collapse"
+  | "expand";
 
 const paths: Record<IconName, React.ReactNode> = {
   today: (
@@ -45,6 +47,8 @@ const paths: Record<IconName, React.ReactNode> = {
       <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
     </>
   ),
+  collapse: <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" />,
+  expand: <path d="M13 17l5-5-5-5M6 17l5-5-5-5" />,
 };
 
 export default function Icon({ name, size = 22 }: { name: IconName; size?: number }) {

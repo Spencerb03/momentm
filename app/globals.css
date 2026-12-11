@@ -30,6 +30,7 @@
   --header-height: 60px;
   --bottom-nav-height: 64px;
   --sidebar-width: 220px;
+  --sidebar-collapsed-width: 64px;
 
   --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -756,4 +757,115 @@ textarea.input {
 .auth-page .app-footer {
   border-top: none;
   margin-top: 0;
+}
+
+/* ---------- Workout generator ---------- */
+
+.avoid-picker summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.avoid-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.check-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.9rem;
+}
+
+.generated {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+.generated h3 {
+  font-size: 1rem;
+}
+
+.generated-section {
+  margin-top: var(--space-2);
+}
+
+.generated-section ul {
+  margin: var(--space-1) 0 0 var(--space-6);
+  list-style: disc;
+  font-size: 0.9rem;
+}
+
+.logged-note {
+  color: var(--color-success);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+/* ---------- Collapsible sidebar (desktop) ---------- */
+
+.nav-toggle {
+  display: none; /* phones use the bottom bar */
+}
+
+@media (min-width: 768px) {
+  .main-nav,
+  .app-content {
+    transition: width 0.15s ease, margin-left 0.15s ease;
+  }
+
+  .nav-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 32px;
+    margin: 0 0 var(--space-3) auto;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    cursor: pointer;
+  }
+
+  .nav-toggle:hover {
+    color: var(--color-text);
+    border-color: var(--color-text-muted);
+  }
+
+  .nav-collapsed .main-nav {
+    width: var(--sidebar-collapsed-width);
+    padding-left: var(--space-2);
+    padding-right: var(--space-2);
+  }
+
+  .nav-collapsed .nav-toggle {
+    margin-right: auto;
+  }
+
+  .nav-collapsed .nav-link {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  /* Hide the text but keep it for screen readers. */
+  .nav-collapsed .nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .nav-collapsed .app-content {
+    margin-left: var(--sidebar-collapsed-width);
+  }
 }

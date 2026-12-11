@@ -43,7 +43,7 @@ components/
   auth/             AuthProvider (who is signed in), AuthGate (login redirect), LoginForm, AccountCard
   habits/           HabitsManager (Habits page logic), HabitForm
   today/            TodayHabits (logging section), HabitLogRow, DateSwitcher
-  workouts/         WorkoutsManager (log + history), WorkoutForm
+  workouts/         WorkoutsManager (log + history), WorkoutForm, WorkoutGenerator
   ui/               Small reusable controls (SegmentedControl)
   AppShell.tsx      Header + navigation + content frame
   MainNav.tsx       Main nav (sidebar on desktop, bottom bar on mobile)
@@ -61,6 +61,7 @@ lib/
   data/logs.ts      Habit log reads/writes (one entry per habit per day)
   workouts.ts       Workout activities, validation, display helpers
   data/workouts.ts  Workout reads/writes
+  generator.ts      Template-based swim/strength workout generator (no AI, no database)
 supabase/
   schema.sql        Database tables + Row Level Security rules
 ```
@@ -71,5 +72,6 @@ supabase/
 - Stage 2: email/password login; Habits page (create, edit, archive, restore, delete).
 - Stage 3: Today page habit logging (checkbox, amounts, weekly totals, min/max goals), past-day arrows.
 - Stage 4: workout logging (swim/walk/run/cycle/strength) with history, edit, delete; "Made for MIS325" footer.
+- Stage 5: workout generator (swim/strength, duration, focus, level, equipment, avoid list, 1–3 options, log in one tap); collapsible desktop sidebar.
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.
