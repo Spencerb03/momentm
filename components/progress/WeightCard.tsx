@@ -1,10 +1,12 @@
 "use client";
 // Weight on Progress: log a weigh-in (one per day; saving the same day
 // replaces it), see the latest and the change since the one before, and
-// delete recent ones. The trend is in the chart above ("Weight").
+// delete recent ones. The trend is in the chart above ("Weight"). The
+// Profile's weight always shows the most recent weigh-in.
 
 import { useState } from "react";
 import Card from "@/components/Card";
+import { useProfile } from "@/components/ProfileProvider";
 import ConfirmButton from "@/components/ui/ConfirmButton";
 import { deleteWeighIn, saveWeighIn } from "@/lib/data/weights";
 import { formatDayLabel, todayKey } from "@/lib/dates";
@@ -35,6 +37,7 @@ export default function WeightCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showAll, setShowAll] = useState(false);
+  const { reload } = useProfile(); // profile weight follows the latest weigh-in
 
   const { sorted, latest, previous, change } = weightSummary(weighIns, unit);
   const replacing = weighIns.some((w) => w.weigh_date === date);
@@ -48,6 +51,7 @@ export default function WeightCard({
     try {
       const saved = await saveWeighIn(date, toKg(Number(text), unit));
       onChange([...weighIns.filter((w) => w.weigh_date !== date), saved]);
+      await reload().catch(() => {});
       setText("");
       setDate(today);
     } catch (err) {
@@ -62,6 +66,7 @@ export default function WeightCard({
     try {
       await deleteWeighIn(w.id);
       onChange(weighIns.filter((x) => x.id !== w.id));
+      await reload().catch(() => {});
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't delete.");
     }

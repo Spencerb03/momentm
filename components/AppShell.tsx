@@ -47,7 +47,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <Link
             href={PROFILE_HREF}
             className="profile-button"
-            aria-label="Profile and settings"
+            aria-label="Profile"
           >
             <Icon name="profile" />
           </Link>

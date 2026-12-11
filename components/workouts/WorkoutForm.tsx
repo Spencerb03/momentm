@@ -41,7 +41,7 @@ export default function WorkoutForm({
   const update = (changes: Partial<WorkoutInput>) => setW((cur) => ({ ...cur, ...changes }));
   const { profile } = useProfile();
   const units = activityInfo(w.activity).units;
-  // Default unit from Profile & Settings (mi/km, pool yd/m).
+  // Default unit from Settings → General (mi/km, pool yd/m).
   const defaultUnit = preferredUnit(w.activity, profile) ?? units[0] ?? null;
   const today = todayKey();
 

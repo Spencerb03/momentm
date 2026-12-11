@@ -91,7 +91,7 @@ export default function DayReviewCard({
       .finally(() => setLoaded(true));
     loadSchedule()
       .then(setSchedule)
-      .catch(() => setSchedule({ plans: [], skips: [] }));
+      .catch(() => setSchedule({ plans: [], skips: [], restDays: [] }));
   }, [date, visible]);
 
   if (!visible || !loaded)
@@ -141,13 +141,17 @@ export default function DayReviewCard({
     habits.unconfirmedLimits.length === 0 &&
     (!challengeLine || challengeLine.done === challengeLine.total) &&
     planned.every((p) => p.status === "done");
+  // No habits, challenge, or planned workouts: no highlight (nothing to review).
+  const nothingToReview = total === 0 && !challengeLine && planned.length === 0;
 
   return (
     <div className="review-dropdown" ref={box}>
       <button
         type="button"
         className={
-          review ? "btn review-trigger" : "btn btn-primary review-trigger nudge"
+          review || nothingToReview
+            ? "btn review-trigger"
+            : "btn btn-primary review-trigger nudge"
         }
         aria-expanded={open}
         aria-haspopup="dialog"

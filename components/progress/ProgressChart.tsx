@@ -17,18 +17,22 @@ import {
   type GroupKey,
   type MetricKey,
 } from "@/lib/chartData";
+import Link from "next/link";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { todayKey } from "@/lib/dates";
 import type { Period } from "@/lib/stats";
 
-const STORE = "momentm.chart"; // last choice, per device
+// Last choice, saved on this device per account (so a new account starts on
+// daily habit completion, not on whatever another account picked).
+const storeKey = (userId: string) => `momentm.chart:${userId}`;
 const HEIGHT = 220;
 const M = { top: 22, right: 8, bottom: 26, left: 52 };
 
 type Choice = { metric: MetricKey; group: GroupKey; type: ChartType };
 
-function loadChoice(): Choice {
+function loadChoice(store: string): Choice {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORE) ?? "");
+    const saved = JSON.parse(localStorage.getItem(store) ?? "");
     if (saved?.metric && saved?.group) return { type: "columns", ...saved };
   } catch {
     // nothing saved yet
@@ -43,7 +47,8 @@ export default function ProgressChart({
   input: ChartInput;
   period: Period;
 }) {
-  const [choice, setChoice] = useState(loadChoice);
+  const store = storeKey(useAuth().session?.user.id ?? "");
+  const [choice, setChoice] = useState(() => loadChoice(store));
   const [showTable, setShowTable] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
   const [width, setWidth] = useState(600);
@@ -80,7 +85,7 @@ export default function ProgressChart({
       c.group = "day";
     setChoice(c);
     setHover(null);
-    localStorage.setItem(STORE, JSON.stringify(c));
+    localStorage.setItem(store, JSON.stringify(c));
   }
 
   const chart = useMemo(
@@ -188,9 +193,7 @@ export default function ProgressChart({
       <h3 className="chart-title">{chart.title}</h3>
 
       {!hasData ? (
-        <p className="muted small chart-empty">
-          Nothing logged for this in the selected period yet.
-        </p>
+        <p className="muted small chart-empty">{emptyMessage(metric, input.habits.length > 0)}</p>
       ) : showTable ? (
         <div className="chart-table-wrap">
           <table className="chart-table">
@@ -391,4 +394,39 @@ export default function ProgressChart({
       {chart.note && <p className="muted small chart-note">{chart.note}</p>}
     </Card>
   );
+}
+
+/** What to do so this chart has something to show. */
+function emptyMessage(metric: MetricKey, hasHabits: boolean) {
+  switch (metric) {
+    case "completion":
+      return hasHabits ? (
+        "Check off habits on Today and your completion shows up here."
+      ) : (
+        <>
+          No habits yet.{" "}
+          <Link href="/habits" className="link-button">
+            Create a habit
+          </Link>{" "}
+          to start charting.
+        </>
+      );
+    case "workout_minutes":
+    case "workout_count":
+      return (
+        <>
+          No workouts in this period.{" "}
+          <Link href="/workouts" className="link-button">
+            Log a workout
+          </Link>{" "}
+          to see it here.
+        </>
+      );
+    case "mood":
+      return "Pick a mood in Today's journal to chart how you're feeling.";
+    case "weight":
+      return "Log a weigh-in in the Weight card below to start the line.";
+    default:
+      return "Log this habit on Today to see it here.";
+  }
 }

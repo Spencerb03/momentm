@@ -152,6 +152,9 @@ export type PlannedWorkoutInput = Pick<
 >;
 export type PlanSkip = { id: string; plan_id: string; skip_date: string };
 
+/** A day marked as a rest day on the workout schedule. */
+export type RestDay = { id: string; rest_date: string };
+
 /** A pause in a challenge: start_date up to (not including) end_date; end_date null = still paused. */
 export type ChallengePause = { id: string; challenge_id: string; start_date: string; end_date: string | null };
 

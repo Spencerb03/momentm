@@ -105,5 +105,6 @@ supabase/
   - Dashboard & layout: show/hide and reorder Today sections, end-of-day review toggle, habit order, comfortable/compact, completed habits stay or move to bottom, default landing page, reset.
   - General: Imperial/Metric switch plus separate weight, height, distance, swimming, and hydration units (moved from Profile); pool length with a Laps box on swims; week starts Sunday or Monday everywhere; default workout duration and intensity; motivational messages, completion animations, and reduced motion.
 - Stage 18: Reset data (Settings): permanently erases all tracked data and history (habits and logs, workouts, plans, challenges, journal, reviews, weigh-ins) after typing RESET; keeps the account, profile, and settings.
+- Stage 19: polish pass: Profile page renamed (settings live on /settings); workout schedule shows "Nothing planned" with a Rest day button (rest_days table, Undo); end-of-day review isn't highlighted when there's nothing to review; "Add your name" link in the Today greeting; Progress chart choice saved per account, with empty-chart messages that say what to log; Profile weight linked to weigh-ins (Profile shows the newest weigh-in; changing it there logs today's weigh-in).
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.

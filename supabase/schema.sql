@@ -573,3 +573,25 @@ alter table public.profiles add column if not exists layout jsonb;
 -- Settings phase 3: general preferences (units, week start, workout
 -- defaults, pool length, motivation, animations, reduced motion).
 alter table public.profiles add column if not exists preferences jsonb;
+
+
+-- ---------------------------------------------------------------------------
+-- Rest days: a day marked as a planned rest day on the workout schedule
+-- (one per day). Days with nothing planned and no mark show "Nothing planned".
+-- ---------------------------------------------------------------------------
+create table if not exists public.rest_days (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid()
+                references auth.users (id) on delete cascade,
+  rest_date   date not null,
+  created_at  timestamptz not null default now(),
+  constraint rest_days_one_per_day unique (user_id, rest_date)
+);
+
+alter table public.rest_days enable row level security;
+
+drop policy if exists "Users manage their own rest days" on public.rest_days;
+create policy "Users manage their own rest days"
+  on public.rest_days for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);

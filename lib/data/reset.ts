@@ -23,6 +23,7 @@ export const RESET_TABLES = [
   { table: "journal_entries", label: "journal entries" },
   { table: "day_reviews", label: "end-of-day reviews" },
   { table: "weigh_ins", label: "weigh-ins" },
+  { table: "rest_days", label: "rest days" },
 ] as const;
 
 export type ResetResult = { deleted: { label: string; count: number }[]; failed: string[] };

@@ -3,18 +3,19 @@
 // table; other pages read it through useProfile(). Units are chosen in
 // Settings → General (body stats are typed in those units, stored as cm/kg).
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Card from "@/components/Card";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import Link from "next/link";
 import { useProfile } from "@/components/ProfileProvider";
 import { usePrefs } from "@/lib/prefsStore";
+import { logProfileWeight } from "@/lib/data/weights";
+import { todayKey } from "@/lib/dates";
+import { showWeight, toKg } from "@/lib/weight";
 import { EXERCISES, SWIM_ELEMENTS } from "@/lib/generator";
 import {
   cmToFeetInches,
   inchesToCm,
-  kgToLb,
-  lbToKg,
   normalizeProfile,
   validateProfile,
 } from "@/lib/profile";
@@ -39,9 +40,7 @@ function bodyText(p: Profile, { pounds }: BodyUnits): BodyText {
     weight:
       p.weight_kg === null
         ? ""
-        : String(
-            pounds ? kgToLb(p.weight_kg) : Math.round(p.weight_kg * 10) / 10,
-          ),
+        : String(showWeight(p.weight_kg, pounds ? "lb" : "kg")),
   };
 }
 
@@ -63,7 +62,7 @@ function bodyValues(
     height_cm = num(t.cm);
   }
   const w = num(t.weight);
-  return { height_cm, weight_kg: w === null ? null : pounds ? lbToKg(w) : w };
+  return { height_cm, weight_kg: w === null ? null : toKg(w, pounds ? "lb" : "kg") };
 }
 
 export default function ProfileSettings() {
@@ -113,6 +112,19 @@ function Form({
   save: (p: Profile) => Promise<void>;
 }) {
   const [p, setP] = useState<Profile>(initial);
+
+  // Arriving from Today's "Add your name" link (/profile#display-name): put
+  // the cursor in the name box. Checked after the page has switched (client
+  // navigation sets the #hash after the first render).
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (window.location.hash !== "#display-name") return;
+      const box = document.getElementById("display-name") as HTMLInputElement | null;
+      box?.focus();
+      box?.scrollIntoView({ block: "center" });
+    }, 100);
+    return () => clearTimeout(t);
+  }, []);
   const [body, setBody] = useState<BodyText>(() => bodyText(initial, units));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -154,6 +166,10 @@ function Form({
     setBusy(true);
     setError("");
     try {
+      // A new weight (as typed) is also logged as today's weigh-in, so the
+      // Weight card and chart stay in step with the Profile.
+      const weightChanged = body.weight.trim() !== bodyText(initial, units).weight;
+      if (weightChanged && next.weight_kg !== null) await logProfileWeight(todayKey(), next.weight_kg);
       await save(next); // the form then remounts with the saved values
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't save.");
@@ -176,6 +192,7 @@ function Form({
           <label className="field">
             <span>Display name (optional)</span>
             <input
+              id="display-name"
               className="input"
               value={p.display_name ?? ""}
               maxLength={40}

@@ -1266,6 +1266,11 @@ textarea.input {
   margin-left: auto;
 }
 
+.rest-label {
+  color: var(--color-secondary);
+  font-weight: 600;
+}
+
 /* ---------- Challenge pause ---------- */
 
 .challenge-day .status-pill {
@@ -2009,4 +2014,12 @@ textarea.input {
 
 .reset-result.failed {
   background: var(--color-danger-soft);
+}
+
+/* Today greeting: "Add your name" link when no display name is set. */
+.greeting-add-name {
+  margin-left: var(--space-3);
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--color-accent);
 }

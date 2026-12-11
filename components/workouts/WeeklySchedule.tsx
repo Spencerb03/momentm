@@ -1,6 +1,7 @@
 "use client";
-// Weekly schedule (Workouts page): Monday–Sunday with planned workouts and
-// whether each was done (a workout of that activity logged that day).
+// Weekly schedule (Workouts page): one week (from the chosen week start) with
+// planned workouts and whether each was done (a workout of that activity
+// logged that day). Empty days show "Nothing planned" and a Rest day button.
 
 import { cachedPrefs } from "@/lib/prefsStore";
 import { useEffect, useState } from "react";
@@ -10,8 +11,10 @@ import {
   createPlan,
   deletePlan,
   loadSchedule,
+  markRestDay,
   scheduleError,
   skipPlan,
+  unmarkRestDay,
   unskipPlan,
   updatePlan,
   type Schedule,
@@ -58,7 +61,7 @@ export default function WeeklySchedule({
   if (error && !schedule) return <p className="muted small">{error}</p>;
   if (!schedule) return <p className="muted small">Loading schedule…</p>;
 
-  const { plans, skips } = schedule;
+  const { plans, skips, restDays } = schedule;
   const favorites = workouts.filter((w) => w.favorite);
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const label =
@@ -149,13 +152,53 @@ export default function WeeklySchedule({
               date >= p.start_date &&
               skips.some((s) => s.plan_id === p.id && s.skip_date === date),
           );
+          const rest = restDays.some((r) => r.rest_date === date);
           return (
             <li key={date} className={date === today ? "schedule-day today" : "schedule-day"}>
               <div className="schedule-date">
                 <strong>{formatDayLabel(date)}</strong>
               </div>
               <div className="schedule-items">
-                {items.length === 0 && skipped.length === 0 && <span className="muted small">Rest day</span>}
+                {rest ? (
+                  <div className="schedule-item">
+                    <span className="small rest-label">Rest day</span>
+                    <div className="row-actions">
+                      <button
+                        type="button"
+                        className="link-button small"
+                        onClick={() =>
+                          act(async () => {
+                            await unmarkRestDay(date);
+                            setSchedule((cur) => cur && { ...cur, restDays: cur.restDays.filter((r) => r.rest_date !== date) });
+                          })
+                        }
+                      >
+                        Undo
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  items.length === 0 &&
+                  skipped.length === 0 && (
+                    <div className="schedule-item">
+                      <span className="muted small">Nothing planned</span>
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className="btn btn-small"
+                          onClick={() =>
+                            act(async () => {
+                              const r = await markRestDay(date);
+                              setSchedule((cur) => cur && { ...cur, restDays: [...cur.restDays, r] });
+                            })
+                          }
+                        >
+                          Rest day
+                        </button>
+                      </div>
+                    </div>
+                  )
+                )}
                 {items.map(({ plan, status }) => (
                   <div key={plan.id} className="schedule-item">
                     <div className="schedule-info">

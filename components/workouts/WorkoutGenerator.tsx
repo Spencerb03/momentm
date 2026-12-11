@@ -22,7 +22,7 @@ import {
 import { useProfile } from "@/components/ProfileProvider";
 import type { Profile, WorkoutInput } from "@/lib/types";
 
-// Starting settings come from the fitness profile (Profile & Settings).
+// Starting settings come from the fitness profile (Profile page).
 const startFrom = (p: Profile): GeneratorInput => ({
   type: "strength",
   duration: 45,

@@ -12,6 +12,8 @@ type ProfileState = {
   loaded: boolean;
   error: string;
   save: (p: Profile) => Promise<void>;
+  /** Re-reads the profile (e.g. after a weigh-in updated its weight). */
+  reload: () => Promise<void>;
 };
 
 const ProfileContext = createContext<ProfileState>({
@@ -19,6 +21,7 @@ const ProfileContext = createContext<ProfileState>({
   loaded: false,
   error: "",
   save: async () => {},
+  reload: async () => {},
 });
 
 export function ProfileProvider({ children }: { children: React.ReactNode }) {
@@ -44,7 +47,13 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
     setError("");
   }, []);
 
-  return <ProfileContext.Provider value={{ profile, loaded, error, save }}>{children}</ProfileContext.Provider>;
+  const reload = useCallback(async () => {
+    setProfile(await getProfile());
+  }, []);
+
+  return (
+    <ProfileContext.Provider value={{ profile, loaded, error, save, reload }}>{children}</ProfileContext.Provider>
+  );
 }
 
 export const useProfile = () => useContext(ProfileContext);
