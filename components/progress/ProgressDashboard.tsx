@@ -1,0 +1,171 @@
+"use client";
+// Progress page: habit streaks and completion rates, plus a workout summary,
+// for the chosen period. All numbers come from lib/stats.ts.
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import Card from "@/components/Card";
+import SegmentedControl from "@/components/ui/SegmentedControl";
+import { listHabits } from "@/lib/data/habits";
+import { listLogsBetween } from "@/lib/data/logs";
+import { listWorkouts } from "@/lib/data/workouts";
+import { todayKey } from "@/lib/dates";
+import { formatAmount } from "@/lib/progress";
+import { habitStats, overallRate, workoutStats, type Period } from "@/lib/stats";
+import { activityInfo, formatDuration, RATING_LABELS } from "@/lib/workouts";
+import type { Habit, HabitLog, Workout } from "@/lib/types";
+
+type Data = { habits: Habit[]; logs: HabitLog[]; workouts: Workout[] };
+
+const pct = (r: number | null) => (r === null ? "–" : `${Math.round(r * 100)}%`);
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+export default function ProgressDashboard() {
+  const [period, setPeriod] = useState<Period>("7d");
+  const [data, setData] = useState<Data | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const today = todayKey();
+    Promise.all([listHabits(), listLogsBetween("2000-01-01", today), listWorkouts()])
+      .then(([habits, logs, workouts]) => setData({ habits, logs, workouts }))
+      .catch((err: Error) => setError(err.message));
+  }, []);
+
+  if (error)
+    return (
+      <p className="form-message" role="alert">
+        {error}
+      </p>
+    );
+  if (!data) return <p className="muted">Loading progress…</p>;
+
+  const today = todayKey();
+  const active = data.habits.filter((h) => !h.archived_at);
+  const stats = active.map((h) => habitStats(h, data.logs, today, period));
+  const w = workoutStats(data.workouts, today, period);
+  const rate = overallRate(stats);
+  const bestCurrent = stats.reduce<(typeof stats)[number] | null>(
+    (top, s) => (!top || s.currentStreak > top.currentStreak ? s : top),
+    null,
+  );
+
+  return (
+    <div className="stack">
+      <SegmentedControl<Period>
+        name="period"
+        label="Period"
+        value={period}
+        onChange={setPeriod}
+        options={[
+          { value: "7d", label: "Last 7 days" },
+          { value: "30d", label: "Last 30 days" },
+          { value: "all", label: "All time" },
+        ]}
+      />
+
+      <div className="stat-grid">
+        <div className="stat-tile">
+          <span className="stat-label">Habit completion</span>
+          <span className="stat-value">{pct(rate)}</span>
+          {rate === null && (
+            <span className="muted small">
+              {stats.length === 0 ? "No active habits" : "Nothing to count yet: a day or week counts once it's met or over"}
+            </span>
+          )}
+        </div>
+        <div className="stat-tile">
+          <span className="stat-label">Top current streak</span>
+          <span className="stat-value">
+            {bestCurrent && bestCurrent.currentStreak > 0 ? bestCurrent.currentStreak : "–"}
+          </span>
+          <span className="muted small">
+            {bestCurrent && bestCurrent.currentStreak > 0
+              ? `${bestCurrent.habit.name} (${bestCurrent.unit}s)`
+              : "Meet a habit's goal to start a streak"}
+          </span>
+        </div>
+        <div className="stat-tile">
+          <span className="stat-label">Workouts</span>
+          <span className="stat-value">{w.count}</span>
+        </div>
+        <div className="stat-tile">
+          <span className="stat-label">Active time</span>
+          <span className="stat-value">{w.minutes ? formatDuration(w.minutes) : "–"}</span>
+        </div>
+      </div>
+
+      <section>
+        <h2 className="group-title">Habits</h2>
+        {stats.length === 0 ? (
+          <Card>
+            <p>
+              No active habits yet. <Link href="/habits" className="link-button">Create a habit</Link>
+            </p>
+          </Card>
+        ) : (
+          <ul className="log-list">
+            {stats.map((s) => (
+              <li key={s.habit.id} className="log-row">
+                <div className="log-main">
+                  <div className="log-info">
+                    <span className="habit-name">{s.habit.name}</span>
+                    <span className="muted small">
+                      {s.possible
+                        ? `${s.completed} of ${plural(s.possible, s.unit)} met`
+                        : s.unit === "day"
+                          ? "Nothing to count yet: today counts once it's met"
+                          : "Nothing to count yet: this week counts once it's met or over"}
+                      {s.habit.tracking_type === "numeric" &&
+                        ` · ${formatAmount(s.total)}${s.habit.unit ? ` ${s.habit.unit}` : ""} logged`}
+                    </span>
+                  </div>
+                  <span className="stat-rate">{pct(s.rate)}</span>
+                </div>
+                <div className="progress-bar" aria-hidden="true">
+                  <span style={{ width: `${Math.round((s.rate ?? 0) * 100)}%` }} />
+                </div>
+                <span className="muted small">
+                  Current streak: <strong>{plural(s.currentStreak, s.unit)}</strong> · Best:{" "}
+                  <strong>{plural(s.bestStreak, s.unit)}</strong>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section>
+        <h2 className="group-title">Workouts</h2>
+        {w.count === 0 ? (
+          <Card>
+            <p>No workouts in this period.</p>
+          </Card>
+        ) : (
+          <Card>
+            <ul className="summary-list">
+              {w.byActivity.map((a) => (
+                <li key={a.activity}>
+                  <strong>{activityInfo(a.activity).label}</strong>
+                  <span className="muted">
+                    {plural(a.count, "workout")} · {formatDuration(a.minutes)}
+                    {Object.entries(a.distances).map(([unit, d]) => ` · ${formatAmount(d)} ${unit}`)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {(w.avgDifficulty !== null || w.avgEnjoyment !== null) && (
+              <p className="muted small summary-averages">
+                {w.avgDifficulty !== null &&
+                  `Avg difficulty: ${w.avgDifficulty.toFixed(1)} (${RATING_LABELS.difficulty[Math.round(w.avgDifficulty) - 1]})`}
+                {w.avgDifficulty !== null && w.avgEnjoyment !== null && " · "}
+                {w.avgEnjoyment !== null &&
+                  `Avg enjoyment: ${w.avgEnjoyment.toFixed(1)} (${RATING_LABELS.enjoyment[Math.round(w.avgEnjoyment) - 1]})`}
+              </p>
+            )}
+          </Card>
+        )}
+      </section>
+    </div>
+  );
+}

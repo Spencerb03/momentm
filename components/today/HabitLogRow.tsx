@@ -55,6 +55,11 @@ export default function HabitLogRow({
     }
   }
 
+  // Hint like "e.g. 25 oz": about a quarter of the target, as a round-ish number.
+  const exampleAmount =
+    habit.target >= 4 ? Math.round(habit.target / 4) : habit.target > 0 ? Math.round(habit.target * 50) / 100 : 1;
+  const placeholder = `e.g. ${formatAmount(exampleAmount)}${unit}`;
+
   const typed = Number(amount);
   const amountValid = amount.trim() !== "" && Number.isFinite(typed) && typed >= 0;
 
@@ -116,7 +121,7 @@ export default function HabitLogRow({
             inputMode="decimal"
             min={0}
             step="any"
-            placeholder={habit.unit ?? "Amount"}
+            placeholder={placeholder}
             aria-label={`Amount for ${habit.name}`}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}

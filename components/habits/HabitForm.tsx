@@ -198,6 +198,10 @@ export default function HabitForm({
           </div>
         )}
 
+        {showGoal && !isCheckbox && (
+          <p className="muted small">e.g. Target 100, Unit oz → &ldquo;At least 100 oz per day&rdquo;</p>
+        )}
+
         <p className="goal-preview">
           Goal: <strong>{validateHabit(current) ? "…" : describeGoal(current)}</strong>
         </p>

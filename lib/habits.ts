@@ -59,6 +59,8 @@ export function validateHabit(h: HabitInput): string | null {
   if (h.goal_direction === "at_least" && h.target <= 0)
     return "A minimum goal must be greater than 0.";
   if (h.unit && h.unit.length > 20) return "Unit must be 20 characters or fewer.";
+  if (h.unit && /\d/.test(h.unit))
+    return "Unit should be a word, not a number. Put the amount in Target (e.g. Target 100, Unit oz).";
   return null;
 }
 

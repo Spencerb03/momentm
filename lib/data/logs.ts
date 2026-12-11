@@ -12,15 +12,25 @@ function db() {
   return supabase;
 }
 
-/** Logs between two date keys, inclusive (e.g. one Monday–Sunday week). */
+const PAGE = 1000; // Supabase returns at most 1000 rows per request by default
+
+/** Logs between two date keys, inclusive (e.g. one week, or all history).
+ *  Fetches in pages so long histories aren't cut off at 1000 rows. */
 export async function listLogsBetween(start: string, end: string): Promise<HabitLog[]> {
-  const { data, error } = await db()
-    .from("habit_logs")
-    .select("*")
-    .gte("log_date", start)
-    .lte("log_date", end);
-  if (error) throw new Error(error.message);
-  return (data as HabitLog[]).map(toLog);
+  const all: HabitLog[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db()
+      .from("habit_logs")
+      .select("*")
+      .gte("log_date", start)
+      .lte("log_date", end)
+      .order("log_date", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(error.message);
+    all.push(...(data as HabitLog[]).map(toLog));
+    if (data.length < PAGE) return all;
+  }
 }
 
 /**
