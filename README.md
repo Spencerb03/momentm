@@ -47,7 +47,6 @@ components/
   progress/         ProgressDashboard (streaks, completion rates, workout totals)
   challenge/        ChallengeManager, ChallengeStartForm, ChallengeChecklist
   ui/               SegmentedControl, ConfirmButton (inline "are you sure?")
-  ui/               Small reusable controls (SegmentedControl)
   AppShell.tsx      Header + navigation + content frame
   MainNav.tsx       Main nav (sidebar on desktop, bottom bar on mobile)
   PageHeader.tsx    Page title + description
