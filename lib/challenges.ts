@@ -13,6 +13,7 @@
 
 import { addDays, parseDateKey } from "./dates";
 import { habitProgress } from "./progress";
+import { combinedValue, type Credit } from "./workoutCredit";
 import type {
   Challenge,
   ChallengeCheatDay,
@@ -157,7 +158,8 @@ export type ChallengeData = {
   checks: ChallengeCheck[];
   cheatDays: ChallengeCheatDay[];
   habits: Habit[];
-  logs: HabitLog[];
+  logs: HabitLog[]; // hand-logged entries
+  credit?: Credit; // what workouts add (see lib/workoutCredit.ts)
 };
 
 export function requirementMet(req: ChallengeRequirement, date: string, d: ChallengeData): boolean {
@@ -165,7 +167,8 @@ export function requirementMet(req: ChallengeRequirement, date: string, d: Chall
     const habit = goalHabit(req, d.habits);
     if (habit) {
       const log = d.logs.find((l) => l.habit_id === habit.id && l.log_date === date);
-      const status = habitProgress(habit, log ? log.value : null, 0).status;
+      const value = combinedValue(log, d.credit?.(habit.id, date) ?? 0);
+      const status = habitProgress(habit, value, 0).status;
       return status === "done" || status === "within_limit";
     }
   }

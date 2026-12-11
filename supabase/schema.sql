@@ -317,3 +317,21 @@ create policy "Users manage their own cheat days"
     and exists (select 1 from public.challenges c
                 where c.id = challenge_id and c.user_id = (select auth.uid()))
   );
+
+
+-- ---------------------------------------------------------------------------
+-- Stage 8: workouts count toward habits; workout favorites
+-- habits.workout_activities: null = workouts don't count; otherwise the
+--   activities that count ('any' = every activity).
+-- workouts.favorite: starred workouts appear in Favorites ("Log again").
+-- ---------------------------------------------------------------------------
+alter table public.habits
+  add column if not exists workout_activities text[];
+
+alter table public.habits drop constraint if exists habits_workout_activities_check;
+alter table public.habits add constraint habits_workout_activities_check
+  check (workout_activities is null
+         or workout_activities <@ array['any', 'swim', 'walk', 'run', 'cycle', 'strength']::text[]);
+
+alter table public.workouts
+  add column if not exists favorite boolean not null default false;

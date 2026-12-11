@@ -9,6 +9,7 @@ import { normalizeWorkout } from "@/lib/workouts";
 const toWorkout = (row: Workout): Workout => ({
   ...row,
   distance: row.distance === null ? null : Number(row.distance),
+  favorite: row.favorite === true,
 });
 
 function db() {
@@ -51,4 +52,16 @@ export async function updateWorkout(id: string, input: WorkoutInput): Promise<Wo
 export async function deleteWorkout(id: string): Promise<void> {
   const { error } = await db().from("workouts").delete().eq("id", id);
   if (error) throw new Error(error.message);
+}
+
+/** Star or unstar a workout (Favorites). */
+export async function setFavorite(id: string, favorite: boolean): Promise<Workout> {
+  const { data, error } = await db()
+    .from("workouts")
+    .update({ favorite })
+    .eq("id", id)
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return toWorkout(data as Workout);
 }

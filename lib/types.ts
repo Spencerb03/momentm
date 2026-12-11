@@ -16,6 +16,8 @@ export type Habit = {
   target: number;
   unit: string | null;
   frequency: Frequency;
+  /** Activities whose workouts count toward this habit ("any" = all); null = off. */
+  workout_activities: string[] | null;
   archived_at: string | null;
   created_at: string;
   updated_at: string;
@@ -35,7 +37,14 @@ export type HabitLog = {
 /** The fields a user fills in when creating or editing a habit. */
 export type HabitInput = Pick<
   Habit,
-  "name" | "category" | "tracking_type" | "goal_direction" | "target" | "unit" | "frequency"
+  | "name"
+  | "category"
+  | "tracking_type"
+  | "goal_direction"
+  | "target"
+  | "unit"
+  | "frequency"
+  | "workout_activities"
 >;
 
 export type Activity = "swim" | "walk" | "run" | "cycle" | "strength";
@@ -55,12 +64,14 @@ export type Workout = {
   difficulty: number | null; // 1–5
   enjoyment: number | null; // 1–5
   notes: string | null;
+  /** Starred: shown in Favorites with "Log again". */
+  favorite: boolean;
   created_at: string;
   updated_at: string;
 };
 
 /** The fields a user fills in when logging or editing a workout. */
-export type WorkoutInput = Omit<Workout, "id" | "user_id" | "created_at" | "updated_at">;
+export type WorkoutInput = Omit<Workout, "id" | "user_id" | "created_at" | "updated_at" | "favorite">;
 
 export type ChallengeMode = "hardcore" | "flexible";
 export type ChallengeStatus = "active" | "completed" | "failed" | "ended";

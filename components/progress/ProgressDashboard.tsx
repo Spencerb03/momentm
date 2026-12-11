@@ -13,6 +13,7 @@ import { todayKey } from "@/lib/dates";
 import { formatAmount } from "@/lib/progress";
 import { habitStats, overallRate, workoutStats, type Period } from "@/lib/stats";
 import { activityInfo, formatDuration, RATING_LABELS } from "@/lib/workouts";
+import { mergeWorkoutLogs } from "@/lib/workoutCredit";
 import type { Habit, HabitLog, Workout } from "@/lib/types";
 
 type Data = { habits: Habit[]; logs: HabitLog[]; workouts: Workout[] };
@@ -42,7 +43,9 @@ export default function ProgressDashboard() {
 
   const today = todayKey();
   const active = data.habits.filter((h) => !h.archived_at);
-  const stats = active.map((h) => habitStats(h, data.logs, today, period));
+  // Habit totals include what workouts add (for habits that count workouts).
+  const logs = mergeWorkoutLogs(data.habits, data.logs, data.workouts);
+  const stats = active.map((h) => habitStats(h, logs, today, period));
   const w = workoutStats(data.workouts, today, period);
   const rate = overallRate(stats);
   const bestCurrent = stats.reduce<(typeof stats)[number] | null>(

@@ -10,6 +10,7 @@ import { useState } from "react";
 import HabitLogRow from "@/components/today/HabitLogRow";
 import { goalHabit, requirementMet, type ChallengeData } from "@/lib/challenges";
 import { formatAmount, habitProgress } from "@/lib/progress";
+import { combinedValue } from "@/lib/workoutCredit";
 import type { ChallengeRequirement } from "@/lib/types";
 
 export default function ChallengeChecklist({
@@ -38,13 +39,14 @@ export default function ChallengeChecklist({
               habit={habit}
               log={data.logs.find((l) => l.habit_id === habit.id && l.log_date === date)}
               weekTotal={0}
+              fromWorkouts={data.credit?.(habit.id, date) ?? 0}
               onChange={(value) => onHabitChange(habit.id, value)}
             />
           );
         }
         if (habit) {
           const log = data.logs.find((l) => l.habit_id === habit.id && l.log_date === date);
-          const p = habitProgress(habit, log ? log.value : null, 0);
+          const p = habitProgress(habit, combinedValue(log, data.credit?.(habit.id, date) ?? 0), 0);
           const met = requirementMet(req, date, data);
           return (
             <li key={`${req.id}-${date}`} className="log-row">

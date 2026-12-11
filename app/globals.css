@@ -1041,3 +1041,22 @@ textarea.input {
 .req-row .input-with-unit {
   align-items: center;
 }
+
+/* ---------- Workout counting & favorites ---------- */
+
+.activity-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.star-button {
+  font-size: 1.2rem;
+  line-height: 1;
+  color: var(--color-text-muted);
+}
+
+.star-button.on {
+  color: #d99a00;
+}

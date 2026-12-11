@@ -8,6 +8,7 @@ import Card from "@/components/Card";
 import ChallengeChecklist from "@/components/challenge/ChallengeChecklist";
 import { setCheck, type ActiveChallenge } from "@/lib/data/challenges";
 import { dayComplete, dayNumber, endDate } from "@/lib/challenges";
+import type { Credit } from "@/lib/workoutCredit";
 import type { Habit, HabitLog } from "@/lib/types";
 
 export default function ActiveChallengeCard({
@@ -16,7 +17,9 @@ export default function ActiveChallengeCard({
   onActiveChange,
   habits,
   logs,
+  credit,
 }: {
+  credit: Credit;
   date: string;
   active: ActiveChallenge;
   onActiveChange: (next: ActiveChallenge) => void;
@@ -26,7 +29,7 @@ export default function ActiveChallengeCard({
   const { challenge } = active;
   if (date < challenge.start_date || date > endDate(challenge)) return null;
 
-  const data = { ...active, habits, logs };
+  const data = { ...active, habits, logs, credit };
   const done = active.requirements.filter((r) => dayComplete(challenge, date, { ...data, requirements: [r] })).length;
   const complete = dayComplete(challenge, date, data);
 

@@ -7,6 +7,7 @@ import { useState } from "react";
 import { categoryLabel } from "@/lib/habits";
 import { formatTimestamp, toDateKey } from "@/lib/dates";
 import { formatAmount, habitProgress, type ProgressStatus } from "@/lib/progress";
+import { combinedValue } from "@/lib/workoutCredit";
 import type { Habit, HabitLog } from "@/lib/types";
 
 const STATUS_TEXT: Record<ProgressStatus, string> = {
@@ -24,7 +25,10 @@ export default function HabitLogRow({
   onChange,
   title,
   challengeGoal = false,
+  fromWorkouts = 0,
 }: {
+  /** Amount logged workouts add on this day (calculated, not stored in the log). */
+  fromWorkouts?: number;
   /** True when a running challenge has replaced this habit's goal. */
   challengeGoal?: boolean;
   /** Shown instead of the habit's name (used by challenge checklists). */
@@ -39,7 +43,9 @@ export default function HabitLogRow({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const dayValue = log ? log.value : null;
+  // Day value = what was logged by hand + what workouts add.
+  const dayValue = combinedValue(log, fromWorkouts);
+  const manual = log ? log.value : 0;
   const progress = habitProgress(habit, dayValue, weekTotal);
   const isCheckbox = habit.tracking_type === "checkbox";
   const isWeekly = habit.frequency === "weekly";
@@ -80,7 +86,8 @@ export default function HabitLogRow({
             className={checked ? "check-button checked" : "check-button"}
             aria-pressed={checked}
             aria-label={checked ? `Mark ${habit.name} not done` : `Mark ${habit.name} done`}
-            disabled={busy}
+            disabled={busy || fromWorkouts > 0}
+            title={fromWorkouts > 0 ? "Completed by a logged workout" : undefined}
             onClick={() => save(checked ? null : 1)}
           >
             {checked ? "✓" : ""}
@@ -94,11 +101,15 @@ export default function HabitLogRow({
             {" · "}
             {isCheckbox && !isWeekly
               ? checked
-                ? "Done"
+                ? fromWorkouts > 0
+                  ? "Done by workout"
+                  : "Done"
                 : "Not done"
               : `${formatAmount(progress.current)} / ${formatAmount(progress.target)}${
                   isCheckbox ? "" : unit
-                }${isWeekly ? " this week" : ""}${challengeGoal ? " · challenge goal" : ""}`}
+                }${isWeekly ? " this week" : ""}${challengeGoal ? " · challenge goal" : ""}${
+                  fromWorkouts > 0 && !isCheckbox ? ` · ${formatAmount(fromWorkouts)}${unit} from workouts` : ""
+                }`}
           </span>
         </div>
 
@@ -118,7 +129,7 @@ export default function HabitLogRow({
           className="log-amount"
           onSubmit={(e) => {
             e.preventDefault();
-            if (amountValid) save((dayValue ?? 0) + typed);
+            if (amountValid) save(manual + typed);
           }}
         >
           <input
@@ -139,18 +150,22 @@ export default function HabitLogRow({
             type="button"
             className="btn btn-small"
             disabled={busy || !amountValid}
-            onClick={() => save(typed)}
+            onClick={() => save(Math.max(0, typed - fromWorkouts))}
             title="Replace the day's total with this amount"
           >
             Set total
           </button>
-          {dayValue !== null && (
+          {log && (
             <button
               type="button"
               className="btn btn-small"
               disabled={busy}
               onClick={() => save(null)}
-              title="Remove this day's entry (back to “Not logged”)"
+              title={
+                fromWorkouts > 0
+                  ? "Remove what you logged by hand (workouts still count)"
+                  : "Remove this day's entry (back to “Not logged”)"
+              }
             >
               Clear
             </button>

@@ -1,5 +1,6 @@
 // Habit presets and display helpers (no database code here).
 
+import { workoutMeasure } from "./workoutCredit";
 import type { Habit, HabitInput } from "./types";
 
 export const PRESET_CATEGORIES = [
@@ -29,6 +30,7 @@ export const EMPTY_HABIT: HabitInput = {
   target: 1,
   unit: null,
   frequency: "daily",
+  workout_activities: null,
 };
 
 /** Human-readable goal, e.g. "At least 100 oz per day" or "Daily". */
@@ -79,5 +81,8 @@ export function normalizeHabit(h: HabitInput): HabitInput {
     // A daily checkbox habit is simply "done once today".
     target: dailyCheckbox ? 1 : h.target,
     goal_direction: dailyCheckbox ? "at_least" : h.goal_direction,
+    // Only keep workout counting when the habit's unit can use workouts.
+    workout_activities:
+      workoutMeasure(h) && h.workout_activities?.length ? [...h.workout_activities] : null,
   };
 }

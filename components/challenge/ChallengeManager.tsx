@@ -22,10 +22,12 @@ import {
   type NewRequirement,
 } from "@/lib/data/challenges";
 import { listHabits } from "@/lib/data/habits";
+import { listWorkouts } from "@/lib/data/workouts";
+import { buildCredit } from "@/lib/workoutCredit";
 import { clearLog, listLogsBetween, setLogValue } from "@/lib/data/logs";
 import { dayComplete, dayNumber, isCheatDay, summarize, type ChallengeData } from "@/lib/challenges";
 import { formatDayLabel, formatLongDate, todayKey } from "@/lib/dates";
-import type { Challenge, ChallengeStatus, Habit, HabitLog } from "@/lib/types";
+import type { Challenge, ChallengeStatus, Habit, HabitLog, Workout } from "@/lib/types";
 
 const STATUS_LABEL: Record<ChallengeStatus, string> = {
   active: "Active",
@@ -39,6 +41,7 @@ export default function ChallengeManager() {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [active, setActive] = useState<ActiveChallenge | null>(null);
   const [logs, setLogs] = useState<HabitLog[]>([]);
+  const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [starting, setStarting] = useState(false);
   const [date, setDate] = useState(todayKey);
@@ -47,7 +50,13 @@ export default function ChallengeManager() {
 
   const load = useCallback(async () => {
     try {
-      const [all, hs, act] = await Promise.all([listChallenges(), listHabits(), loadActiveChallenge()]);
+      const [all, hs, act, ws] = await Promise.all([
+        listChallenges(),
+        listHabits(),
+        loadActiveChallenge(),
+        listWorkouts(),
+      ]);
+      setWorkouts(ws);
       setHistory(all.filter((c) => c.status !== "active"));
       setHabits(hs);
       setActive(act);
@@ -119,7 +128,7 @@ export default function ChallengeManager() {
 
   // ---------- Active challenge ----------
   const { challenge } = active;
-  const data: ChallengeData = { ...active, habits, logs };
+  const data: ChallengeData = { ...active, habits, logs, credit: buildCredit(habits, workouts) };
   const s = summarize(challenge, data, today);
   const dayN = dayNumber(challenge, date);
   const inRange = date >= challenge.start_date && date <= s.end;

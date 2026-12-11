@@ -5,6 +5,8 @@
 import { useState } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import ConfirmButton from "@/components/ui/ConfirmButton";
+import { ACTIVITIES } from "@/lib/workouts";
+import { describeMeasure, workoutMeasure } from "@/lib/workoutCredit";
 import {
   PRESET_CATEGORIES,
   describeGoal,
@@ -49,9 +51,21 @@ export default function HabitForm({
   const isCheckbox = habit.tracking_type === "checkbox";
   const showGoal = !(isCheckbox && habit.frequency === "daily");
 
+  // Workout counting (only for checkbox habits or time/distance units).
+  const measure = workoutMeasure(habit);
+  const picks = habit.workout_activities ?? null;
+  const counting = picks !== null;
+  const anyActivity = !!picks?.includes("any");
+  const toggleActivity = (key: string) =>
+    update({
+      workout_activities: picks?.includes(key) ? picks.filter((k) => k !== key) : [...(picks ?? []), key],
+    });
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const problem = validateHabit(current);
+    const problem =
+      validateHabit(current) ??
+      (measure && counting && picks.length === 0 ? "Pick at least one activity, or turn off workout counting." : null);
     if (problem) return setError(problem);
     setError("");
     setBusy(true);
@@ -202,6 +216,51 @@ export default function HabitForm({
         <p className="goal-preview">
           Goal: <strong>{validateHabit(current) ? "…" : describeGoal(current)}</strong>
         </p>
+
+        {measure ? (
+          <fieldset className="field">
+            <legend>Workouts</legend>
+            <label className="check-label">
+              <input
+                type="checkbox"
+                checked={counting}
+                onChange={(e) => update({ workout_activities: e.target.checked ? ["any"] : null })}
+              />
+              Count logged workouts toward this habit
+            </label>
+            {counting && (
+              <>
+                <p className="muted small">{describeMeasure(measure, habit.frequency === "weekly")}</p>
+                <div className="activity-picks">
+                  <label className="check-label">
+                    <input
+                      type="checkbox"
+                      checked={anyActivity}
+                      onChange={() => update({ workout_activities: anyActivity ? [] : ["any"] })}
+                    />
+                    Any activity
+                  </label>
+                  {!anyActivity &&
+                    ACTIVITIES.map((a) => (
+                      <label key={a.key} className="check-label">
+                        <input
+                          type="checkbox"
+                          checked={!!picks?.includes(a.key)}
+                          onChange={() => toggleActivity(a.key)}
+                        />
+                        {a.label}
+                      </label>
+                    ))}
+                </div>
+              </>
+            )}
+          </fieldset>
+        ) : (
+          !isCheckbox &&
+          habit.category === "exercise" && (
+            <p className="muted small">To count workouts toward this habit, use minutes, hours, mi, km, yd or m as the unit.</p>
+          )
+        )}
 
         {error && (
           <p className="form-message" role="alert">

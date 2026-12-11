@@ -16,9 +16,6 @@ export default function WorkoutsPage() {
         <Card title="Weekly schedule" placeholder>
           <p>Plan workouts for the week, with optional repeating schedules.</p>
         </Card>
-        <Card title="Favorites" placeholder>
-          <p>Saved workouts you can reuse or duplicate.</p>
-        </Card>
       </div>
     </div>
   );

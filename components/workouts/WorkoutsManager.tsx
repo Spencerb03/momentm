@@ -5,17 +5,44 @@ import { useEffect, useState } from "react";
 import Card from "@/components/Card";
 import WorkoutForm from "./WorkoutForm";
 import WorkoutGenerator from "./WorkoutGenerator";
-import { createWorkout, deleteWorkout, listWorkouts, updateWorkout } from "@/lib/data/workouts";
+import { createWorkout, deleteWorkout, listWorkouts, setFavorite, updateWorkout } from "@/lib/data/workouts";
 import { formatDayLabel, todayKey } from "@/lib/dates";
-import { RATING_LABELS, activityInfo, describeWorkout, emptyWorkout } from "@/lib/workouts";
+import { RATING_LABELS, activityInfo, copyWorkout, describeWorkout, emptyWorkout } from "@/lib/workouts";
 import type { Workout } from "@/lib/types";
 
-type Editing = null | "new" | "generate" | string; // string = id of the workout being edited
+// "new" = log form, "generate" = generator, "again" = log a favorite again,
+// any other string = id of the workout being edited.
+type Editing = null | "new" | "generate" | "again" | string;
 
 export default function WorkoutsManager() {
   const [workouts, setWorkouts] = useState<Workout[] | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Editing>(null);
+  const [againFrom, setAgainFrom] = useState<Workout | null>(null);
+  const [starring, setStarring] = useState<string | null>(null);
+
+  async function toggleFavorite(w: Workout) {
+    setStarring(w.id);
+    setError("");
+    try {
+      const saved = await setFavorite(w.id, !w.favorite);
+      setWorkouts((list) => (list ?? []).map((x) => (x.id === w.id ? saved : x)));
+    } catch (err) {
+      setError(
+        (err as Error).message.includes("favorite")
+          ? "Favorites need a database update. Run supabase/schema.sql in the Supabase SQL Editor, then reload."
+          : (err as Error).message,
+      );
+    } finally {
+      setStarring(null);
+    }
+  }
+
+  const logAgain = (w: Workout) => {
+    setAgainFrom(w);
+    setEditing("again");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   useEffect(() => {
     listWorkouts()
@@ -37,6 +64,23 @@ export default function WorkoutsManager() {
 
   if (workouts === null && !error) return <p className="muted">Loading workouts…</p>;
 
+  // Favorites: one entry per starred workout, newest first.
+  const favorites = (workouts ?? []).filter((w) => w.favorite);
+
+  const star = (w: Workout) => (
+    <button
+      type="button"
+      className={w.favorite ? "btn btn-small star-button on" : "btn btn-small star-button"}
+      aria-pressed={w.favorite}
+      aria-label={w.favorite ? "Remove from favorites" : "Add to favorites"}
+      title={w.favorite ? "Remove from favorites" : "Add to favorites"}
+      disabled={starring === w.id}
+      onClick={() => toggleFavorite(w)}
+    >
+      {w.favorite ? "★" : "☆"}
+    </button>
+  );
+
   return (
     <div className="stack">
       {error && (
@@ -49,6 +93,19 @@ export default function WorkoutsManager() {
         <WorkoutForm
           title="Log a workout"
           initial={emptyWorkout(todayKey())}
+          submitLabel="Save workout"
+          onCancel={() => setEditing(null)}
+          onSubmit={async (input) => {
+            const saved = await createWorkout(input);
+            setWorkouts((list) => sortNewest([...(list ?? []), saved]));
+            setEditing(null);
+          }}
+        />
+      ) : editing === "again" && againFrom ? (
+        <WorkoutForm
+          key={againFrom.id}
+          title={`Log again: ${activityInfo(againFrom.activity).label}`}
+          initial={copyWorkout(againFrom, todayKey())}
           submitLabel="Save workout"
           onCancel={() => setEditing(null)}
           onSubmit={async (input) => {
@@ -75,6 +132,31 @@ export default function WorkoutsManager() {
           </button>
         </div>
       )}
+
+      <section>
+        <h2 className="group-title">Favorites</h2>
+        {favorites.length === 0 ? (
+          <p className="muted small">Star (☆) a workout in your history to save it here.</p>
+        ) : (
+          <ul className="habit-list">
+            {favorites.map((w) => (
+              <li key={w.id} className="habit-row">
+                <div className="habit-summary">
+                  <span className="habit-name">{activityInfo(w.activity).label}</span>
+                  <span className="muted small">{describeWorkout(w)}</span>
+                  {w.notes && <span className="small workout-notes">{w.notes}</span>}
+                </div>
+                <div className="row-actions">
+                  <button type="button" className="btn btn-small btn-primary" onClick={() => logAgain(w)}>
+                    Log again
+                  </button>
+                  {star(w)}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section>
         <h2 className="group-title">History</h2>
@@ -125,6 +207,7 @@ export default function WorkoutsManager() {
                   <button type="button" className="btn btn-small" onClick={() => setEditing(w.id)}>
                     Edit
                   </button>
+                  {star(w)}
                 </div>
               </li>
             ),

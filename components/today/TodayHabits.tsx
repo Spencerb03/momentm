@@ -10,10 +10,12 @@ import HabitLogRow from "./HabitLogRow";
 import ActiveChallengeCard from "./ActiveChallengeCard";
 import { listHabits } from "@/lib/data/habits";
 import { clearLog, listLogsBetween, setLogValue } from "@/lib/data/logs";
-import { toDateKey, todayKey, weekRange } from "@/lib/dates";
+import { addDays, toDateKey, todayKey, weekRange } from "@/lib/dates";
+import { listWorkouts } from "@/lib/data/workouts";
+import { buildCredit } from "@/lib/workoutCredit";
 import { challengeError, loadActiveChallenge, type ActiveChallenge } from "@/lib/data/challenges";
 import { applyChallengeGoals } from "@/lib/challenges";
-import type { Habit, HabitLog } from "@/lib/types";
+import type { Habit, HabitLog, Workout } from "@/lib/types";
 import Link from "next/link";
 
 export default function TodayHabits() {
@@ -22,6 +24,7 @@ export default function TodayHabits() {
   const [logs, setLogs] = useState<HabitLog[]>([]);
   const [error, setError] = useState("");
   const [challenge, setChallenge] = useState<ActiveChallenge | null>(null);
+  const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [challengeMsg, setChallengeMsg] = useState("");
 
   const week = useMemo(() => weekRange(date), [date]);
@@ -30,6 +33,13 @@ export default function TodayHabits() {
   useEffect(() => {
     listHabits()
       .then(setHabits)
+      .catch((err: Error) => setError(friendlyError(err)));
+  }, []);
+
+  // Workouts count toward habits that opt in (calculated live).
+  useEffect(() => {
+    listWorkouts()
+      .then(setWorkouts)
       .catch((err: Error) => setError(friendlyError(err)));
   }, []);
 
@@ -62,8 +72,13 @@ export default function TodayHabits() {
 
   const logFor = (habitId: string) =>
     logs.find((l) => l.habit_id === habitId && l.log_date === date);
-  const weekTotalFor = (habitId: string) =>
-    logs.filter((l) => l.habit_id === habitId).reduce((sum, l) => sum + Number(l.value), 0);
+  const credit = useMemo(() => buildCredit(habits ?? [], workouts), [habits, workouts]);
+  const weekTotalFor = (habitId: string) => {
+    const logged = logs.filter((l) => l.habit_id === habitId).reduce((sum, l) => sum + Number(l.value), 0);
+    let fromWorkouts = 0;
+    for (let i = 0; i < 7; i++) fromWorkouts += credit(habitId, addDays(week.start, i));
+    return logged + fromWorkouts;
+  };
 
   async function change(habitId: string, value: number | null) {
     if (value === null) {
@@ -87,6 +102,7 @@ export default function TodayHabits() {
           log={logFor(h.id)}
           weekTotal={weekTotalFor(h.id)}
           challengeGoal={goals.overridden.has(h.id)}
+          fromWorkouts={credit(h.id, date)}
           onChange={(value) => change(h.id, value)}
         />
       ))}
@@ -135,6 +151,7 @@ export default function TodayHabits() {
           onActiveChange={setChallenge}
           habits={habits}
           logs={logs}
+          credit={credit}
         />
       )}
     </section>

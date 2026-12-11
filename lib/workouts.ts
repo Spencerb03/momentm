@@ -87,3 +87,19 @@ export function describeWorkout(w: Workout): string {
   if (w.setting) parts.push(w.setting === "indoor" ? "Indoor" : "Outdoor");
   return parts.join(" · ");
 }
+
+/** A favorite, ready to log again on `date`: keeps activity, duration, and
+ *  setting; distance, ratings, and notes start blank so they can be filled in fresh. */
+export function copyWorkout(w: Workout, date: string): WorkoutInput {
+  return {
+    workout_date: date,
+    activity: w.activity,
+    duration_minutes: w.duration_minutes,
+    distance: null,
+    distance_unit: w.distance_unit,
+    setting: w.setting,
+    difficulty: null,
+    enjoyment: null,
+    notes: null,
+  };
+}
