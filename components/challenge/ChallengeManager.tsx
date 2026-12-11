@@ -20,6 +20,7 @@ import {
   setChallengeStatus,
   setCheatDay,
   setCheck,
+  setExemption,
   type ActiveChallenge,
   type NewChallenge,
   type NewRequirement,
@@ -165,6 +166,19 @@ export default function ChallengeManager() {
     );
   }
 
+  async function onExempt(requirementId: string, on: boolean) {
+    const saved = await setExemption(requirementId, date, on);
+    setActive(
+      (a) =>
+        a && {
+          ...a,
+          exemptions: saved
+            ? [...a.exemptions.filter((e) => !(e.requirement_id === requirementId && e.exempt_date === date)), saved]
+            : a.exemptions.filter((e) => !(e.requirement_id === requirementId && e.exempt_date === date)),
+        },
+    );
+  }
+
   async function onHabitChange(habitId: string, value: number | null) {
     if (value === null) {
       await clearLog(habitId, date);
@@ -242,6 +256,7 @@ export default function ChallengeManager() {
         <p className="muted small">
           {flexible ? "Flexible" : "Hardcore"} · {formatLongDate(challenge.start_date)} to {formatLongDate(s.end)}
           {s.pausedDays > 0 && ` · ${s.pausedDays} paused ${s.pausedDays === 1 ? "day" : "days"}`}
+          {s.exemptionsUsed > 0 && ` · ${s.exemptionsUsed} ${s.exemptionsUsed === 1 ? "exemption" : "exemptions"} used`}
         </p>
         {ongoingPause ? (
           <div className="pause-row">
@@ -361,7 +376,13 @@ export default function ChallengeManager() {
               Day {dayN} checklist
               {complete && <span className="status-pill pill-done">{cheat ? "Cheat day" : "Complete"}</span>}
             </h2>
-            <ChallengeChecklist date={date} data={data} onCheck={onCheck} onHabitChange={onHabitChange} />
+            <ChallengeChecklist
+              date={date}
+              data={data}
+              onCheck={onCheck}
+              onHabitChange={onHabitChange}
+              onExempt={onExempt}
+            />
             {flexible &&
               (cheat ? (
                 <p className="muted small">

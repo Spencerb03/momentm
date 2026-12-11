@@ -6,6 +6,7 @@ import type {
   Challenge,
   ChallengeCheatDay,
   ChallengeCheck,
+  ChallengeExemption,
   ChallengePause,
   ChallengeRequirement,
   ChallengeStatus,
@@ -133,6 +134,7 @@ export type ActiveChallenge = {
   checks: ChallengeCheck[];
   cheatDays: ChallengeCheatDay[];
   pauses: ChallengePause[];
+  exemptions: ChallengeExemption[];
 };
 
 /** The running challenge with its checklist, check-offs, and cheat days, or null. */
@@ -146,8 +148,9 @@ export async function loadActiveChallenge(): Promise<ActiveChallenge | null> {
     listCheatDays(challenge.id),
     listPauses(challenge.id),
   ]);
-  const checks = await listChecks(requirements.map((r) => r.id));
-  return { challenge, requirements, checks, cheatDays, pauses };
+  const ids = requirements.map((r) => r.id);
+  const [checks, exemptions] = await Promise.all([listChecks(ids), listExemptions(ids)]);
+  return { challenge, requirements, checks, cheatDays, pauses, exemptions };
 }
 
 /** Friendlier message when the challenge tables haven't been created yet. */
@@ -183,4 +186,35 @@ export async function resumeChallenge(pause: ChallengePause, date: string): Prom
   } else {
     check(await db().from("challenge_pauses").update({ end_date: date }).eq("id", pause.id));
   }
+}
+
+export async function listExemptions(requirementIds: string[]): Promise<ChallengeExemption[]> {
+  if (requirementIds.length === 0) return [];
+  const { data, error } = await db()
+    .from("challenge_exemptions")
+    .select("*")
+    .in("requirement_id", requirementIds);
+  if (error) {
+    // Before the exemptions table exists, behave as if there are none.
+    if (error.message.includes("challenge_exemptions")) return [];
+    throw new Error(error.message);
+  }
+  return data as ChallengeExemption[];
+}
+
+/** Excuse (on = true) or un-excuse one requirement on one day. */
+export async function setExemption(requirementId: string, date: string, on: boolean): Promise<ChallengeExemption | null> {
+  if (on) {
+    return check(
+      await db()
+        .from("challenge_exemptions")
+        .upsert({ requirement_id: requirementId, exempt_date: date }, { onConflict: "requirement_id,exempt_date" })
+        .select()
+        .single(),
+    );
+  }
+  check(
+    await db().from("challenge_exemptions").delete().eq("requirement_id", requirementId).eq("exempt_date", date),
+  );
+  return null;
 }

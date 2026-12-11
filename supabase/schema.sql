@@ -488,3 +488,30 @@ create policy "Users manage their own challenge pauses"
     and exists (select 1 from public.challenges c
                 where c.id = challenge_id and c.user_id = (select auth.uid()))
   );
+
+
+-- ---------------------------------------------------------------------------
+-- Stage 13: challenge exemptions (one requirement excused on one day; it
+-- counts as met for that day).
+-- ---------------------------------------------------------------------------
+create table if not exists public.challenge_exemptions (
+  id              uuid primary key default gen_random_uuid(),
+  user_id         uuid not null default auth.uid()
+                    references auth.users (id) on delete cascade,
+  requirement_id  uuid not null references public.challenge_requirements (id) on delete cascade,
+  exempt_date     date not null,
+  created_at      timestamptz not null default now(),
+  constraint challenge_exemptions_one_per_day unique (requirement_id, exempt_date)
+);
+
+alter table public.challenge_exemptions enable row level security;
+
+drop policy if exists "Users manage their own challenge exemptions" on public.challenge_exemptions;
+create policy "Users manage their own challenge exemptions"
+  on public.challenge_exemptions for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check (
+    (select auth.uid()) = user_id
+    and exists (select 1 from public.challenge_requirements r
+                where r.id = requirement_id and r.user_id = (select auth.uid()))
+  );

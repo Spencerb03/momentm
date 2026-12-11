@@ -26,7 +26,10 @@ export default function HabitLogRow({
   title,
   challengeGoal = false,
   fromWorkouts = 0,
+  footer,
 }: {
+  /** Extra controls under the row (e.g. a challenge's "Excuse for this day"). */
+  footer?: React.ReactNode;
   /** Amount logged workouts add on this day (calculated, not stored in the log). */
   fromWorkouts?: number;
   /** True when a running challenge has replaced this habit's goal. */
@@ -178,6 +181,8 @@ export default function HabitLogRow({
           )}
         </form>
       )}
+
+      {footer && <div className="log-footnote">{footer}</div>}
 
       {(editedLater || error) && (
         <p className="log-footnote small">

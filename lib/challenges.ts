@@ -11,6 +11,7 @@
 // - Flexible: missed days are only counted.
 // - Paused days don't count at all: the day counter freezes and the end date
 //   moves later. An ongoing pause covers its start date through today.
+// - An exempted (excused) requirement counts as met on that day.
 // Status changes are never written automatically; the UI asks the user.
 
 import { addDays, parseDateKey, todayKey } from "./dates";
@@ -207,9 +208,15 @@ export type ChallengeData = {
   logs: HabitLog[]; // hand-logged entries
   credit?: Credit; // what workouts add (see lib/workoutCredit.ts)
   pauses?: PauseSpan[];
+  exemptions?: { requirement_id: string; exempt_date: string }[];
 };
 
+export function isExempt(req: ChallengeRequirement, date: string, d: ChallengeData): boolean {
+  return (d.exemptions ?? []).some((e) => e.requirement_id === req.id && e.exempt_date === date);
+}
+
 export function requirementMet(req: ChallengeRequirement, date: string, d: ChallengeData): boolean {
+  if (isExempt(req, date, d)) return true;
   if (req.habit_id) {
     const habit = goalHabit(req, d.habits);
     if (habit) {
@@ -234,6 +241,7 @@ export function dayComplete(c: Challenge, date: string, d: ChallengeData): boole
 export type ChallengeSummary = {
   today: number; // today's day number (may exceed length when finished)
   paused: boolean; // a pause is ongoing
+  exemptionsUsed: number;
   pausedDays: number; // total paused days so far
   end: string;
   completedDays: number;
@@ -263,6 +271,7 @@ export function summarize(c: Challenge, d: ChallengeData, today: string): Challe
   return {
     today: dayNumber(c, today, pauses, today),
     paused: pauses.some((p) => p.end_date === null),
+    exemptionsUsed: (d.exemptions ?? []).length,
     pausedDays: pausedDayCount(pauses, today),
     end,
     completedDays: completed,

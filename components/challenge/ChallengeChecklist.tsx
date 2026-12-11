@@ -8,7 +8,7 @@
 
 import { useState } from "react";
 import HabitLogRow from "@/components/today/HabitLogRow";
-import { goalHabit, requirementMet, type ChallengeData } from "@/lib/challenges";
+import { goalHabit, isExempt, requirementMet, type ChallengeData } from "@/lib/challenges";
 import { formatAmount, habitProgress } from "@/lib/progress";
 import { combinedValue } from "@/lib/workoutCredit";
 import type { ChallengeRequirement } from "@/lib/types";
@@ -19,18 +19,27 @@ export default function ChallengeChecklist({
   compact = false,
   onCheck,
   onHabitChange,
+  onExempt,
 }: {
   date: string;
   data: ChallengeData;
   compact?: boolean;
   onCheck: (requirementId: string, on: boolean) => Promise<void>;
   onHabitChange?: (habitId: string, value: number | null) => Promise<void>;
+  /** Excuse / un-excuse a requirement for this day (not offered when omitted). */
+  onExempt?: (requirementId: string, on: boolean) => Promise<void>;
 }) {
   return (
     <ul className="log-list">
       {data.requirements.map((req) => {
         // The linked habit, with the challenge's goal applied (e.g. 128 oz).
         const habit = goalHabit(req, data.habits);
+        const exempt = isExempt(req, date, data);
+        // Excuse is offered for items not done yet; excused items can be undone.
+        const exemptControl =
+          onExempt && (exempt || !requirementMet(req, date, data)) ? (
+            <ExemptControl exempt={exempt} onExempt={(on) => onExempt(req.id, on)} />
+          ) : null;
         if (habit && !compact && onHabitChange) {
           return (
             <HabitLogRow
@@ -41,6 +50,7 @@ export default function ChallengeChecklist({
               weekTotal={0}
               fromWorkouts={data.credit?.(habit.id, date) ?? 0}
               onChange={(value) => onHabitChange(habit.id, value)}
+              footer={exemptControl}
             />
           );
         }
@@ -58,7 +68,12 @@ export default function ChallengeChecklist({
                   <span className="habit-name">{req.label}</span>
                   <span className="muted small">
                     Linked to {habit.name}
-                    {habit.tracking_type === "numeric"
+                    {exempt ? (
+                      <>
+                        {" · "}
+                        <span className="excused-text">Excused</span>
+                      </>
+                    ) : habit.tracking_type === "numeric"
                       ? ` · ${formatAmount(p.current)} / ${formatAmount(p.target)}${habit.unit ? ` ${habit.unit}` : ""}`
                       : met
                         ? " · Done"
@@ -74,7 +89,9 @@ export default function ChallengeChecklist({
             key={`${req.id}-${date}`}
             req={req}
             checked={requirementMet(req, date, data)}
+            exempt={exempt}
             onCheck={onCheck}
+            footer={exemptControl}
           />
         );
       })}
@@ -82,11 +99,47 @@ export default function ChallengeChecklist({
   );
 }
 
+function ExemptControl({ exempt, onExempt }: { exempt: boolean; onExempt: (on: boolean) => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function toggle() {
+    setBusy(true);
+    setError("");
+    try {
+      await onExempt(!exempt);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't save.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <span className="muted small">
+      {exempt && (
+        <>
+          <span className="excused-text">Excused for this day</span>
+          {" · "}
+        </>
+      )}
+      <button type="button" className="link-button small" disabled={busy} onClick={toggle}>
+        {exempt ? "Undo" : "Excuse for this day"}
+      </button>
+      {error && <span className="error-text"> {error}</span>}
+    </span>
+  );
+}
+
 function CheckItem({
   req,
   checked,
+  exempt,
   onCheck,
+  footer,
 }: {
+  exempt: boolean;
+  footer: React.ReactNode;
   req: ChallengeRequirement;
   checked: boolean;
   onCheck: (requirementId: string, on: boolean) => Promise<void>;
@@ -114,16 +167,19 @@ function CheckItem({
           className={checked ? "check-button checked" : "check-button"}
           aria-pressed={checked}
           aria-label={checked ? `Mark "${req.label}" not done` : `Mark "${req.label}" done`}
-          disabled={busy}
+          disabled={busy || exempt}
           onClick={toggle}
         >
           {checked ? "✓" : ""}
         </button>
         <div className="log-info">
           <span className="habit-name">{req.label}</span>
-          <span className="muted small">{checked ? "Done" : "Not done"}</span>
+          <span className="muted small">
+            {exempt ? <span className="excused-text">Excused</span> : checked ? "Done" : "Not done"}
+          </span>
         </div>
       </div>
+      {footer && <div className="log-footnote">{footer}</div>}
       {error && <p className="log-footnote small error-text">{error}</p>}
     </li>
   );

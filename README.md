@@ -89,5 +89,6 @@ supabase/
 - Stage 10: daily journal on Today (optional mood, daily writing prompt, edit past days with a "Last edited" note, drafts kept in the browser, delete); Progress shows entries one Monday–Sunday week at a time with arrows and a date picker.
 - Stage 11: weekly workout schedule: repeating plans on chosen weekdays or one-time dates (no days = one time), optional duration/note or start from a favorite; Done/Missed/Planned calculated from logged workouts; Skip a day, Log it (pre-filled), Today card. Header stays fixed while scrolling.
 - Stage 12: challenge pausing (both modes): the day counter freezes, paused days are never missed, and the end date moves later; Resume restarts counting.
+- Stage 13: Settings tab under Progress (blank System settings page for future development); challenge exemptions: excuse one requirement for one day (counts as done, Undo, count shown), highlighted "Excused" label.
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.

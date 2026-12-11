@@ -1282,3 +1282,10 @@ textarea.input {
 .pause-row p {
   flex: 1 1 240px;
 }
+
+/* "Excused" challenge items stand out from plain muted text. */
+.excused-text {
+  color: var(--color-accent);
+  font-weight: 600;
+  font-style: italic;
+}

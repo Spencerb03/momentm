@@ -2,7 +2,7 @@
 // Both the desktop sidebar and the mobile bottom bar read from this list,
 // so adding/renaming a section only happens here.
 
-export type NavIconName = "today" | "habits" | "workouts" | "challenge" | "progress";
+export type NavIconName = "today" | "habits" | "workouts" | "challenge" | "progress" | "settings";
 
 export type NavItem = {
   label: string;
@@ -16,6 +16,7 @@ export const MAIN_NAV: NavItem[] = [
   { label: "Workouts", href: "/workouts", icon: "workouts" },
   { label: "Challenge", href: "/challenge", icon: "challenge" },
   { label: "Progress", href: "/progress", icon: "progress" },
+  { label: "Settings", href: "/settings", icon: "settings" },
 ];
 
 export const PROFILE_HREF = "/profile";
