@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import PageHeader from "@/components/PageHeader";
 import Card from "@/components/Card";
 import TodayHabits from "@/components/today/TodayHabits";
+import TodayGreeting from "@/components/today/TodayGreeting";
 
 export const metadata: Metadata = { title: "Today" };
 
@@ -9,6 +10,7 @@ export default function TodayPage() {
   return (
     <div className="stack">
       <PageHeader title="Today" description="Your daily dashboard." />
+      <TodayGreeting />
 
       <TodayHabits />
 

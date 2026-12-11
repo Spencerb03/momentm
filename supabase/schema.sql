@@ -335,3 +335,38 @@ alter table public.habits add constraint habits_workout_activities_check
 
 alter table public.workouts
   add column if not exists favorite boolean not null default false;
+
+
+-- ---------------------------------------------------------------------------
+-- Stage 9: profile & settings (one row per user)
+-- ---------------------------------------------------------------------------
+create table if not exists public.profiles (
+  user_id         uuid primary key default auth.uid()
+                    references auth.users (id) on delete cascade,
+  display_name    text check (display_name is null or char_length(display_name) <= 40),
+  strength_level  text not null default 'intermediate'
+                    check (strength_level in ('beginner', 'intermediate', 'advanced')),
+  swim_level      text not null default 'intermediate'
+                    check (swim_level in ('beginner', 'intermediate', 'advanced')),
+  equipment       text not null default 'dumbbells'
+                    check (equipment in ('bodyweight', 'dumbbells', 'gym')),
+  avoid           text[] not null default '{}',
+  distance_unit   text not null default 'mi' check (distance_unit in ('mi', 'km')),
+  pool_unit       text not null default 'yd' check (pool_unit in ('yd', 'm')),
+  height_cm       numeric check (height_cm is null or height_cm between 50 and 275),
+  weight_kg       numeric check (weight_kg is null or weight_kg between 20 and 400),
+  updated_at      timestamptz not null default now()
+);
+
+drop trigger if exists profiles_set_updated_at on public.profiles;
+create trigger profiles_set_updated_at
+  before update on public.profiles
+  for each row execute function public.set_updated_at();
+
+alter table public.profiles enable row level security;
+
+drop policy if exists "Users manage their own profile" on public.profiles;
+create policy "Users manage their own profile"
+  on public.profiles for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);

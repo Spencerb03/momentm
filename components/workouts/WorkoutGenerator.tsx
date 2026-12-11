@@ -19,18 +19,20 @@ import {
   type StrengthFocus,
   type SwimFocus,
 } from "@/lib/generator";
-import type { WorkoutInput } from "@/lib/types";
+import { useProfile } from "@/components/ProfileProvider";
+import type { Profile, WorkoutInput } from "@/lib/types";
 
-const START: GeneratorInput = {
+// Starting settings come from the fitness profile (Profile & Settings).
+const startFrom = (p: Profile): GeneratorInput => ({
   type: "strength",
   duration: 45,
-  level: "intermediate",
+  level: p.strength_level,
   strengthFocus: "full",
   swimFocus: "endurance",
-  equipment: "dumbbells",
-  poolUnit: "yd",
-  avoid: [],
-};
+  equipment: p.equipment,
+  poolUnit: p.pool_unit,
+  avoid: [...p.avoid],
+});
 
 export default function WorkoutGenerator({
   onLog,
@@ -39,7 +41,8 @@ export default function WorkoutGenerator({
   onLog: (input: WorkoutInput) => Promise<void>;
   onClose: () => void;
 }) {
-  const [input, setInput] = useState<GeneratorInput>(START);
+  const { profile } = useProfile();
+  const [input, setInput] = useState<GeneratorInput>(() => startFrom(profile));
   const [count, setCount] = useState("1");
   const [options, setOptions] = useState<GeneratedWorkout[]>([]);
   const [loggedIndex, setLoggedIndex] = useState<number | null>(null);
@@ -102,7 +105,7 @@ export default function WorkoutGenerator({
           name="gen-type"
           label="Type"
           value={input.type}
-          onChange={(v) => update({ type: v })}
+          onChange={(v) => update({ type: v, level: v === "swim" ? profile.swim_level : profile.strength_level })}
           options={[
             { value: "strength", label: "Strength" },
             { value: "swim", label: "Swim" },

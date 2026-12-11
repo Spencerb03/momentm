@@ -1,9 +1,8 @@
 /* ==========================================================================
    MOMENTM global styles
    --------------------------------------------------------------------------
-   All colors/sizes are CSS variables. The palette is temporary (neutral +
-   one accent). Dark mode later = add a second set of these variables, e.g.
-   under :root[data-theme="dark"], without touching component styles.
+   All colors/sizes are CSS variables. Dark mode swaps the color variables
+   (see "Dark theme" below) without touching component styles.
    ========================================================================== */
 
 :root {
@@ -33,6 +32,44 @@
   --sidebar-collapsed-width: 64px;
 
   --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  color-scheme: light;
+}
+
+/* ---------- Dark theme ----------
+   Appearance setting (lib/theme.ts) sets <html data-theme="light|dark">.
+   With no data-theme ("System"), the device's own setting decides. */
+
+:root[data-theme="dark"] {
+  --color-bg: #0f1115;
+  --color-surface: #181b21;
+  --color-text: #e8eaed;
+  --color-text-muted: #9aa1ad;
+  --color-border: #2c313a;
+  --color-accent: #5b8ff5;
+  --color-accent-soft: #1d2a45;
+  --color-success: #4cbb6c;
+  --color-success-soft: #173322;
+  --color-danger: #ef6461;
+  --color-danger-soft: #3b1d1d;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #0f1115;
+    --color-surface: #181b21;
+    --color-text: #e8eaed;
+    --color-text-muted: #9aa1ad;
+    --color-border: #2c313a;
+    --color-accent: #5b8ff5;
+    --color-accent-soft: #1d2a45;
+    --color-success: #4cbb6c;
+    --color-success-soft: #173322;
+    --color-danger: #ef6461;
+    --color-danger-soft: #3b1d1d;
+    color-scheme: dark;
+  }
 }
 
 /* ---------- Base ---------- */
@@ -1059,4 +1096,35 @@ textarea.input {
 
 .star-button.on {
   color: #d99a00;
+}
+
+/* ---------- Profile & greeting ---------- */
+
+.greeting {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin-top: calc(-1 * var(--space-2));
+}
+
+.input-with-unit .input[type="number"] {
+  min-width: 0;
+}
+
+/* Sticky "unsaved changes" bar on the profile form. */
+.save-bar {
+  position: sticky;
+  bottom: var(--space-4);
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  z-index: 5;
+}
+
+@media (max-width: 767px) {
+  .save-bar {
+    bottom: calc(var(--bottom-nav-height) + var(--space-2));
+  }
 }

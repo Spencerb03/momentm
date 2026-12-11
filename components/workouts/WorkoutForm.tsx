@@ -5,6 +5,8 @@
 import { useState } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import ConfirmButton from "@/components/ui/ConfirmButton";
+import { useProfile } from "@/components/ProfileProvider";
+import { preferredUnit } from "@/lib/profile";
 import { todayKey } from "@/lib/dates";
 import { ACTIVITIES, RATING_LABELS, activityInfo, validateWorkout } from "@/lib/workouts";
 import type { Activity, DistanceUnit, Setting, WorkoutInput } from "@/lib/types";
@@ -32,7 +34,10 @@ export default function WorkoutForm({
   const [busy, setBusy] = useState(false);
 
   const update = (changes: Partial<WorkoutInput>) => setW((cur) => ({ ...cur, ...changes }));
+  const { profile } = useProfile();
   const units = activityInfo(w.activity).units;
+  // Default unit from Profile & Settings (mi/km, pool yd/m).
+  const defaultUnit = preferredUnit(w.activity, profile) ?? units[0] ?? null;
   const today = todayKey();
 
   function current(): WorkoutInput {
@@ -40,7 +45,7 @@ export default function WorkoutForm({
       ...w,
       duration_minutes: durationText.trim() === "" ? NaN : Number(durationText),
       distance: distanceText.trim() === "" ? null : Number(distanceText),
-      distance_unit: w.distance_unit ?? units[0] ?? null,
+      distance_unit: w.distance_unit ?? defaultUnit,
     };
   }
 
@@ -95,7 +100,7 @@ export default function WorkoutForm({
           value={w.activity}
           onChange={(v) => {
             // Switching activity: pick that activity's default distance unit.
-            update({ activity: v, distance_unit: activityInfo(v).units[0] ?? null });
+            update({ activity: v, distance_unit: preferredUnit(v, profile) ?? activityInfo(v).units[0] ?? null });
           }}
           options={ACTIVITIES.map((a) => ({ value: a.key, label: a.label }))}
         />
@@ -143,7 +148,7 @@ export default function WorkoutForm({
                 <select
                   className="input"
                   aria-label="Distance unit"
-                  value={w.distance_unit ?? units[0]}
+                  value={w.distance_unit ?? defaultUnit ?? undefined}
                   onChange={(e) => update({ distance_unit: e.target.value as DistanceUnit })}
                 >
                   {units.map((u) => (

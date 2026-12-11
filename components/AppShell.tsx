@@ -6,9 +6,15 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { APP_CREDIT, APP_NAME, APP_TAGLINE, PROFILE_HREF } from "@/lib/navigation";
+import {
+  APP_CREDIT,
+  APP_NAME,
+  APP_TAGLINE,
+  PROFILE_HREF,
+} from "@/lib/navigation";
 import MainNav from "./MainNav";
 import Icon from "./Icon";
+import { ProfileProvider } from "./ProfileProvider";
 
 const STORAGE_KEY = "momentm.navCollapsed";
 
@@ -16,7 +22,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // AppShell only renders in the browser (after sign-in is checked), so
   // reading localStorage here is safe.
   const [collapsed, setCollapsed] = useState(
-    () => typeof window !== "undefined" && localStorage.getItem(STORAGE_KEY) === "1",
+    () =>
+      typeof window !== "undefined" &&
+      localStorage.getItem(STORAGE_KEY) === "1",
   );
 
   function toggle() {
@@ -27,23 +35,29 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className={collapsed ? "app-shell nav-collapsed" : "app-shell"}>
-      <header className="app-header">
-        <Link href="/today" className="brand">
-          <span className="brand-name">{APP_NAME}</span>
-          <span className="brand-tagline">{APP_TAGLINE}</span>
-        </Link>
-        <Link href={PROFILE_HREF} className="profile-button" aria-label="Profile and settings">
-          <Icon name="profile" />
-        </Link>
-      </header>
+    <ProfileProvider>
+      <div className={collapsed ? "app-shell nav-collapsed" : "app-shell"}>
+        <header className="app-header">
+          <Link href="/today" className="brand">
+            <span className="brand-name">{APP_NAME}</span>
+            <span className="brand-tagline">{APP_TAGLINE}</span>
+          </Link>
+          <Link
+            href={PROFILE_HREF}
+            className="profile-button"
+            aria-label="Profile and settings"
+          >
+            <Icon name="profile" />
+          </Link>
+        </header>
 
-      <MainNav collapsed={collapsed} onToggle={toggle} />
+        <MainNav collapsed={collapsed} onToggle={toggle} />
 
-      <main className="app-content">
-        {children}
-        <footer className="app-footer">{APP_CREDIT}</footer>
-      </main>
-    </div>
+        <main className="app-content">
+          {children}
+          <footer className="app-footer">{APP_CREDIT}</footer>
+        </main>
+      </div>
+    </ProfileProvider>
   );
 }

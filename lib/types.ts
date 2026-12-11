@@ -107,3 +107,19 @@ export type ChallengeCheck = { id: string; requirement_id: string; check_date: s
 
 /** A flexible-mode day excused entirely. */
 export type ChallengeCheatDay = { id: string; challenge_id: string; day_date: string };
+
+export type SkillLevel = "beginner" | "intermediate" | "advanced";
+export type EquipmentAccess = "bodyweight" | "dumbbells" | "gym";
+
+/** Fitness profile and preferences (one per user; see profiles in schema.sql). */
+export type Profile = {
+  display_name: string | null;
+  strength_level: SkillLevel;
+  swim_level: SkillLevel;
+  equipment: EquipmentAccess;
+  avoid: string[];
+  distance_unit: "mi" | "km";
+  pool_unit: "yd" | "m";
+  height_cm: number | null;
+  weight_kg: number | null;
+};
