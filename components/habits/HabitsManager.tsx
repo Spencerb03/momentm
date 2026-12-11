@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import HabitForm from "./HabitForm";
 import Card from "@/components/Card";
+import ConfirmButton from "@/components/ui/ConfirmButton";
 import {
   archiveHabit,
   createHabit,
@@ -144,22 +145,19 @@ export default function HabitsManager() {
                   >
                     Restore
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-small btn-danger"
-                    onClick={() => {
-                      const ok = window.confirm(
-                        `Permanently delete "${habit.name}" and its history? This can't be undone.`,
-                      );
-                      if (ok)
-                        run(async () => {
-                          await deleteHabit(habit.id);
-                          setHabits((list) => list.filter((h) => h.id !== habit.id));
-                        });
-                    }}
-                  >
-                    Delete
-                  </button>
+                  <ConfirmButton
+                    label="Delete"
+                    danger
+                    small
+                    question={`Permanently delete "${habit.name}" and its history? This can't be undone.`}
+                    confirmLabel="Delete"
+                    onConfirm={() =>
+                      run(async () => {
+                        await deleteHabit(habit.id);
+                        setHabits((list) => list.filter((h) => h.id !== habit.id));
+                      })
+                    }
+                  />
                 </div>
               </li>
             ))}

@@ -1,0 +1,361 @@
+"use client";
+// Challenge page: the running challenge (day counter, daily checklist, cheat
+// days, restart/finish prompts), a form to start one, and past challenges.
+// Status changes (restart, finish, end) only happen when the user clicks.
+
+import { useCallback, useEffect, useState } from "react";
+import Card from "@/components/Card";
+import DateSwitcher from "@/components/today/DateSwitcher";
+import ChallengeChecklist from "./ChallengeChecklist";
+import ChallengeStartForm from "./ChallengeStartForm";
+import ConfirmButton from "@/components/ui/ConfirmButton";
+import {
+  challengeError,
+  createChallenge,
+  listChallenges,
+  loadActiveChallenge,
+  setChallengeStatus,
+  setCheatDay,
+  setCheck,
+  type ActiveChallenge,
+  type NewChallenge,
+  type NewRequirement,
+} from "@/lib/data/challenges";
+import { listHabits } from "@/lib/data/habits";
+import { clearLog, listLogsBetween, setLogValue } from "@/lib/data/logs";
+import { dayComplete, dayNumber, isCheatDay, summarize, type ChallengeData } from "@/lib/challenges";
+import { formatDayLabel, formatLongDate, todayKey } from "@/lib/dates";
+import type { Challenge, ChallengeStatus, Habit, HabitLog } from "@/lib/types";
+
+const STATUS_LABEL: Record<ChallengeStatus, string> = {
+  active: "Active",
+  completed: "Completed",
+  failed: "Restarted / failed",
+  ended: "Ended early",
+};
+
+export default function ChallengeManager() {
+  const [history, setHistory] = useState<Challenge[]>([]);
+  const [habits, setHabits] = useState<Habit[]>([]);
+  const [active, setActive] = useState<ActiveChallenge | null>(null);
+  const [logs, setLogs] = useState<HabitLog[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [date, setDate] = useState(todayKey);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const [all, hs, act] = await Promise.all([listChallenges(), listHabits(), loadActiveChallenge()]);
+      setHistory(all.filter((c) => c.status !== "active"));
+      setHabits(hs);
+      setActive(act);
+      setLogs(act ? await listLogsBetween(act.challenge.start_date, todayKey()) : []);
+      setError("");
+    } catch (err) {
+      setError(challengeError(err as Error));
+    } finally {
+      setLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading data on mount
+    load();
+  }, [load]);
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (err) {
+      setError(challengeError(err as Error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function start(challenge: NewChallenge, requirements: NewRequirement[]) {
+    await createChallenge(challenge, requirements);
+    setStarting(false);
+    setDate(todayKey());
+    await load();
+  }
+
+  if (!loaded) return <p className="muted">Loading challenge…</p>;
+
+  const today = todayKey();
+  const errorBox = error && (
+    <p className="form-message" role="alert">
+      {error}
+    </p>
+  );
+
+  // ---------- No active challenge ----------
+  if (!active) {
+    return (
+      <div className="stack">
+        {errorBox}
+        <Card title={starting ? "Start a challenge" : "No active challenge"}>
+          {starting ? (
+            <ChallengeStartForm habits={habits} onStart={start} onCancel={() => setStarting(false)} />
+          ) : (
+            <>
+              <p>Challenges are optional. Pick a preset or build your own daily checklist.</p>
+              <div className="card-actions">
+                <button type="button" className="btn btn-primary" onClick={() => setStarting(true)}>
+                  Start a challenge
+                </button>
+              </div>
+            </>
+          )}
+        </Card>
+        <History list={history} />
+      </div>
+    );
+  }
+
+  // ---------- Active challenge ----------
+  const { challenge } = active;
+  const data: ChallengeData = { ...active, habits, logs };
+  const s = summarize(challenge, data, today);
+  const dayN = dayNumber(challenge, date);
+  const inRange = date >= challenge.start_date && date <= s.end;
+  const flexible = challenge.mode === "flexible";
+  const cheat = isCheatDay(date, data);
+  const complete = inRange && dayComplete(challenge, date, data);
+  const shownDay = Math.min(Math.max(s.today, 0), challenge.length_days);
+
+  async function onCheck(requirementId: string, on: boolean) {
+    await setCheck(requirementId, date, on);
+    setActive((a) =>
+      a && {
+        ...a,
+        checks: on
+          ? [...a.checks, { id: `${requirementId}-${date}`, requirement_id: requirementId, check_date: date }]
+          : a.checks.filter((c) => !(c.requirement_id === requirementId && c.check_date === date)),
+      },
+    );
+  }
+
+  async function onHabitChange(habitId: string, value: number | null) {
+    if (value === null) {
+      await clearLog(habitId, date);
+      setLogs((all) => all.filter((l) => !(l.habit_id === habitId && l.log_date === date)));
+    } else {
+      const saved = await setLogValue(habitId, date, value);
+      setLogs((all) => [...all.filter((l) => !(l.habit_id === habitId && l.log_date === date)), saved]);
+    }
+  }
+
+  const toggleCheat = (on: boolean) =>
+    run(async () => {
+      await setCheatDay(challenge.id, date, on);
+      setActive((a) =>
+        a && {
+          ...a,
+          cheatDays: on
+            ? [...a.cheatDays, { id: date, challenge_id: challenge.id, day_date: date }]
+            : a.cheatDays.filter((c) => c.day_date !== date),
+        },
+      );
+    });
+
+  const restart = () =>
+    run(async () => {
+      await setChallengeStatus(challenge.id, "failed", today);
+      await createChallenge(
+        { ...pickSettings(challenge), start_date: today },
+        active.requirements.map((r) => ({ label: r.label, habit_id: r.habit_id, target: r.target })),
+      );
+      setDate(today);
+      await load();
+    });
+
+  const finish = (status: ChallengeStatus) =>
+    run(async () => {
+      await setChallengeStatus(challenge.id, status, today);
+      await load();
+    });
+
+  return (
+    <div className="stack">
+      {errorBox}
+
+      <Card title={challenge.name}>
+        <p className="challenge-day">
+          {s.today < 1 ? `Starts ${formatLongDate(challenge.start_date)}` : `Day ${shownDay} of ${challenge.length_days}`}
+        </p>
+        <div className="progress-bar" aria-hidden="true">
+          <span style={{ width: `${Math.round((shownDay / challenge.length_days) * 100)}%` }} />
+        </div>
+        <p className="muted small">
+          {flexible ? "Flexible" : "Hardcore"} · {formatLongDate(challenge.start_date)} to {formatLongDate(s.end)}
+        </p>
+        <div className="stat-grid">
+          <div className="stat-tile">
+            <span className="stat-label">Days completed</span>
+            <span className="stat-value">{s.completedDays}</span>
+          </div>
+          <div className="stat-tile">
+            <span className="stat-label">Days missed</span>
+            <span className="stat-value">{s.missedDays.length}</span>
+          </div>
+          {flexible && (
+            <div className="stat-tile">
+              <span className="stat-label">Cheat days left</span>
+              <span className="stat-value">
+                {s.cheatDaysLeft} / {challenge.cheat_days_allowed}
+              </span>
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {s.failed && (
+        <div className="challenge-banner danger">
+          <p>
+            <strong>You missed Day {dayNumber(challenge, s.missedDays[0])}</strong> (
+            {formatDayLabel(s.missedDays[0])}). In Hardcore mode a missed day means starting over at Day 1.
+          </p>
+          <p className="muted small">
+            If you actually did everything that day, go back to it with the arrows below and check it off.
+          </p>
+          <div className="card-actions">
+            <ConfirmButton
+              label="Restart at Day 1"
+              question="Restart at Day 1 today? This attempt is saved in your history as failed."
+              confirmLabel="Restart"
+              disabled={busy}
+              onConfirm={restart}
+            />
+            <button type="button" className="btn" onClick={() => setDate(s.missedDays[0])}>
+              Go to that day
+            </button>
+          </div>
+        </div>
+      )}
+
+      {flexible && s.missedDays.length > 0 && !s.finished && (
+        <div className="challenge-banner">
+          <p>
+            Missed days:{" "}
+            {s.missedDays.map((d, i) => (
+              <span key={d}>
+                {i > 0 && ", "}
+                <button type="button" className="link-button" onClick={() => setDate(d)}>
+                  Day {dayNumber(challenge, d)}
+                </button>
+              </span>
+            ))}
+          </p>
+          <p className="muted small">Open a day to check items off late or use a cheat day.</p>
+        </div>
+      )}
+
+      {s.finished && !s.failed && (
+        <div className="challenge-banner success">
+          <p>
+            <strong>You reached the end of {challenge.name}!</strong> {s.completedDays} of{" "}
+            {challenge.length_days} days completed.
+          </p>
+          <div className="card-actions">
+            <ConfirmButton
+              label="Finish challenge"
+              question="Mark this challenge as completed?"
+              confirmLabel="Finish"
+              disabled={busy}
+              onConfirm={() => finish("completed")}
+            />
+          </div>
+        </div>
+      )}
+
+      <section className="stack">
+        <DateSwitcher date={date} onChange={setDate} />
+        {!inRange ? (
+          <p className="muted">
+            {date < challenge.start_date ? "This day is before the challenge started." : "This day is after the challenge ended."}
+          </p>
+        ) : (
+          <>
+            <h2 className="group-title">
+              Day {dayN} checklist
+              {complete && <span className="status-pill pill-done">{cheat ? "Cheat day" : "Complete"}</span>}
+            </h2>
+            <ChallengeChecklist date={date} data={data} onCheck={onCheck} onHabitChange={onHabitChange} />
+            {flexible &&
+              (cheat ? (
+                <p className="muted small">
+                  This day is a cheat day.{" "}
+                  <button type="button" className="link-button" disabled={busy} onClick={() => toggleCheat(false)}>
+                    Remove cheat day
+                  </button>
+                </p>
+              ) : (
+                !complete &&
+                s.cheatDaysLeft > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-small"
+                    disabled={busy}
+                    onClick={() => toggleCheat(true)}
+                  >
+                    Use a cheat day ({s.cheatDaysLeft} left)
+                  </button>
+                )
+              ))}
+          </>
+        )}
+      </section>
+
+      <div className="card-actions">
+        <ConfirmButton
+          label="End challenge"
+          danger
+          small
+          question={`End ${challenge.name} now? It moves to your history.`}
+          confirmLabel="End challenge"
+          disabled={busy}
+          onConfirm={() => finish("ended")}
+        />
+      </div>
+
+      <History list={history} />
+    </div>
+  );
+}
+
+function pickSettings(c: Challenge): Omit<NewChallenge, "start_date"> {
+  return {
+    name: c.name,
+    length_days: c.length_days,
+    mode: c.mode,
+    cheat_days_allowed: c.cheat_days_allowed,
+  };
+}
+
+function History({ list }: { list: Challenge[] }) {
+  if (list.length === 0) return null;
+  return (
+    <section>
+      <h2 className="group-title">History</h2>
+      <ul className="habit-list">
+        {list.map((c) => (
+          <li key={c.id} className="habit-row">
+            <div className="habit-summary">
+              <span className="habit-name">{c.name}</span>
+              <span className="muted small">
+                {STATUS_LABEL[c.status]} · {formatLongDate(c.start_date)}
+                {c.ended_on && ` to ${formatLongDate(c.ended_on)}`}
+                {c.ended_on && ` · reached Day ${Math.min(dayNumber(c, c.ended_on), c.length_days)} of ${c.length_days}`}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

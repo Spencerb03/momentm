@@ -22,7 +22,13 @@ export default function HabitLogRow({
   log,
   weekTotal,
   onChange,
+  title,
+  challengeGoal = false,
 }: {
+  /** True when a running challenge has replaced this habit's goal. */
+  challengeGoal?: boolean;
+  /** Shown instead of the habit's name (used by challenge checklists). */
+  title?: string;
   habit: Habit;
   log: HabitLog | undefined;
   weekTotal: number;
@@ -82,9 +88,9 @@ export default function HabitLogRow({
         )}
 
         <div className="log-info">
-          <span className="habit-name">{habit.name}</span>
+          <span className="habit-name">{title ?? habit.name}</span>
           <span className="muted small">
-            {categoryLabel(habit.category)}
+            {title ? `Habit: ${habit.name}` : categoryLabel(habit.category)}
             {" · "}
             {isCheckbox && !isWeekly
               ? checked
@@ -92,7 +98,7 @@ export default function HabitLogRow({
                 : "Not done"
               : `${formatAmount(progress.current)} / ${formatAmount(progress.target)}${
                   isCheckbox ? "" : unit
-                }${isWeekly ? " this week" : ""}`}
+                }${isWeekly ? " this week" : ""}${challengeGoal ? " · challenge goal" : ""}`}
           </span>
         </div>
 

@@ -202,3 +202,118 @@ drop policy if exists "Users can delete their own workouts" on public.workouts;
 create policy "Users can delete their own workouts"
   on public.workouts for delete to authenticated
   using ((select auth.uid()) = user_id);
+
+
+-- ---------------------------------------------------------------------------
+-- Challenges (Stage 7)
+-- challenges              one row per challenge attempt (one active at a time)
+-- challenge_requirements  the daily checklist; habit_id links an item to a habit
+-- challenge_checks        check-offs for UNLINKED items (linked items use habit_logs)
+-- challenge_cheat_days    flexible mode: days excused entirely
+-- ---------------------------------------------------------------------------
+create table if not exists public.challenges (
+  id                  uuid primary key default gen_random_uuid(),
+  user_id             uuid not null default auth.uid()
+                        references auth.users (id) on delete cascade,
+  name                text not null check (char_length(btrim(name)) between 1 and 80),
+  length_days         integer not null check (length_days between 1 and 365),
+  mode                text not null check (mode in ('hardcore', 'flexible')),
+  cheat_days_allowed  integer not null default 0 check (cheat_days_allowed between 0 and 365),
+  start_date          date not null,
+  status              text not null default 'active'
+                        check (status in ('active', 'completed', 'failed', 'ended')),
+  ended_on            date,
+  created_at          timestamptz not null default now(),
+  updated_at          timestamptz not null default now()
+);
+
+-- Only one active challenge per user.
+create unique index if not exists challenges_one_active
+  on public.challenges (user_id) where status = 'active';
+
+drop trigger if exists challenges_set_updated_at on public.challenges;
+create trigger challenges_set_updated_at
+  before update on public.challenges
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.challenge_requirements (
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null default auth.uid()
+                  references auth.users (id) on delete cascade,
+  challenge_id  uuid not null references public.challenges (id) on delete cascade,
+  label         text not null check (char_length(btrim(label)) between 1 and 80),
+  habit_id      uuid references public.habits (id) on delete set null,
+  target        numeric check (target is null or target >= 0),
+  sort_order    integer not null default 0
+);
+
+-- Challenge goal for a linked amount habit (e.g. 128 oz), used instead of
+-- the habit's own target while the challenge is active.
+alter table public.challenge_requirements
+  add column if not exists target numeric check (target is null or target >= 0);
+
+create table if not exists public.challenge_checks (
+  id              uuid primary key default gen_random_uuid(),
+  user_id         uuid not null default auth.uid()
+                    references auth.users (id) on delete cascade,
+  requirement_id  uuid not null references public.challenge_requirements (id) on delete cascade,
+  check_date      date not null,
+  created_at      timestamptz not null default now(),
+  constraint challenge_checks_one_per_day unique (requirement_id, check_date)
+);
+
+create table if not exists public.challenge_cheat_days (
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null default auth.uid()
+                  references auth.users (id) on delete cascade,
+  challenge_id  uuid not null references public.challenges (id) on delete cascade,
+  day_date      date not null,
+  constraint challenge_cheat_days_one_per_day unique (challenge_id, day_date)
+);
+
+alter table public.challenges enable row level security;
+alter table public.challenge_requirements enable row level security;
+alter table public.challenge_checks enable row level security;
+alter table public.challenge_cheat_days enable row level security;
+
+-- challenges: own rows only.
+drop policy if exists "Users manage their own challenges" on public.challenges;
+create policy "Users manage their own challenges"
+  on public.challenges for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+-- requirements: own rows, attached to an own challenge, linked to an own habit (if any).
+drop policy if exists "Users manage their own challenge requirements" on public.challenge_requirements;
+create policy "Users manage their own challenge requirements"
+  on public.challenge_requirements for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check (
+    (select auth.uid()) = user_id
+    and exists (select 1 from public.challenges c
+                where c.id = challenge_id and c.user_id = (select auth.uid()))
+    and (habit_id is null or exists (select 1 from public.habits h
+                where h.id = habit_id and h.user_id = (select auth.uid())))
+  );
+
+-- checks: own rows, for an own requirement.
+drop policy if exists "Users manage their own challenge checks" on public.challenge_checks;
+create policy "Users manage their own challenge checks"
+  on public.challenge_checks for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check (
+    (select auth.uid()) = user_id
+    and exists (select 1 from public.challenge_requirements r
+                where r.id = requirement_id and r.user_id = (select auth.uid()))
+  );
+
+-- cheat days: own rows, for an own challenge.
+drop policy if exists "Users manage their own cheat days" on public.challenge_cheat_days;
+create policy "Users manage their own cheat days"
+  on public.challenge_cheat_days for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check (
+    (select auth.uid()) = user_id
+    and exists (select 1 from public.challenges c
+                where c.id = challenge_id and c.user_id = (select auth.uid()))
+  );

@@ -45,6 +45,8 @@ components/
   today/            TodayHabits (logging section), HabitLogRow, DateSwitcher
   workouts/         WorkoutsManager (log + history), WorkoutForm, WorkoutGenerator
   progress/         ProgressDashboard (streaks, completion rates, workout totals)
+  challenge/        ChallengeManager, ChallengeStartForm, ChallengeChecklist
+  ui/               SegmentedControl, ConfirmButton (inline "are you sure?")
   ui/               Small reusable controls (SegmentedControl)
   AppShell.tsx      Header + navigation + content frame
   MainNav.tsx       Main nav (sidebar on desktop, bottom bar on mobile)
@@ -64,6 +66,7 @@ lib/
   data/workouts.ts  Workout reads/writes
   generator.ts      Template-based swim/strength workout generator (no AI, no database)
   stats.ts          Progress statistics (streaks, completion rates, workout summaries)
+  challenges.ts     Challenge presets and rules (day counting, missed days, linked goals)
 supabase/
   schema.sql        Database tables + Row Level Security rules
 ```
@@ -76,5 +79,6 @@ supabase/
 - Stage 4: workout logging (swim/walk/run/cycle/strength) with history, edit, delete; "Made for MIS325" footer.
 - Stage 5: workout generator (swim/strength, duration, focus, level, equipment, avoid list, 1–3 options, log in one tap); collapsible desktop sidebar.
 - Stage 6: Progress page (7 days / 30 days / all time): completion %, current/best streaks, workout totals by activity.
+- Stage 7: Challenges: 75 Hard/Medium/Soft-style presets or custom; Hardcore (restart on a missed day) and Flexible (cheat days) modes; requirements can link to daily habits and complete together, with a challenge goal that overrides the habit's goal while active; Today card; history. Inline confirmations replace browser popups.
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.

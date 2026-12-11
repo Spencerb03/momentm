@@ -1,0 +1,265 @@
+"use client";
+// Start a challenge: pick a preset (or Custom), adjust the settings and the
+// daily checklist, and optionally link checklist items to daily habits.
+
+import { useState } from "react";
+import SegmentedControl from "@/components/ui/SegmentedControl";
+import {
+  PRESETS,
+  suggestHabit,
+  suggestTarget,
+  validateChallenge,
+  type Preset,
+  type PresetRequirement,
+} from "@/lib/challenges";
+import { todayKey } from "@/lib/dates";
+import type { ChallengeMode, Habit } from "@/lib/types";
+import type { NewChallenge, NewRequirement } from "@/lib/data/challenges";
+
+// target is kept as typed text; `source` remembers the preset item for goal suggestions.
+type Row = { key: number; label: string; habit_id: string | null; target: string; source?: PresetRequirement };
+let nextKey = 1;
+
+export default function ChallengeStartForm({
+  habits,
+  onStart,
+  onCancel,
+}: {
+  habits: Habit[];
+  onStart: (challenge: NewChallenge, requirements: NewRequirement[]) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [preset, setPreset] = useState<Preset | null>(null);
+  const [name, setName] = useState("");
+  const [length, setLength] = useState("");
+  const [mode, setMode] = useState<ChallengeMode>("flexible");
+  const [cheat, setCheat] = useState("0");
+  const [start, setStart] = useState(todayKey);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  // Only daily habits can be linked: challenge requirements are daily.
+  const linkable = habits.filter((h) => !h.archived_at && h.frequency === "daily");
+
+  function choose(p: Preset) {
+    setPreset(p);
+    setName(p.key === "custom" ? "" : p.name);
+    setLength(String(p.length_days));
+    setMode(p.mode);
+    setCheat(String(p.cheat_days_allowed));
+    setRows(
+      p.requirements.map((r) => {
+        const habit_id = suggestHabit(r, linkable);
+        const target = suggestTarget(r, linkable.find((h) => h.id === habit_id));
+        return { key: nextKey++, label: r.label, habit_id, target: target === null ? "" : String(target), source: r };
+      }),
+    );
+    setError("");
+  }
+
+  const updateRow = (key: number, change: Partial<Row>) =>
+    setRows((all) => all.map((r) => (r.key === key ? { ...r, ...change } : r)));
+
+  const habitOf = (r: Row) => linkable.find((h) => h.id === r.habit_id);
+
+  function link(r: Row, habitId: string | null) {
+    const target = suggestTarget(r.source, linkable.find((h) => h.id === habitId));
+    updateRow(r.key, { habit_id: habitId, target: target === null ? "" : String(target) });
+  }
+
+  // Linked amount habits carry a challenge goal; everything else has none.
+  const toRequirement = (r: Row): NewRequirement => ({
+    label: r.label,
+    habit_id: r.habit_id,
+    target: habitOf(r)?.tracking_type === "numeric" ? (r.target.trim() === "" ? NaN : Number(r.target)) : null,
+  });
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const challenge: NewChallenge = {
+      name: name.trim(),
+      length_days: Number(length),
+      mode,
+      cheat_days_allowed: mode === "flexible" ? Number(cheat) : 0,
+      start_date: start,
+    };
+    const requirements = rows.map(toRequirement);
+    const problem = validateChallenge(challenge, requirements);
+    if (problem) return setError(problem);
+    setBusy(true);
+    setError("");
+    try {
+      await onStart(challenge, requirements);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't start the challenge.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack">
+      <div className="preset-grid" role="radiogroup" aria-label="Challenge type">
+        {PRESETS.map((p) => (
+          <button
+            key={p.key}
+            type="button"
+            role="radio"
+            aria-checked={preset?.key === p.key}
+            className={preset?.key === p.key ? "preset-option selected" : "preset-option"}
+            onClick={() => choose(p)}
+          >
+            <strong>{p.name}</strong>
+            <span className="muted small">{p.description}</span>
+          </button>
+        ))}
+      </div>
+
+      {!preset && (
+        <div className="card-actions">
+          <button type="button" className="btn" onClick={onCancel}>
+            Cancel
+          </button>
+        </div>
+      )}
+
+      {preset && (
+        <form className="form" onSubmit={submit} noValidate>
+          <label className="field">
+            <span>Name</span>
+            <input className="input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+          </label>
+
+          <div className="field-row">
+            <label className="field">
+              <span>Length (days)</span>
+              <input
+                className="input"
+                type="number"
+                min={1}
+                max={365}
+                value={length}
+                onChange={(e) => setLength(e.target.value)}
+              />
+            </label>
+            <label className="field">
+              <span>Start date</span>
+              <input className="input" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+            </label>
+          </div>
+
+          <SegmentedControl<ChallengeMode>
+            name="mode"
+            label="Mode"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "flexible", label: "Flexible" },
+              { value: "hardcore", label: "Hardcore" },
+            ]}
+          />
+          <p className="muted small">
+            {mode === "hardcore"
+              ? "Hardcore: miss a day and you restart at Day 1. No cheat days."
+              : "Flexible: missed days are counted, not punished. Cheat days excuse a whole day."}
+          </p>
+
+          {mode === "flexible" && (
+            <label className="field">
+              <span>Cheat days allowed</span>
+              <input
+                className="input"
+                type="number"
+                min={0}
+                value={cheat}
+                onChange={(e) => setCheat(e.target.value)}
+              />
+            </label>
+          )}
+
+          <fieldset className="field">
+            <legend>Daily requirements</legend>
+            <p className="muted small">
+              Link an item to a daily habit and they complete together: logging either one counts for both.
+              For amount habits, the challenge goal replaces the habit&apos;s own goal while the challenge runs.
+            </p>
+            <ul className="req-list">
+              {rows.map((r, i) => (
+                <li key={r.key} className="req-row">
+                  <input
+                    className="input"
+                    aria-label={`Requirement ${i + 1}`}
+                    placeholder="e.g. Read 10 pages"
+                    value={r.label}
+                    maxLength={80}
+                    onChange={(e) => updateRow(r.key, { label: e.target.value })}
+                  />
+                  <select
+                    className="input"
+                    aria-label={`Linked habit for requirement ${i + 1}`}
+                    value={r.habit_id ?? ""}
+                    onChange={(e) => link(r, e.target.value || null)}
+                  >
+                    <option value="">Not linked</option>
+                    {linkable.map((h) => (
+                      <option key={h.id} value={h.id}>
+                        Linked: {h.name}
+                      </option>
+                    ))}
+                  </select>
+                  {habitOf(r)?.tracking_type === "numeric" ? (
+                    <div className="input-with-unit">
+                      <input
+                        className="input"
+                        type="number"
+                        min={0}
+                        step="any"
+                        aria-label={`Challenge goal for requirement ${i + 1}`}
+                        title="Challenge goal (replaces the habit's goal while the challenge runs)"
+                        value={r.target}
+                        onChange={(e) => updateRow(r.key, { target: e.target.value })}
+                      />
+                      <span className="muted small">{habitOf(r)?.unit ?? ""}</span>
+                    </div>
+                  ) : (
+                    <span className="req-spacer" />
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-small"
+                    aria-label={`Remove requirement ${i + 1}`}
+                    onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => setRows((all) => [...all, { key: nextKey++, label: "", habit_id: null, target: "" }])}
+            >
+              + Add requirement
+            </button>
+          </fieldset>
+
+          {error && (
+            <p className="form-message" role="alert">
+              {error}
+            </p>
+          )}
+
+          <div className="card-actions">
+            <button type="submit" className="btn btn-primary" disabled={busy}>
+              {busy ? "Starting…" : "Start challenge"}
+            </button>
+            <button type="button" className="btn" onClick={onCancel} disabled={busy}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}

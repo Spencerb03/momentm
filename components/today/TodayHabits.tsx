@@ -7,9 +7,12 @@ import { useEffect, useMemo, useState } from "react";
 import Card from "@/components/Card";
 import DateSwitcher from "./DateSwitcher";
 import HabitLogRow from "./HabitLogRow";
+import ActiveChallengeCard from "./ActiveChallengeCard";
 import { listHabits } from "@/lib/data/habits";
 import { clearLog, listLogsBetween, setLogValue } from "@/lib/data/logs";
 import { toDateKey, todayKey, weekRange } from "@/lib/dates";
+import { challengeError, loadActiveChallenge, type ActiveChallenge } from "@/lib/data/challenges";
+import { applyChallengeGoals } from "@/lib/challenges";
 import type { Habit, HabitLog } from "@/lib/types";
 import Link from "next/link";
 
@@ -18,6 +21,8 @@ export default function TodayHabits() {
   const [habits, setHabits] = useState<Habit[] | null>(null);
   const [logs, setLogs] = useState<HabitLog[]>([]);
   const [error, setError] = useState("");
+  const [challenge, setChallenge] = useState<ActiveChallenge | null>(null);
+  const [challengeMsg, setChallengeMsg] = useState("");
 
   const week = useMemo(() => weekRange(date), [date]);
 
@@ -26,6 +31,13 @@ export default function TodayHabits() {
     listHabits()
       .then(setHabits)
       .catch((err: Error) => setError(friendlyError(err)));
+  }, []);
+
+  // The running challenge (if any): its goals replace linked habits' goals.
+  useEffect(() => {
+    loadActiveChallenge()
+      .then(setChallenge)
+      .catch((err: Error) => setChallengeMsg(challengeError(err)));
   }, []);
 
   // Logs reload whenever the selected week changes.
@@ -39,8 +51,10 @@ export default function TodayHabits() {
     };
   }, [week.start, week.end]);
 
-  // Active habits that already existed on the selected day.
-  const visible = (habits ?? []).filter(
+  // Active habits that already existed on the selected day, with any
+  // challenge goals applied.
+  const goals = applyChallengeGoals(habits ?? [], challenge, date);
+  const visible = goals.habits.filter(
     (h) => !h.archived_at && toDateKey(new Date(h.created_at)) <= date,
   );
   const daily = visible.filter((h) => h.frequency === "daily");
@@ -72,6 +86,7 @@ export default function TodayHabits() {
           habit={h}
           log={logFor(h.id)}
           weekTotal={weekTotalFor(h.id)}
+          challengeGoal={goals.overridden.has(h.id)}
           onChange={(value) => change(h.id, value)}
         />
       ))}
@@ -110,6 +125,17 @@ export default function TodayHabits() {
           <h2 className="group-title">This week</h2>
           {renderRows(weekly)}
         </div>
+      )}
+
+      {challengeMsg && <p className="muted small">{challengeMsg}</p>}
+      {habits !== null && challenge && (
+        <ActiveChallengeCard
+          date={date}
+          active={challenge}
+          onActiveChange={setChallenge}
+          habits={habits}
+          logs={logs}
+        />
       )}
     </section>
   );

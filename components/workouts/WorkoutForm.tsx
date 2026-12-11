@@ -4,6 +4,7 @@
 
 import { useState } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
+import ConfirmButton from "@/components/ui/ConfirmButton";
 import { todayKey } from "@/lib/dates";
 import { ACTIVITIES, RATING_LABELS, activityInfo, validateWorkout } from "@/lib/workouts";
 import type { Activity, DistanceUnit, Setting, WorkoutInput } from "@/lib/types";
@@ -62,10 +63,6 @@ export default function WorkoutForm({
     run(() => onSubmit(input));
   }
 
-  function handleDelete() {
-    if (!onDelete) return;
-    if (window.confirm("Permanently delete this workout? This can't be undone.")) run(onDelete);
-  }
 
   const ratingSelect = (field: "difficulty" | "enjoyment", label: string) => (
     <label className="field">
@@ -203,9 +200,15 @@ export default function WorkoutForm({
             Cancel
           </button>
           {onDelete && (
-            <button type="button" className="btn btn-danger push-right" onClick={handleDelete} disabled={busy}>
-              Delete
-            </button>
+            <ConfirmButton
+              className="push-right"
+              label="Delete"
+              danger
+              disabled={busy}
+              question="Permanently delete this workout? This can't be undone."
+              confirmLabel="Delete"
+              onConfirm={() => run(onDelete)}
+            />
           )}
         </div>
       </form>

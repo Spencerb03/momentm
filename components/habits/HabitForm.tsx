@@ -4,6 +4,7 @@
 
 import { useState } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
+import ConfirmButton from "@/components/ui/ConfirmButton";
 import {
   PRESET_CATEGORIES,
   describeGoal,
@@ -64,10 +65,6 @@ export default function HabitForm({
 
   async function handleDelete() {
     if (!onDelete) return;
-    const ok = window.confirm(
-      `Permanently delete "${habit.name}"? This also deletes its history and can't be undone. (To keep its history, archive it instead.)`,
-    );
-    if (!ok) return;
     setBusy(true);
     try {
       await onDelete();
@@ -220,14 +217,15 @@ export default function HabitForm({
             Cancel
           </button>
           {onDelete && (
-            <button
-              type="button"
-              className="btn btn-danger push-right"
-              onClick={handleDelete}
+            <ConfirmButton
+              className="push-right"
+              label="Delete"
+              danger
               disabled={busy}
-            >
-              Delete
-            </button>
+              question={`Permanently delete "${habit.name}"? This also deletes its history and can't be undone. (To keep its history, archive it instead.)`}
+              confirmLabel="Delete"
+              onConfirm={handleDelete}
+            />
           )}
         </div>
       </form>

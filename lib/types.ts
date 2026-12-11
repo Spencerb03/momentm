@@ -61,3 +61,38 @@ export type Workout = {
 
 /** The fields a user fills in when logging or editing a workout. */
 export type WorkoutInput = Omit<Workout, "id" | "user_id" | "created_at" | "updated_at">;
+
+export type ChallengeMode = "hardcore" | "flexible";
+export type ChallengeStatus = "active" | "completed" | "failed" | "ended";
+
+/** One challenge attempt (see challenges in schema.sql). */
+export type Challenge = {
+  id: string;
+  user_id: string;
+  name: string;
+  length_days: number;
+  mode: ChallengeMode;
+  cheat_days_allowed: number;
+  start_date: string; // "YYYY-MM-DD"
+  status: ChallengeStatus;
+  ended_on: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** One item on a challenge's daily checklist. habit_id links it to a habit. */
+export type ChallengeRequirement = {
+  id: string;
+  challenge_id: string;
+  label: string;
+  habit_id: string | null;
+  /** Challenge goal for a linked amount habit; null = use the habit's own target. */
+  target: number | null;
+  sort_order: number;
+};
+
+/** Check-off of an unlinked requirement on a day. */
+export type ChallengeCheck = { id: string; requirement_id: string; check_date: string };
+
+/** A flexible-mode day excused entirely. */
+export type ChallengeCheatDay = { id: string; challenge_id: string; day_date: string };

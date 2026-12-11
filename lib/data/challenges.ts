@@ -1,0 +1,155 @@
+// Database reads/writes for challenges. Row Level Security keeps everything
+// scoped to the signed-in user.
+
+import { supabase } from "@/lib/supabase";
+import type {
+  Challenge,
+  ChallengeCheatDay,
+  ChallengeCheck,
+  ChallengeRequirement,
+  ChallengeStatus,
+} from "@/lib/types";
+
+function db() {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  return supabase;
+}
+
+function check<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message);
+  return res.data as T;
+}
+
+/** All challenges, newest first (the active one, if any, plus history). */
+export async function listChallenges(): Promise<Challenge[]> {
+  return check(
+    await db().from("challenges").select("*").order("created_at", { ascending: false }),
+  );
+}
+
+export async function listRequirements(challengeId: string): Promise<ChallengeRequirement[]> {
+  const rows: ChallengeRequirement[] = check(
+    await db()
+      .from("challenge_requirements")
+      .select("*")
+      .eq("challenge_id", challengeId)
+      .order("sort_order", { ascending: true }),
+  );
+  // Postgres "numeric" can arrive as a string.
+  return rows.map((r) => ({ ...r, target: r.target === null || r.target === undefined ? null : Number(r.target) }));
+}
+
+export async function listChecks(requirementIds: string[]): Promise<ChallengeCheck[]> {
+  if (requirementIds.length === 0) return [];
+  return check(
+    await db().from("challenge_checks").select("*").in("requirement_id", requirementIds),
+  );
+}
+
+export async function listCheatDays(challengeId: string): Promise<ChallengeCheatDay[]> {
+  return check(
+    await db().from("challenge_cheat_days").select("*").eq("challenge_id", challengeId),
+  );
+}
+
+export type NewChallenge = Pick<
+  Challenge,
+  "name" | "length_days" | "mode" | "cheat_days_allowed" | "start_date"
+>;
+export type NewRequirement = { label: string; habit_id: string | null; target: number | null };
+
+/** Creates a challenge and its checklist. Fails if one is already active. */
+export async function createChallenge(
+  input: NewChallenge,
+  requirements: NewRequirement[],
+): Promise<Challenge> {
+  const challenge: Challenge = check(
+    await db().from("challenges").insert(input).select().single(),
+  );
+  const rows = requirements.map((r, i) => ({
+    challenge_id: challenge.id,
+    label: r.label.trim(),
+    habit_id: r.habit_id,
+    target: r.target,
+    sort_order: i,
+  }));
+  const { error } = await db().from("challenge_requirements").insert(rows);
+  if (error) {
+    // Don't leave a half-created challenge behind.
+    await db().from("challenges").delete().eq("id", challenge.id);
+    throw new Error(error.message);
+  }
+  return challenge;
+}
+
+export async function setChallengeStatus(
+  id: string,
+  status: ChallengeStatus,
+  endedOn: string,
+): Promise<void> {
+  check(await db().from("challenges").update({ status, ended_on: endedOn }).eq("id", id));
+}
+
+export async function setCheck(requirementId: string, date: string, on: boolean): Promise<void> {
+  if (on) {
+    check(
+      await db()
+        .from("challenge_checks")
+        .upsert({ requirement_id: requirementId, check_date: date }, { onConflict: "requirement_id,check_date" }),
+    );
+  } else {
+    check(
+      await db()
+        .from("challenge_checks")
+        .delete()
+        .eq("requirement_id", requirementId)
+        .eq("check_date", date),
+    );
+  }
+}
+
+export async function setCheatDay(challengeId: string, date: string, on: boolean): Promise<void> {
+  if (on) {
+    check(
+      await db()
+        .from("challenge_cheat_days")
+        .upsert({ challenge_id: challengeId, day_date: date }, { onConflict: "challenge_id,day_date" }),
+    );
+  } else {
+    check(
+      await db()
+        .from("challenge_cheat_days")
+        .delete()
+        .eq("challenge_id", challengeId)
+        .eq("day_date", date),
+    );
+  }
+}
+
+export type ActiveChallenge = {
+  challenge: Challenge;
+  requirements: ChallengeRequirement[];
+  checks: ChallengeCheck[];
+  cheatDays: ChallengeCheatDay[];
+};
+
+/** The running challenge with its checklist, check-offs, and cheat days, or null. */
+export async function loadActiveChallenge(): Promise<ActiveChallenge | null> {
+  const challenge: Challenge | null = check(
+    await db().from("challenges").select("*").eq("status", "active").maybeSingle(),
+  );
+  if (!challenge) return null;
+  const [requirements, cheatDays] = await Promise.all([
+    listRequirements(challenge.id),
+    listCheatDays(challenge.id),
+  ]);
+  const checks = await listChecks(requirements.map((r) => r.id));
+  return { challenge, requirements, checks, cheatDays };
+}
+
+/** Friendlier message when the challenge tables haven't been created yet. */
+export function challengeError(err: Error): string {
+  if (err.message.includes("Could not find the table") || err.message.includes("does not exist"))
+    return "The challenge tables don't exist yet. Run supabase/schema.sql in the Supabase SQL Editor, then reload.";
+  return err.message;
+}

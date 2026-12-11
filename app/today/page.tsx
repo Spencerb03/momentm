@@ -16,9 +16,6 @@ export default function TodayPage() {
         <Card title="Scheduled workout" placeholder>
           <p>Any workout planned for today, with a shortcut to log it.</p>
         </Card>
-        <Card title="Active challenge" placeholder>
-          <p>Shown only when a challenge is running: day count and today&apos;s requirements.</p>
-        </Card>
         <Card title="Daily journal & end-of-day review" placeholder>
           <p>Optional notes, plus a review to confirm habits and finalize the day.</p>
         </Card>
