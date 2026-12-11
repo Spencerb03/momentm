@@ -72,6 +72,7 @@ lib/
   journal.ts        Journal moods, daily prompt, "Last edited" note
   schedule.ts       Workout schedule rules (repeating/one-time, done/missed)
   review.ts         End-of-day review rules (when it shows, habit summary)
+  chartData.ts      Progress chart builder (measure × grouping → points)
 supabase/
   schema.sql        Database tables + Row Level Security rules
 ```
@@ -92,5 +93,6 @@ supabase/
 - Stage 12: challenge pausing (both modes): the day counter freezes, paused days are never missed, and the end date moves later; Resume restarts counting.
 - Stage 13: Settings tab under Progress (blank System settings page for future development); challenge exemptions: excuse one requirement for one day (counts as done, Undo, count shown), highlighted "Excused" label.
 - Stage 14: end-of-day review: a button beside the greeting/date on Today (from 6 PM for today, any time for past days; highlighted until finished) opening a dropdown with the daily-habit summary, "Stayed within limit" for at-most habits, challenge and scheduled-workout status, and Finish day / Reopen.
+- Stage 15: Progress chart builder: pick a measure (daily completion, workout minutes/count, journal mood, or any habit) and a grouping (day, week, day of week, activity), drawn as columns, line, or area; follows the period switch, hover tooltip, table view, choice remembered per device.
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.

@@ -13,9 +13,6 @@ export default function ProgressPage() {
       <ProgressDashboard />
 
       <div className="card-grid">
-        <Card title="Charts & calendar" placeholder>
-          <p>Habit history over time and a monthly calendar view.</p>
-        </Card>
         <Card title="Weight trend" placeholder>
           <p>Optional weigh-in history.</p>
         </Card>

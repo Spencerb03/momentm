@@ -1398,3 +1398,129 @@ textarea.input {
     left: 0;
   }
 }
+
+/* ---------- Progress chart ---------- */
+
+.chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.chart-controls .field {
+  min-width: 160px;
+}
+
+.chart-toggle {
+  min-height: 42px;
+}
+
+.chart-title {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 0.95rem;
+}
+
+.chart-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.chart-wrap svg {
+  display: block;
+}
+
+.chart-grid {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.chart-axis {
+  fill: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.chart-value {
+  fill: var(--color-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.chart-bar {
+  fill: var(--color-accent);
+}
+
+.chart-bar.hovered {
+  opacity: 0.75;
+}
+
+.chart-tooltip {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.chart-table-wrap {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.chart-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.chart-table th,
+.chart-table td {
+  text-align: left;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.chart-table th {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.chart-empty {
+  padding: var(--space-4) 0;
+}
+
+.chart-note {
+  margin-top: var(--space-2);
+}
+
+.chart-line {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart-area {
+  fill: var(--color-accent);
+  opacity: 0.1;
+}
+
+.chart-dot {
+  fill: var(--color-accent);
+  stroke: var(--color-surface);
+  stroke-width: 2;
+}
+
+.chart-crosshair {
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+  opacity: 0.5;
+}

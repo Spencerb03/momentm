@@ -1,12 +1,13 @@
 "use client";
-// Progress page: habit streaks and completion rates, plus a workout summary,
-// for the chosen period. All numbers come from lib/stats.ts.
+// Progress page: habit streaks and completion rates, a chart builder, and a
+// workout summary, for the chosen period. All numbers come from lib/stats.ts.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Card from "@/components/Card";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import { listHabits } from "@/lib/data/habits";
+import { listEntriesBetween } from "@/lib/data/journal";
 import { listLogsBetween } from "@/lib/data/logs";
 import { listWorkouts } from "@/lib/data/workouts";
 import { todayKey } from "@/lib/dates";
@@ -15,9 +16,11 @@ import { habitStats, overallRate, workoutStats, type Period } from "@/lib/stats"
 import { activityInfo, formatDuration, RATING_LABELS } from "@/lib/workouts";
 import { mergeWorkoutLogs } from "@/lib/workoutCredit";
 import JournalWeek from "./JournalWeek";
+import ProgressChart from "./ProgressChart";
+import type { ChartInput } from "@/lib/chartData";
 import type { Habit, HabitLog, Workout } from "@/lib/types";
 
-type Data = { habits: Habit[]; logs: HabitLog[]; workouts: Workout[] };
+type Data = { habits: Habit[]; logs: HabitLog[]; workouts: Workout[]; moods: ChartInput["moods"] };
 
 const pct = (r: number | null) => (r === null ? "–" : `${Math.round(r * 100)}%`);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -29,10 +32,28 @@ export default function ProgressDashboard() {
 
   useEffect(() => {
     const today = todayKey();
-    Promise.all([listHabits(), listLogsBetween("2000-01-01", today), listWorkouts()])
-      .then(([habits, logs, workouts]) => setData({ habits, logs, workouts }))
+    Promise.all([
+      listHabits(),
+      listLogsBetween("2000-01-01", today),
+      listWorkouts(),
+      // Moods are only for the chart; a missing journal table just means none.
+      listEntriesBetween("2000-01-01", today).catch(() => []),
+    ])
+      .then(([habits, logs, workouts, entries]) => setData({ habits, logs, workouts, moods: entries }))
       .catch((err: Error) => setError(err.message));
   }, []);
+
+  // Habit totals include what workouts add (for habits that count workouts).
+  const chartInput = useMemo<ChartInput | null>(
+    () =>
+      data && {
+        habits: data.habits.filter((h) => !h.archived_at),
+        logs: mergeWorkoutLogs(data.habits, data.logs, data.workouts),
+        workouts: data.workouts,
+        moods: data.moods,
+      },
+    [data],
+  );
 
   if (error)
     return (
@@ -40,12 +61,11 @@ export default function ProgressDashboard() {
         {error}
       </p>
     );
-  if (!data) return <p className="muted">Loading progress…</p>;
+  if (!data || !chartInput) return <p className="muted">Loading progress…</p>;
 
   const today = todayKey();
   const active = data.habits.filter((h) => !h.archived_at);
-  // Habit totals include what workouts add (for habits that count workouts).
-  const logs = mergeWorkoutLogs(data.habits, data.logs, data.workouts);
+  const logs = chartInput.logs;
   const stats = active.map((h) => habitStats(h, logs, today, period));
   const w = workoutStats(data.workouts, today, period);
   const rate = overallRate(stats);
@@ -98,6 +118,8 @@ export default function ProgressDashboard() {
           <span className="stat-value">{w.minutes ? formatDuration(w.minutes) : "–"}</span>
         </div>
       </div>
+
+      <ProgressChart input={chartInput} period={period} />
 
       <section>
         <h2 className="group-title">Habits</h2>
