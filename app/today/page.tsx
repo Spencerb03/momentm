@@ -18,8 +18,8 @@ export default function TodayPage() {
         <Card title="Scheduled workout" placeholder>
           <p>Any workout planned for today, with a shortcut to log it.</p>
         </Card>
-        <Card title="Daily journal & end-of-day review" placeholder>
-          <p>Optional notes, plus a review to confirm habits and finalize the day.</p>
+        <Card title="End-of-day review" placeholder>
+          <p>A quick review to confirm habits and finalize the day.</p>
         </Card>
       </div>
     </div>

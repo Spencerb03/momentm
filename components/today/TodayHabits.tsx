@@ -8,6 +8,7 @@ import Card from "@/components/Card";
 import DateSwitcher from "./DateSwitcher";
 import HabitLogRow from "./HabitLogRow";
 import ActiveChallengeCard from "./ActiveChallengeCard";
+import JournalCard from "./JournalCard";
 import { listHabits } from "@/lib/data/habits";
 import { clearLog, listLogsBetween, setLogValue } from "@/lib/data/logs";
 import { addDays, toDateKey, todayKey, weekRange } from "@/lib/dates";
@@ -19,7 +20,11 @@ import type { Habit, HabitLog, Workout } from "@/lib/types";
 import Link from "next/link";
 
 export default function TodayHabits() {
-  const [date, setDate] = useState(todayKey);
+  // Start on ?date=YYYY-MM-DD when given (e.g. from the Progress journal list).
+  const [date, setDate] = useState(() => {
+    const param = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("date") : null;
+    return param && /^\d{4}-\d{2}-\d{2}$/.test(param) && param <= todayKey() ? param : todayKey();
+  });
   const [habits, setHabits] = useState<Habit[] | null>(null);
   const [logs, setLogs] = useState<HabitLog[]>([]);
   const [error, setError] = useState("");
@@ -154,6 +159,8 @@ export default function TodayHabits() {
           credit={credit}
         />
       )}
+
+      <JournalCard key={date} date={date} />
     </section>
   );
 }

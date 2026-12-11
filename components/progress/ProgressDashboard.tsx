@@ -14,6 +14,7 @@ import { formatAmount } from "@/lib/progress";
 import { habitStats, overallRate, workoutStats, type Period } from "@/lib/stats";
 import { activityInfo, formatDuration, RATING_LABELS } from "@/lib/workouts";
 import { mergeWorkoutLogs } from "@/lib/workoutCredit";
+import JournalWeek from "./JournalWeek";
 import type { Habit, HabitLog, Workout } from "@/lib/types";
 
 type Data = { habits: Habit[]; logs: HabitLog[]; workouts: Workout[] };
@@ -169,6 +170,8 @@ export default function ProgressDashboard() {
           </Card>
         )}
       </section>
+
+      <JournalWeek />
     </div>
   );
 }

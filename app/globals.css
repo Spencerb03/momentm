@@ -1128,3 +1128,64 @@ textarea.input {
     bottom: calc(var(--bottom-nav-height) + var(--space-2));
   }
 }
+
+/* ---------- Journal ---------- */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.mood-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.mood-picker .btn.selected {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.journal-text {
+  min-height: 120px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.journal-preview {
+  white-space: normal;
+}
+
+.section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.inline-select .input {
+  width: auto;
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+}
+
+/* Calendar button: a hidden date input opened with showPicker(). */
+.calendar-pick {
+  position: relative;
+  display: inline-flex;
+}
+
+.calendar-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}

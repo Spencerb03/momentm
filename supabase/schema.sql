@@ -370,3 +370,32 @@ create policy "Users manage their own profile"
   on public.profiles for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+
+
+-- ---------------------------------------------------------------------------
+-- Stage 10: daily journal (one entry per user per day)
+-- ---------------------------------------------------------------------------
+create table if not exists public.journal_entries (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid()
+                references auth.users (id) on delete cascade,
+  entry_date  date not null,
+  body        text not null default '' check (char_length(body) <= 5000),
+  mood        smallint check (mood between 1 and 5),
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  constraint journal_entries_one_per_day unique (user_id, entry_date)
+);
+
+drop trigger if exists journal_entries_set_updated_at on public.journal_entries;
+create trigger journal_entries_set_updated_at
+  before update on public.journal_entries
+  for each row execute function public.set_updated_at();
+
+alter table public.journal_entries enable row level security;
+
+drop policy if exists "Users manage their own journal" on public.journal_entries;
+create policy "Users manage their own journal"
+  on public.journal_entries for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);

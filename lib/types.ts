@@ -123,3 +123,13 @@ export type Profile = {
   height_cm: number | null;
   weight_kg: number | null;
 };
+
+/** One day's journal entry (see journal_entries in schema.sql). */
+export type JournalEntry = {
+  id: string;
+  entry_date: string; // "YYYY-MM-DD"
+  body: string;
+  mood: number | null; // 1–5
+  created_at: string;
+  updated_at: string;
+};

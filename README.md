@@ -69,6 +69,7 @@ lib/
   workoutCredit.ts  How logged workouts count toward habits (time, distance, or done)
   profile.ts        Profile defaults, unit conversions, preferred units, greeting
   theme.ts          Appearance (System / Light / Dark), saved per device
+  journal.ts        Journal moods, daily prompt, "Last edited" note
 supabase/
   schema.sql        Database tables + Row Level Security rules
 ```
@@ -84,5 +85,6 @@ supabase/
 - Stage 7: Challenges: 75 Hard/Medium/Soft-style presets or custom; Hardcore (restart on a missed day) and Flexible (cheat days) modes; requirements can link to daily habits and complete together, with a challenge goal that overrides the habit's goal while active; Today card; history. Inline confirmations replace browser popups.
 - Stage 8: habits can count logged workouts (by activity; minutes/hours add time, mi/km/yd/m add converted distance, checkbox habits complete), calculated live on Today, Progress, and linked challenge items; workout favorites with "Log again".
 - Stage 9: Profile & Settings: System/Light/Dark appearance (no flash on load); display name and Today greeting; height/weight; fitness profile (levels, equipment, exercises to avoid) that pre-fills the generator; units (mi/km, yd/m) used by new workouts.
+- Stage 10: daily journal on Today (optional mood, daily writing prompt, edit past days with a "Last edited" note, drafts kept in the browser, delete); Progress shows entries one Monday–Sunday week at a time with arrows and a date picker.
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.
