@@ -1,6 +1,15 @@
-import { redirect } from "next/navigation";
+"use client";
+// The home address ("/") sends people to their default landing page
+// (Settings → Dashboard & layout; Today unless changed).
 
-// The home address ("/") simply sends people to the Today dashboard.
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { cachedLayout } from "@/lib/layoutStore";
+
 export default function Home() {
-  redirect("/today");
+  const router = useRouter();
+  useEffect(() => {
+    router.replace(cachedLayout().landing);
+  }, [router]);
+  return null;
 }

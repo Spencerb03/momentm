@@ -8,6 +8,8 @@ import ConfirmButton from "@/components/ui/ConfirmButton";
 import { useProfile } from "@/components/ProfileProvider";
 import { preferredUnit } from "@/lib/profile";
 import { todayKey } from "@/lib/dates";
+import { lapsToDistance } from "@/lib/preferences";
+import { usePrefs } from "@/lib/prefsStore";
 import { ACTIVITIES, RATING_LABELS, activityInfo, validateWorkout } from "@/lib/workouts";
 import type { Activity, DistanceUnit, Setting, WorkoutInput } from "@/lib/types";
 
@@ -32,6 +34,9 @@ export default function WorkoutForm({
   const [distanceText, setDistanceText] = useState(initial.distance === null ? "" : String(initial.distance));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [lapsText, setLapsText] = useState("");
+  // Swims: laps × pool length (Settings → General) fills in the distance.
+  const poolLength = usePrefs().pool_length;
 
   const update = (changes: Partial<WorkoutInput>) => setW((cur) => ({ ...cur, ...changes }));
   const { profile } = useProfile();
@@ -132,6 +137,29 @@ export default function WorkoutForm({
         </div>
 
         <div className="field-row">
+          {w.activity === "swim" && poolLength !== null && (
+            <label className="field">
+              <span>Laps (optional)</span>
+              <input
+                className="input"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                value={lapsText}
+                onChange={(e) => {
+                  setLapsText(e.target.value);
+                  const laps = Number(e.target.value);
+                  if (e.target.value.trim() !== "" && Number.isFinite(laps) && laps >= 0) {
+                    setDistanceText(String(lapsToDistance(laps, poolLength)));
+                    update({ distance_unit: profile.pool_unit });
+                  }
+                }}
+              />
+              <span className="muted small">
+                {poolLength} {profile.pool_unit} pool · fills in the distance
+              </span>
+            </label>
+          )}
           {units.length > 0 && (
             <label className="field">
               <span>Distance (optional)</span>

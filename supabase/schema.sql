@@ -558,3 +558,18 @@ create policy "Users manage their own weigh-ins"
   on public.weigh_ins for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+
+
+-- ---------------------------------------------------------------------------
+-- Settings phase 1: appearance & theme (mode, colors, saved custom themes),
+-- saved with the profile so it follows the account to every device.
+-- ---------------------------------------------------------------------------
+alter table public.profiles add column if not exists theme jsonb;
+
+-- Settings phase 2: dashboard & layout (Today sections and order, habit
+-- order, density, completed habits, landing page).
+alter table public.profiles add column if not exists layout jsonb;
+
+-- Settings phase 3: general preferences (units, week start, workout
+-- defaults, pool length, motivation, animations, reduced motion).
+alter table public.profiles add column if not exists preferences jsonb;

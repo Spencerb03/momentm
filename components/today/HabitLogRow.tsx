@@ -3,7 +3,8 @@
 // - Checkbox habits: one tap marks the day done / not done.
 // - Amount habits: "Add" adds to the day's total; "Set" replaces the total.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { usePrefs } from "@/lib/prefsStore";
 import { categoryLabel } from "@/lib/habits";
 import { formatTimestamp, toDateKey } from "@/lib/dates";
 import { formatAmount, habitProgress, type ProgressStatus } from "@/lib/progress";
@@ -55,6 +56,21 @@ export default function HabitLogRow({
   const progress = habitProgress(habit, dayValue, weekTotal);
   const isCheckbox = habit.tracking_type === "checkbox";
   const isWeekly = habit.frequency === "weekly";
+
+  // A quick "pop" when the goal is reached (Settings → General).
+  const showAnimations = usePrefs().show_animations;
+  const met = progress.status === "done" || progress.status === "within_limit";
+  const [wasMet, setWasMet] = useState(met);
+  const [pop, setPop] = useState(false);
+  if (met !== wasMet) {
+    setWasMet(met);
+    if (met && showAnimations) setPop(true);
+  }
+  useEffect(() => {
+    if (!pop) return;
+    const t = setTimeout(() => setPop(false), 900);
+    return () => clearTimeout(t);
+  }, [pop]);
   const unit = habit.unit ? ` ${habit.unit}` : "";
 
   // Show when an entry was changed on a later day than the day it belongs to.
@@ -84,7 +100,7 @@ export default function HabitLogRow({
   const checked = isCheckbox && dayValue !== null && dayValue > 0;
 
   return (
-    <li id={anchorId} className={`log-row status-${progress.status}`}>
+    <li id={anchorId} className={`log-row status-${progress.status}${pop ? " just-completed" : ""}`}>
       <div className="log-main">
         {isCheckbox && (
           <button

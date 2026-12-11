@@ -4,6 +4,8 @@ import { AuthProvider } from "@/components/auth/AuthProvider";
 import AuthGate from "@/components/auth/AuthGate";
 import { APP_NAME, APP_TAGLINE } from "@/lib/navigation";
 import { THEME_SCRIPT } from "@/lib/theme";
+import { LAYOUT_SCRIPT } from "@/lib/layout";
+import { PREFS_SCRIPT } from "@/lib/preferences";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -27,7 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // suppressHydrationWarning: the theme script may add data-theme before React loads.
     <html lang="en" className={geistSans.variable} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT + LAYOUT_SCRIPT + PREFS_SCRIPT }} />
       </head>
       <body>
         {/* AuthProvider tracks who is signed in; AuthGate shows the login page

@@ -12,7 +12,14 @@
 // - Days with no value (no mood entry, before a habit existed) are skipped,
 //   and an over-time chart starts at the first day that has a value.
 
-import { addDays, parseDateKey, toDateKey, weekRange } from "./dates";
+import {
+  addDays,
+  parseDateKey,
+  toDateKey,
+  weekdayOrder,
+  weekRange,
+  weekSpanLabel,
+} from "./dates";
 import { MOODS } from "./journal";
 import { formatAmount, habitProgress } from "./progress";
 import { periodStart, type Period } from "./stats";
@@ -215,9 +222,10 @@ export function buildChart(
     const buckets: (number | null)[][] = WEEKDAYS.map(() => []);
     for (const d of days)
       buckets[(parseDateKey(d).getDay() + 6) % 7].push(dayValue(d));
-    points = WEEKDAYS.map((label, i) => ({
-      key: label,
-      label,
+    // Listed from the chosen week start (Mon… or Sun…).
+    points = weekdayOrder().map((i) => ({
+      key: WEEKDAYS[i],
+      label: WEEKDAYS[i],
       value: combine(buckets[i], "avg"),
     }));
     averaged = true;
@@ -282,7 +290,7 @@ export function buildChart(
     (weekRange(days[0]).start !== days[0] || weekRange(today).end !== today)
   )
     notes.push(
-      "Weeks run Monday–Sunday; the first and last week may be partial.",
+      `Weeks run ${weekSpanLabel().replace(" – ", "–")}; the first and last week may be partial.`,
     );
   if (metric === "mood") notes.push("Days without a mood are left out.");
   if (metric === "weight")

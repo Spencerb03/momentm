@@ -2,6 +2,7 @@
 // Weekly schedule (Workouts page): Monday–Sunday with planned workouts and
 // whether each was done (a workout of that activity logged that day).
 
+import { cachedPrefs } from "@/lib/prefsStore";
 import { useEffect, useState } from "react";
 import PlanForm from "./PlanForm";
 import { addDays, formatDayLabel, formatLongDate, todayKey, weekRange } from "@/lib/dates";
@@ -86,7 +87,7 @@ export default function WeeklySchedule({
           title="Plan a workout"
           initial={{
             activity: "run",
-            duration_minutes: null,
+            duration_minutes: cachedPrefs().default_duration,
             note: null,
             plan_date: null,
             weekdays: [],

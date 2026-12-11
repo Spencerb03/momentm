@@ -24,6 +24,7 @@ import {
 } from "@/lib/challenges";
 import { formatDayLabel, formatTimestamp, todayKey } from "@/lib/dates";
 import { reviewHabits, reviewVisible } from "@/lib/review";
+import { usePrefs } from "@/lib/prefsStore";
 import { occurrencesOn } from "@/lib/schedule";
 import { activityInfo } from "@/lib/workouts";
 import type { Credit } from "@/lib/workoutCredit";
@@ -54,6 +55,7 @@ export default function DayReviewCard({
   workouts: Workout[];
   onLogZero: (habitId: string) => Promise<void>;
 }) {
+  const showMotivation = usePrefs().show_motivation;
   const today = todayKey();
   const [review, setReview] = useState<DayReview | null>(null);
   const [schedule, setSchedule] = useState<Schedule | null>(null);
@@ -281,7 +283,7 @@ export default function DayReviewCard({
 
           {allDone && total > 0 && (
             <p className="small review-all-done">
-              Everything&apos;s done. Nice work!
+              Everything&apos;s done.{showMotivation && " Nice work!"}
             </p>
           )}
 

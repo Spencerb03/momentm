@@ -26,13 +26,32 @@ export function addDays(key: string, days: number): string {
   return toDateKey(d);
 }
 
-/** Monday–Sunday week containing the given day. */
+// First day of the week: 1 = Monday (default), 0 = Sunday. Set from
+// Settings → General (lib/prefsStore.ts) before pages render.
+let weekStartsOn: 0 | 1 = 1;
+
+export function setWeekStart(day: 0 | 1) {
+  weekStartsOn = day;
+}
+
+export const getWeekStart = () => weekStartsOn;
+
+/** The week (Monday–Sunday, or Sunday–Saturday) containing the given day. */
 export function weekRange(key: string): { start: string; end: string } {
   const d = parseDateKey(key);
-  const daysSinceMonday = (d.getDay() + 6) % 7; // getDay(): Sunday = 0
-  const start = addDays(key, -daysSinceMonday);
+  const daysIntoWeek = (d.getDay() - weekStartsOn + 7) % 7; // getDay(): Sunday = 0
+  const start = addDays(key, -daysIntoWeek);
   return { start, end: addDays(start, 6) };
 }
+
+/** Weekday indexes (0 = Monday … 6 = Sunday) in display order for the week start. */
+export function weekdayOrder(): number[] {
+  return weekStartsOn === 0 ? [6, 0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6];
+}
+
+/** "Monday – Sunday" or "Sunday – Saturday". */
+export const weekSpanLabel = () =>
+  weekStartsOn === 0 ? "Sunday – Saturday" : "Monday – Sunday";
 
 /** "Today", "Yesterday", or e.g. "Mon, Dec 7". */
 export function formatDayLabel(key: string): string {

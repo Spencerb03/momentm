@@ -9,7 +9,7 @@ import SegmentedControl from "@/components/ui/SegmentedControl";
 import { listHabits } from "@/lib/data/habits";
 import { listEntriesBetween } from "@/lib/data/journal";
 import { listWeighIns } from "@/lib/data/weights";
-import { useProfile } from "@/components/ProfileProvider";
+import { usePrefs } from "@/lib/prefsStore";
 import { showWeight } from "@/lib/weight";
 import { listLogsBetween } from "@/lib/data/logs";
 import { listWorkouts } from "@/lib/data/workouts";
@@ -45,9 +45,8 @@ export default function ProgressDashboard() {
   const [period, setPeriod] = useState<Period>("7d");
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
-  // Weight follows the profile's units (miles → pounds).
-  const { profile } = useProfile();
-  const weightUnit = profile.distance_unit === "mi" ? "lb" : "kg";
+  // Weight in the unit chosen in Settings → General.
+  const weightUnit = usePrefs().weight_unit;
 
   useEffect(() => {
     const today = todayKey();

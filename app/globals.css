@@ -13,6 +13,11 @@
   --color-border: #e2e5ea;
   --color-accent: #2563eb;
   --color-accent-soft: #e8efff;
+  /* Theme colors (Settings → Appearance can override these; see lib/themeColors.ts).
+     Secondary defaults to the accent, so the Default theme looks unchanged. */
+  --color-on-accent: #ffffff;
+  --color-secondary: var(--color-accent);
+  --color-secondary-soft: var(--color-accent-soft);
   --color-success: #1e8e3e;
   --color-success-soft: #e6f4ea;
   --color-danger: #c62828;
@@ -312,8 +317,8 @@ ul {
   font-weight: 600;
   padding: 2px var(--space-2);
   border-radius: 999px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
+  background: var(--color-secondary-soft);
+  color: var(--color-secondary);
 }
 
 /* ---------- Utilities ---------- */
@@ -369,7 +374,7 @@ ul {
 .btn-primary {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .btn-primary:hover {
@@ -724,7 +729,7 @@ ul {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--color-accent);
+  background: var(--color-secondary);
   transition: width 0.2s ease;
 }
 
@@ -1227,7 +1232,7 @@ textarea.input {
 }
 
 .schedule-day.today {
-  background: var(--color-accent-soft);
+  background: var(--color-secondary-soft);
 }
 
 @media (min-width: 768px) {
@@ -1276,7 +1281,7 @@ textarea.input {
   margin-top: var(--space-3);
   padding: var(--space-3);
   border-radius: var(--radius);
-  background: var(--color-accent-soft);
+  background: var(--color-secondary-soft);
 }
 
 .pause-row p {
@@ -1285,7 +1290,7 @@ textarea.input {
 
 /* "Excused" challenge items stand out from plain muted text. */
 .excused-text {
-  color: var(--color-accent);
+  color: var(--color-secondary);
   font-weight: 600;
   font-style: italic;
 }
@@ -1358,7 +1363,7 @@ textarea.input {
 }
 
 .review-trigger.nudge {
-  box-shadow: 0 0 0 3px var(--color-accent-soft);
+  box-shadow: 0 0 0 3px var(--color-secondary-soft);
 }
 
 .review-caret {
@@ -1569,4 +1574,407 @@ textarea.input {
 
 .weight-list-value {
   font-weight: 600;
+}
+
+/* ---------- Settings: appearance ---------- */
+
+.appearance-grid {
+  display: grid;
+  gap: var(--space-6);
+}
+
+@media (min-width: 900px) {
+  .appearance-grid {
+    grid-template-columns: 1fr minmax(260px, 340px);
+    align-items: start;
+  }
+  .preview-column {
+    position: sticky;
+    top: calc(var(--header-height) + var(--space-4));
+  }
+}
+
+.theme-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+
+.theme-option.selected {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.theme-option-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 38px;
+  padding: 0 var(--space-3);
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.theme-delete {
+  margin-right: var(--space-1);
+}
+
+.theme-dots {
+  display: inline-flex;
+}
+
+.theme-dots span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--color-surface);
+}
+
+.theme-dots span + span {
+  margin-left: -5px;
+}
+
+.color-field > span:first-child {
+  font-weight: 600;
+}
+
+.color-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border);
+  cursor: pointer;
+}
+
+.swatch.selected {
+  box-shadow: 0 0 0 2px var(--color-text);
+}
+
+.color-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.color-picker input[type="color"] {
+  width: 36px;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.advanced-colors summary {
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.advanced-colors[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.advanced-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+
+.advanced-row > strong {
+  flex-basis: 100%;
+}
+
+.advanced-row .field {
+  flex: 0 1 auto;
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.inline-form .input {
+  flex: 1;
+  min-width: 160px;
+}
+
+.preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.preview-head .field {
+  flex: 0 0 auto;
+}
+
+.preview-head legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* The preview carries its own variables (inline style), so it shows the
+   draft theme without changing the rest of the page. */
+.theme-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.theme-preview .muted {
+  color: var(--color-text-muted);
+}
+
+.theme-preview-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.theme-preview-nav {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.theme-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.theme-preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.theme-preview-danger {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.theme-preview .btn {
+  pointer-events: none;
+}
+
+.hex-input {
+  width: 6.5rem;
+  min-height: 34px;
+  padding: var(--space-1) var(--space-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1rem; /* 16px+ keeps iPhones from zooming in */
+}
+
+.hex-input.invalid {
+  border-color: var(--color-danger);
+}
+
+/* ---------- Settings: dashboard & layout ---------- */
+
+.layout-grid {
+  display: grid;
+  gap: var(--space-6);
+  margin-bottom: var(--space-4);
+}
+
+@media (min-width: 900px) {
+  .layout-grid {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+
+.order-list {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: var(--space-2);
+}
+
+.order-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--color-border);
+  font-weight: 400;
+}
+
+.order-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 400;
+}
+
+.order-check input {
+  width: 18px;
+  height: 18px;
+}
+
+.order-group {
+  display: block;
+  margin-top: var(--space-2);
+  font-weight: 600;
+}
+
+.order-buttons {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.order-buttons .btn-icon {
+  width: 34px;
+  min-height: 34px;
+  font-size: 0.75rem;
+}
+
+/* Compact layout (Settings → Dashboard & layout): tighter spacing everywhere.
+   The spacing scale is all variables, so shrinking it tightens every page. */
+:root[data-density="compact"] {
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-6: 16px;
+  --space-8: 24px;
+}
+
+/* ---------- Settings: general ---------- */
+
+.general-grid {
+  display: grid;
+  gap: var(--space-6);
+  margin-bottom: var(--space-4);
+}
+
+@media (min-width: 900px) {
+  .general-grid {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+
+.stack-tight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.settings-subtitle {
+  font-size: 0.95rem;
+  margin-top: var(--space-2);
+}
+
+.stack-tight > .settings-subtitle:first-child {
+  margin-top: 0;
+}
+
+/* Today: the day's motivational line under the greeting. */
+.motivation {
+  color: var(--color-text-muted);
+  font-style: italic;
+  font-size: 0.9rem;
+}
+
+/* Completion animation: a quick pop when a habit reaches its goal
+   (Settings → General → Show completion animations). */
+@keyframes momentm-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes momentm-glow {
+  0% {
+    box-shadow: 0 0 0 0 var(--color-success-soft);
+  }
+  50% {
+    box-shadow: 0 0 0 6px var(--color-success-soft);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+.log-row.just-completed {
+  animation: momentm-glow 0.8s ease-out;
+}
+
+.log-row.just-completed .status-pill,
+.log-row.just-completed .check-button {
+  animation: momentm-pop 0.45s ease-out;
+}
+
+/* Reduced motion: the app setting, or the device's own setting. */
+:root[data-reduce-motion="true"] *,
+:root[data-reduce-motion="true"] *::before,
+:root[data-reduce-motion="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

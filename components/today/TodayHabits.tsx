@@ -1,9 +1,10 @@
 "use client";
-// Today page habits section: pick a day, see each active habit's progress for
-// that day (or its week), and log it. Loads the whole Monday–Sunday week of
-// logs so weekly habits can show their totals.
+// Today page: pick a day, see each active habit's progress for that day (or
+// its week), and log it; plus scheduled workouts, the challenge, and the
+// journal, in the order chosen in Settings → Dashboard & layout. Loads the
+// whole Monday–Sunday week of logs so weekly habits can show their totals.
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import Card from "@/components/Card";
 import DateSwitcher from "./DateSwitcher";
 import HabitLogRow from "./HabitLogRow";
@@ -16,8 +17,15 @@ import { listHabits } from "@/lib/data/habits";
 import { clearLog, listLogsBetween, setLogValue } from "@/lib/data/logs";
 import { addDays, toDateKey, todayKey, weekRange } from "@/lib/dates";
 import { listWorkouts } from "@/lib/data/workouts";
-import { buildCredit } from "@/lib/workoutCredit";
-import { challengeError, loadActiveChallenge, type ActiveChallenge } from "@/lib/data/challenges";
+import { buildCredit, combinedValue } from "@/lib/workoutCredit";
+import { arrangeHabits, type SectionId } from "@/lib/layout";
+import { useLayout } from "@/lib/layoutStore";
+import { habitProgress } from "@/lib/progress";
+import {
+  challengeError,
+  loadActiveChallenge,
+  type ActiveChallenge,
+} from "@/lib/data/challenges";
 import { applyChallengeGoals } from "@/lib/challenges";
 import type { Habit, HabitLog, Workout } from "@/lib/types";
 import Link from "next/link";
@@ -25,8 +33,13 @@ import Link from "next/link";
 export default function TodayHabits() {
   // Start on ?date=YYYY-MM-DD when given (e.g. from the Progress journal list).
   const [date, setDate] = useState(() => {
-    const param = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("date") : null;
-    return param && /^\d{4}-\d{2}-\d{2}$/.test(param) && param <= todayKey() ? param : todayKey();
+    const param =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("date")
+        : null;
+    return param && /^\d{4}-\d{2}-\d{2}$/.test(param) && param <= todayKey()
+      ? param
+      : todayKey();
   });
   const [habits, setHabits] = useState<Habit[] | null>(null);
   const [logs, setLogs] = useState<HabitLog[]>([]);
@@ -34,6 +47,8 @@ export default function TodayHabits() {
   const [challenge, setChallenge] = useState<ActiveChallenge | null>(null);
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [challengeMsg, setChallengeMsg] = useState("");
+  // Settings → Dashboard & layout: section order/visibility, habit order.
+  const layout = useLayout();
 
   const week = useMemo(() => weekRange(date), [date]);
 
@@ -75,23 +90,47 @@ export default function TodayHabits() {
   const visible = goals.habits.filter(
     (h) => !h.archived_at && toDateKey(new Date(h.created_at)) <= date,
   );
-  const daily = visible.filter((h) => h.frequency === "daily");
-  const weekly = visible.filter((h) => h.frequency === "weekly");
-
   const logFor = (habitId: string) =>
     logs.find((l) => l.habit_id === habitId && l.log_date === date);
-  const credit = useMemo(() => buildCredit(habits ?? [], workouts), [habits, workouts]);
+  const credit = useMemo(
+    () => buildCredit(habits ?? [], workouts),
+    [habits, workouts],
+  );
   const weekTotalFor = (habitId: string) => {
-    const logged = logs.filter((l) => l.habit_id === habitId).reduce((sum, l) => sum + Number(l.value), 0);
+    const logged = logs
+      .filter((l) => l.habit_id === habitId)
+      .reduce((sum, l) => sum + Number(l.value), 0);
     let fromWorkouts = 0;
-    for (let i = 0; i < 7; i++) fromWorkouts += credit(habitId, addDays(week.start, i));
+    for (let i = 0; i < 7; i++)
+      fromWorkouts += credit(habitId, addDays(week.start, i));
     return logged + fromWorkouts;
   };
+  // Met for the day (or week): used to move finished habits down if chosen.
+  const isDone = (h: Habit) => {
+    const status = habitProgress(
+      h,
+      combinedValue(logFor(h.id), credit(h.id, date)),
+      weekTotalFor(h.id),
+    ).status;
+    return status === "done" || status === "within_limit";
+  };
+  const daily = arrangeHabits(
+    visible.filter((h) => h.frequency === "daily"),
+    layout,
+    isDone,
+  );
+  const weekly = arrangeHabits(
+    visible.filter((h) => h.frequency === "weekly"),
+    layout,
+    isDone,
+  );
 
   async function change(habitId: string, value: number | null) {
     if (value === null) {
       await clearLog(habitId, date);
-      setLogs((all) => all.filter((l) => !(l.habit_id === habitId && l.log_date === date)));
+      setLogs((all) =>
+        all.filter((l) => !(l.habit_id === habitId && l.log_date === date)),
+      );
     } else {
       const saved = await setLogValue(habitId, date, value);
       setLogs((all) => [
@@ -99,6 +138,55 @@ export default function TodayHabits() {
         saved,
       ]);
     }
+  }
+
+  function renderSection(id: SectionId) {
+    if (id === "habits")
+      return (
+        <>
+          {habits !== null && visible.length === 0 && (
+            <Card>
+              <p>
+                No habits to track on this day.{" "}
+                <Link href="/habits" className="link-button">
+                  Create a habit
+                </Link>
+              </p>
+            </Card>
+          )}
+          {daily.length > 0 && (
+            <div>
+              <h2 className="group-title">Daily</h2>
+              {renderRows(daily)}
+            </div>
+          )}
+          {weekly.length > 0 && (
+            <div>
+              <h2 className="group-title">This week</h2>
+              {renderRows(weekly)}
+            </div>
+          )}
+        </>
+      );
+    if (id === "workouts")
+      return <ScheduledWorkoutsCard date={date} workouts={workouts} />;
+    if (id === "challenge")
+      return (
+        <>
+          {challengeMsg && <p className="muted small">{challengeMsg}</p>}
+          {habits !== null && challenge && (
+            <ActiveChallengeCard
+              date={date}
+              active={challenge}
+              onActiveChange={setChallenge}
+              habits={habits}
+              logs={logs}
+              credit={credit}
+            />
+          )}
+        </>
+      );
+    return <JournalCard key={`journal-${date}`} date={date} />;
   }
 
   const renderRows = (list: Habit[]) => (
@@ -126,7 +214,7 @@ export default function TodayHabits() {
           <TodayGreeting />
           <DateSwitcher date={date} onChange={setDate} />
         </div>
-        {habits !== null && (
+        {habits !== null && layout.showReview && (
           <DayReviewCard
             key={`review-${date}`}
             date={date}
@@ -149,44 +237,12 @@ export default function TodayHabits() {
 
       {habits === null && !error && <p className="muted">Loading habits…</p>}
 
-      {habits !== null && visible.length === 0 && (
-        <Card>
-          <p>
-            No habits to track on this day. <Link href="/habits" className="link-button">Create a habit</Link>
-          </p>
-        </Card>
-      )}
-
-      {daily.length > 0 && (
-        <div>
-          <h2 className="group-title">Daily</h2>
-          {renderRows(daily)}
-        </div>
-      )}
-
-      {weekly.length > 0 && (
-        <div>
-          <h2 className="group-title">This week</h2>
-          {renderRows(weekly)}
-        </div>
-      )}
-
-      <ScheduledWorkoutsCard date={date} workouts={workouts} />
-
-      {challengeMsg && <p className="muted small">{challengeMsg}</p>}
-      {habits !== null && challenge && (
-        <ActiveChallengeCard
-          date={date}
-          active={challenge}
-          onActiveChange={setChallenge}
-          habits={habits}
-          logs={logs}
-          credit={credit}
-        />
-      )}
-
-      <JournalCard key={`journal-${date}`} date={date} />
-
+      {/* Sections in the order chosen in Settings; hidden ones are skipped. */}
+      {layout.sections
+        .filter((sec) => sec.visible)
+        .map((sec) => (
+          <Fragment key={sec.id}>{renderSection(sec.id)}</Fragment>
+        ))}
     </section>
   );
 }

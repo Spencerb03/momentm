@@ -24,15 +24,19 @@ export const RATING_LABELS: Record<"difficulty" | "enjoyment", string[]> = {
   enjoyment: ["Didn't enjoy", "Meh", "Okay", "Good", "Loved it"],
 };
 
-export function emptyWorkout(date: string): WorkoutInput {
+/** A blank workout; duration and difficulty start at the user's defaults (Settings → General). */
+export function emptyWorkout(
+  date: string,
+  defaults: { duration: number; difficulty: number | null } = { duration: 30, difficulty: null },
+): WorkoutInput {
   return {
     workout_date: date,
     activity: "run",
-    duration_minutes: 30,
+    duration_minutes: defaults.duration,
     distance: null,
     distance_unit: null,
     setting: null,
-    difficulty: null,
+    difficulty: defaults.difficulty,
     enjoyment: null,
     notes: null,
   };

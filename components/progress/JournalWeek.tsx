@@ -1,5 +1,5 @@
 "use client";
-// Progress → Journal: one Monday–Sunday week at a time.
+// Progress → Journal: one week at a time (starting on the chosen week start).
 // ‹ › step between weeks; the calendar button jumps to the week of any date.
 
 import { useEffect, useRef, useState } from "react";
@@ -13,6 +13,7 @@ import {
   formatLongDate,
   todayKey,
   weekRange,
+  weekSpanLabel,
 } from "@/lib/dates";
 import { MOODS, editedNote, preview } from "@/lib/journal";
 import type { JournalEntry } from "@/lib/types";
@@ -20,7 +21,7 @@ import type { JournalEntry } from "@/lib/types";
 export default function JournalWeek() {
   const today = todayKey();
   const thisWeek = weekRange(today).start;
-  const [week, setWeek] = useState(thisWeek); // Monday of the shown week
+  const [week, setWeek] = useState(thisWeek); // first day of the shown week
   const [entries, setEntries] = useState<JournalEntry[] | null>(null);
   const [error, setError] = useState("");
   const picker = useRef<HTMLInputElement>(null);
@@ -85,7 +86,7 @@ export default function JournalWeek() {
           <span className="muted small">
             {week === thisWeek || week === addDays(thisWeek, -7)
               ? `${formatLongDate(week)} – ${formatLongDate(end)}`
-              : "Monday – Sunday"}
+              : weekSpanLabel()}
           </span>
         </div>
         <button

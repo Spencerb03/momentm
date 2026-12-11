@@ -31,7 +31,7 @@ Other commands: `npm run build` (production build check), `npm run lint`.
 app/
   layout.tsx        Root layout: wraps every page in <AppShell>
   globals.css       Design tokens (CSS variables) + all shared styles
-  page.tsx          "/" → redirects to /today
+  page.tsx          "/" → redirects to the default landing page (Settings)
   today/            Today dashboard
   habits/           Habits
   workouts/         Workouts
@@ -57,7 +57,7 @@ lib/
   supabase.ts       The Supabase client
   types.ts          Shared data shapes (mirror the database tables)
   habits.ts         Habit presets, validation, goal wording
-  dates.ts          Local-date helpers ("YYYY-MM-DD" keys, Monday–Sunday weeks)
+  dates.ts          Local-date helpers ("YYYY-MM-DD" keys, weeks from the chosen week start)
   progress.ts       Habit progress/status (goal met, within/over limit, ...)
   data/habits.ts    All habit database reads/writes (pages never call Supabase directly)
   data/logs.ts      Habit log reads/writes (one entry per habit per day)
@@ -68,12 +68,16 @@ lib/
   challenges.ts     Challenge presets and rules (day counting, missed days, linked goals)
   workoutCredit.ts  How logged workouts count toward habits (time, distance, or done)
   profile.ts        Profile defaults, unit conversions, preferred units, greeting
-  theme.ts          Appearance (System / Light / Dark), saved per device
+  theme.ts          Applies appearance (mode + theme CSS), cached per device
   journal.ts        Journal moods, daily prompt, "Last edited" note
   schedule.ts       Workout schedule rules (repeating/one-time, done/missed)
   review.ts         End-of-day review rules (when it shows, habit summary)
   chartData.ts      Progress chart builder (measure × grouping → points)
   weight.ts         Weigh-in rules (lb/kg conversion, validation, change)
+  themeColors.ts    Theme presets, custom colors → CSS variables, readable contrast
+  layout.ts         Dashboard & layout rules (sections, habit order, density, landing)
+  preferences.ts    General preferences (units, week start, workout defaults, motion)
+  settingsStore.ts  Per-device settings cache + hook (layoutStore.ts, prefsStore.ts)
 supabase/
   schema.sql        Database tables + Row Level Security rules
 ```
@@ -96,5 +100,9 @@ supabase/
 - Stage 14: end-of-day review: a button beside the greeting/date on Today (from 6 PM for today, any time for past days; highlighted until finished) opening a dropdown with the daily-habit summary, "Stayed within limit" for at-most habits, challenge and scheduled-workout status, and Finish day / Reopen.
 - Stage 15: Progress chart builder: pick a measure (daily completion, workout minutes/count, journal mood, or any habit) and a grouping (day, week, day of week, activity), drawn as columns, line, or area; follows the period switch, hover tooltip, table view, choice remembered per device.
 - Stage 16: weight: Weight card on Progress (log/update one weigh-in per day in lb or kg following the profile's units, latest + change since previous, recent list with delete); Weight as a chart measure (line connects weigh-ins, axis fits the data).
+- Stage 17: Settings, in three phases, all saved to the account (profiles.theme / layout / preferences) with a per-device copy applied before paint:
+  - Appearance: System/Light/Dark, 7 preset themes, primary and secondary colors (swatches, picker, typed hex), optional background/card colors per mode, live preview, saved custom themes, reset. Colors are nudged for readable contrast; success/danger colors never change.
+  - Dashboard & layout: show/hide and reorder Today sections, end-of-day review toggle, habit order, comfortable/compact, completed habits stay or move to bottom, default landing page, reset.
+  - General: Imperial/Metric switch plus separate weight, height, distance, swimming, and hydration units (moved from Profile); pool length with a Laps box on swims; week starts Sunday or Monday everywhere; default workout duration and intensity; motivational messages, completion animations, and reduced motion.
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.

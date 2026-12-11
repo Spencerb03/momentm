@@ -6,6 +6,7 @@ import { useState } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import ConfirmButton from "@/components/ui/ConfirmButton";
 import { ACTIVITIES } from "@/lib/workouts";
+import { usePrefs } from "@/lib/prefsStore";
 import { describeMeasure, workoutMeasure } from "@/lib/workoutCredit";
 import {
   PRESET_CATEGORIES,
@@ -34,6 +35,7 @@ export default function HabitForm({
   onDelete?: () => Promise<void>;
 }) {
   const [habit, setHabit] = useState<HabitInput>(initial);
+  const hydrationUnit = usePrefs().hydration_unit;
   const [categoryChoice, setCategoryChoice] = useState(
     isPresetCategory(initial.category) ? initial.category : CUSTOM,
   );
@@ -116,7 +118,10 @@ export default function HabitForm({
               onChange={(e) => {
                 const v = e.target.value;
                 setCategoryChoice(v);
-                update({ category: v === CUSTOM ? "" : v });
+                // Hydration habits start in the unit from Settings → General
+                // (only when no unit has been typed yet).
+                const fillUnit = v === "hydration" && !(habit.unit ?? "").trim();
+                update({ category: v === CUSTOM ? "" : v, ...(fillUnit && { unit: hydrationUnit }) });
               }}
             >
               {PRESET_CATEGORIES.map((c) => (
@@ -201,7 +206,7 @@ export default function HabitForm({
                   className="input"
                   value={habit.unit ?? ""}
                   maxLength={20}
-                  placeholder="oz, minutes…"
+                  placeholder={habit.category === "hydration" ? hydrationUnit : "oz, minutes…"}
                   onChange={(e) => update({ unit: e.target.value })}
                 />
               </label>

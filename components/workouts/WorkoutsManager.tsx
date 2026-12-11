@@ -9,6 +9,7 @@ import WeeklySchedule from "./WeeklySchedule";
 import { createWorkout, deleteWorkout, listWorkouts, setFavorite, updateWorkout } from "@/lib/data/workouts";
 import { formatDayLabel, todayKey } from "@/lib/dates";
 import { RATING_LABELS, activityInfo, copyWorkout, describeWorkout, emptyWorkout } from "@/lib/workouts";
+import { cachedPrefs } from "@/lib/prefsStore";
 import type { PlannedWorkout, Workout, WorkoutInput } from "@/lib/types";
 
 // "new" = log form, "generate" = generator, "again" = log a favorite again,
@@ -105,7 +106,7 @@ export default function WorkoutsManager() {
       {editing === "new" ? (
         <WorkoutForm
           title="Log a workout"
-          initial={emptyWorkout(todayKey())}
+          initial={emptyWorkout(todayKey(), workoutDefaults())}
           submitLabel="Save workout"
           onCancel={() => setEditing(null)}
           onSubmit={async (input) => {
@@ -238,13 +239,20 @@ export default function WorkoutsManager() {
 }
 
 /** Log form values for a planned workout on `date`. */
+/** New workouts start at the duration/intensity chosen in Settings → General. */
+function workoutDefaults() {
+  const p = cachedPrefs();
+  return { duration: p.default_duration, difficulty: p.default_difficulty };
+}
+
 function plannedInput(
   activity: Workout["activity"],
   duration: number | null,
   note: string | null,
   date: string,
 ): WorkoutInput {
-  return { ...emptyWorkout(date), activity, duration_minutes: duration ?? 30, notes: note };
+  const defaults = workoutDefaults();
+  return { ...emptyWorkout(date, defaults), activity, duration_minutes: duration ?? defaults.duration, notes: note };
 }
 
 /** Today's "Log it" links here as /workouts?log=run&date=…&duration=…&note=… */

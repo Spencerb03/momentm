@@ -6,6 +6,7 @@ import { useState } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import ConfirmButton from "@/components/ui/ConfirmButton";
 import { todayKey } from "@/lib/dates";
+import { weekdayOrder } from "@/lib/dates";
 import { WEEKDAYS, validatePlan } from "@/lib/schedule";
 import { ACTIVITIES, activityInfo, describeWorkout } from "@/lib/workouts";
 import type { Activity, PlannedWorkoutInput, Workout } from "@/lib/types";
@@ -120,7 +121,8 @@ export default function PlanForm({
             <fieldset className="field">
               <legend>Days</legend>
               <div className="weekday-picker">
-                {WEEKDAYS.map((label, d) => {
+                {weekdayOrder().map((d) => {
+                  const label = WEEKDAYS[d];
                   const on = weekdays.includes(d);
                   return (
                     <button

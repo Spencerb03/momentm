@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
 import PageHeader from "@/components/PageHeader";
-import Card from "@/components/Card";
+import AppearanceSettings from "@/components/settings/AppearanceSettings";
+import LayoutSettings from "@/components/settings/LayoutSettings";
+import GeneralSettings from "@/components/settings/GeneralSettings";
 
 export const metadata: Metadata = { title: "Settings" };
 
-// System settings: reserved for future development (nothing here yet).
-// Personal preferences (theme, units, fitness profile) live on the Profile page.
+// Settings: personalize the app (appearance, dashboard & layout, general).
+// The account and fitness profile live on the Profile page (header icon).
 export default function SettingsPage() {
   return (
     <div className="stack">
-      <PageHeader title="System settings" description="App-wide settings will live here." />
-      <Card title="System settings" placeholder />
+      <PageHeader title="Settings" description="Personalize how MOMENTM looks and works." />
+      <AppearanceSettings />
+      <LayoutSettings />
+      <GeneralSettings />
     </div>
   );
 }

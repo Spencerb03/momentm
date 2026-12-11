@@ -15,6 +15,7 @@ import {
 import MainNav from "./MainNav";
 import Icon from "./Icon";
 import { ProfileProvider } from "./ProfileProvider";
+import ThemeSync from "./ThemeSync";
 
 const STORAGE_KEY = "momentm.navCollapsed";
 
@@ -36,9 +37,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <ProfileProvider>
+      <ThemeSync />
       <div className={collapsed ? "app-shell nav-collapsed" : "app-shell"}>
         <header className="app-header">
-          <Link href="/today" className="brand">
+          <Link href="/" className="brand">
             <span className="brand-name">{APP_NAME}</span>
             <span className="brand-tagline">{APP_TAGLINE}</span>
           </Link>

@@ -1,5 +1,5 @@
 // Weigh-in rules (pure functions). Weights are stored in kg and shown in
-// lb or kg, following the profile's units (miles → pounds).
+// lb or kg, following Settings → General.
 
 import type { WeighIn } from "./types";
 
