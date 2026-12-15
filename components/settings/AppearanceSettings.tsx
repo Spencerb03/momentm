@@ -131,7 +131,7 @@ export default function AppearanceSettings() {
   ];
 
   return (
-    <Card title="Appearance">
+    <Card id="setting-appearance" title="Appearance">
       <div className="appearance-grid">
         <div className="stack">
           <SegmentedControl<ThemeMode>

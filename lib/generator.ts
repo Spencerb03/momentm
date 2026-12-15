@@ -282,14 +282,19 @@ export function generateOptions(input: GeneratorInput, count: number): Generated
   return results;
 }
 
-/** Plain-text version of a workout, saved in the logged workout's notes. */
-export function workoutToText(w: GeneratedWorkout): string {
+/** Plain-text version of a workout (full length). */
+export function workoutPlainText(w: GeneratedWorkout): string {
   const lines = [`Generated: ${w.title}`];
   for (const s of w.sections) {
     lines.push(`${s.name}:`);
     for (const item of s.items) lines.push(`- ${item}`);
   }
-  return lines.join("\n").slice(0, 1000);
+  return lines.join("\n");
+}
+
+/** Plain-text version saved in the logged workout's notes (max 1000 characters). */
+export function workoutToText(w: GeneratedWorkout): string {
+  return workoutPlainText(w).slice(0, 1000);
 }
 
 function shuffle<T>(list: T[]): T[] {

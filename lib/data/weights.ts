@@ -46,7 +46,7 @@ export async function deleteWeighIn(id: string): Promise<void> {
  * Copies the most recent weigh-in (latest date) to the profile's weight.
  * With no weigh-ins left, the profile keeps the weight it has.
  */
-async function syncProfileWeight(): Promise<void> {
+export async function syncProfileWeight(): Promise<void> {
   const { data, error } = await db()
     .from("weigh_ins")
     .select("weight_kg")

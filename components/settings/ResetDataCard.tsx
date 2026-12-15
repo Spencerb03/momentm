@@ -35,7 +35,7 @@ export default function ResetDataCard() {
   const total = result?.deleted.reduce((sum, d) => sum + d.count, 0) ?? 0;
 
   return (
-    <Card title="Reset data">
+    <Card id="setting-reset" title="Reset data">
       <p className="small">
         Permanently erase all your tracked data and history to start fresh:{" "}
         {RESET_TABLES.map((t) => t.label).join(", ")}.

@@ -5,9 +5,12 @@
 // - The Default theme adds no overrides, so the app looks exactly as before.
 // - Primary drives buttons, links, navigation, selections, and charts;
 //   secondary drives progress bars, badges, and highlights.
-// - Colors are nudged (darker on light cards, lighter on dark cards) until
-//   they reach 4.5:1 contrast, so text in those colors stays readable.
-//   Button text is white or near-black, whichever reads better.
+// - Fills (buttons, progress bars, chart bars) use the exact color picked.
+//   Only text in a theme color is adjusted: it's made lighter on dark cards
+//   (darker on light ones) until it reaches 4.5:1 contrast. The adjustment
+//   keeps the color's hue and saturation, so crimson becomes a brighter red,
+//   not a washed-out pink. Button text is white or near-black, whichever
+//   reads better on the fill.
 // - Success and danger colors are never changed by a theme.
 // - Custom background/card colors pick light or dark text automatically.
 
@@ -38,14 +41,16 @@ export const PRESETS: Preset[] = [
     name: "Default",
     colors: { primary: "#2563eb", secondary: "#2563eb" },
   },
+  // Every other preset sets its own background and card colors in both modes,
+  // so picking one changes the whole look, not just buttons and badges.
   {
     id: "evergreen",
     name: "Evergreen",
     colors: {
       primary: "#2f7d4f",
       secondary: "#b7791f",
-      light: { bg: "#f4f7f4" },
-      dark: { bg: "#0d1310", surface: "#151c18" },
+      light: { bg: "#e6efe8", surface: "#f8fbf8" },
+      dark: { bg: "#0b1510", surface: "#14231b" },
     },
   },
   {
@@ -54,18 +59,19 @@ export const PRESETS: Preset[] = [
     colors: {
       primary: "#0e7490",
       secondary: "#2563eb",
-      light: { bg: "#f2f7fa" },
-      dark: { bg: "#0a1217", surface: "#121c22" },
+      light: { bg: "#e2eef4", surface: "#f7fbfd" },
+      dark: { bg: "#08141b", surface: "#10212b" },
     },
   },
   {
+    // Official WSU crimson (PMS 201 C) and gray (PMS 7540 C), brand.wsu.edu/colors
     id: "cougar",
     name: "Cougar",
     colors: {
-      primary: "#981e32",
-      secondary: "#5e6a71",
-      light: { bg: "#f7f5f5" },
-      dark: { bg: "#141011", surface: "#1d1819" },
+      primary: "#a60f2d",
+      secondary: "#4d4d4d",
+      light: { bg: "#e9e7e7", surface: "#ffffff" },
+      dark: { bg: "#141414", surface: "#232323" },
     },
   },
   {
@@ -74,8 +80,8 @@ export const PRESETS: Preset[] = [
     colors: {
       primary: "#c2410c",
       secondary: "#be185d",
-      light: { bg: "#fbf6f2" },
-      dark: { bg: "#15100d", surface: "#1e1714" },
+      light: { bg: "#f7e9df", surface: "#fffaf6" },
+      dark: { bg: "#1a110c", surface: "#281a14" },
     },
   },
   {
@@ -84,8 +90,8 @@ export const PRESETS: Preset[] = [
     colors: {
       primary: "#4f46e5",
       secondary: "#7c3aed",
-      light: { bg: "#f3f4fb" },
-      dark: { bg: "#0a0d1a", surface: "#121729" },
+      light: { bg: "#e7e8f7", surface: "#f9f9fe" },
+      dark: { bg: "#0b0e22", surface: "#161b36" },
     },
   },
   {
@@ -94,8 +100,8 @@ export const PRESETS: Preset[] = [
     colors: {
       primary: "#374151",
       secondary: "#6b7280",
-      light: { bg: "#ffffff" },
-      dark: { bg: "#111111", surface: "#1a1a1a" },
+      light: { bg: "#efefef", surface: "#ffffff" },
+      dark: { bg: "#0d0d0d", surface: "#1a1a1a" },
     },
   },
 ];
@@ -108,7 +114,7 @@ export const SWATCHES = [
   "#65a30d",
   "#b7791f",
   "#c2410c",
-  "#981e32",
+  "#a60f2d",
   "#be185d",
   "#7c3aed",
   "#374151",
@@ -181,15 +187,42 @@ export function contrast(a: string, b: string): number {
 
 export const isDark = (hex: string) => luminance(hex) < 0.18;
 
-/** Nudge `color` toward black or white until it reaches `target` contrast on `surface`. */
+function toHsl(hex: string): [number, number, number] {
+  const [r, g, b] = rgb(hex).map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h =
+    max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+
+function fromHsl(h: number, s: number, l: number): string {
+  const k = (n: number) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) =>
+    l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return toHex([f(0), f(8), f(4)].map((v) => v * 255));
+}
+
+/**
+ * Lighten (on dark cards) or darken (on light cards) `color` until it reaches
+ * `target` contrast on `surface`. Changes lightness only, so the color keeps
+ * its hue and stays vivid.
+ */
 export function readable(color: string, surface: string, target = 4.5): string {
   if (contrast(color, surface) >= target) return color;
-  const toward = isDark(surface) ? "#ffffff" : "#000000";
-  for (let t = 0.05; t <= 1; t += 0.05) {
-    const c = mix(color, toward, t);
+  const [h, s, l] = toHsl(color);
+  const up = isDark(surface);
+  for (let i = 1; i <= 40; i++) {
+    const nl = up ? l + ((1 - l) * i) / 40 : l - (l * i) / 40;
+    const c = fromHsl(h, s, nl);
     if (contrast(c, surface) >= target) return c;
   }
-  return toward;
+  return up ? "#ffffff" : "#000000";
 }
 
 // ---------- settings → CSS variables ----------
@@ -216,9 +249,11 @@ export function themeVars(
       "--color-text-muted": base.muted,
       "--color-border": base.border,
       "--color-accent": a.accent,
+      "--color-accent-fill": a.accent,
       "--color-accent-soft": a.soft,
       "--color-on-accent": "#ffffff",
       "--color-secondary": a.accent,
+      "--color-secondary-fill": a.accent,
       "--color-secondary-soft": a.soft,
       "color-scheme": mode,
     };
@@ -241,10 +276,12 @@ export function themeVars(
     ? mix(text, surface, darkCard ? 0.82 : 0.86)
     : base.border;
 
+  // Text versions (adjusted for readability) and fill versions (exact color).
   const accent = readable(colors.primary, surface);
   const secondary = readable(colors.secondary, surface);
+  const fill = colors.primary;
   const onAccent =
-    contrast("#ffffff", accent) >= contrast("#111418", accent)
+    contrast("#ffffff", fill) >= contrast("#111418", fill)
       ? "#ffffff"
       : "#111418";
   const soft = darkCard ? 0.78 : 0.88;
@@ -256,10 +293,12 @@ export function themeVars(
     "--color-text-muted": muted,
     "--color-border": border,
     "--color-accent": accent,
-    "--color-accent-soft": mix(accent, surface, soft),
+    "--color-accent-fill": fill,
+    "--color-accent-soft": mix(colors.primary, surface, soft),
     "--color-on-accent": onAccent,
     "--color-secondary": secondary,
-    "--color-secondary-soft": mix(secondary, surface, soft),
+    "--color-secondary-fill": colors.secondary,
+    "--color-secondary-soft": mix(colors.secondary, surface, soft),
     "color-scheme": darkCard ? "dark" : "light",
   };
 }
@@ -355,10 +394,17 @@ export function cleanSettings(raw: unknown): ThemeSettings {
           colors: cleanColors(t.colors),
         }))
     : [];
+  const theme = typeof x.theme === "string" ? x.theme : "default";
+  // A chosen preset always uses its current colors, so preset updates
+  // (like the official WSU colors for Cougar) reach people who picked it.
+  const preset =
+    typeof x.theme === "string"
+      ? PRESETS.find((p) => p.id === x.theme)
+      : undefined;
   return {
     mode,
-    theme: typeof x.theme === "string" ? x.theme : "default",
-    colors: cleanColors(x.colors),
+    theme,
+    colors: preset ? preset.colors : cleanColors(x.colors),
     saved,
   };
 }

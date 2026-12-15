@@ -87,7 +87,7 @@ export default function LayoutSettings() {
   const label = (id: string) => SECTIONS.find((s) => s.id === id)!;
 
   return (
-    <Card title="Dashboard & layout">
+    <Card id="setting-layout" title="Dashboard & layout">
       <div className="layout-grid">
         <fieldset className="field">
           <legend>Today page sections</legend>

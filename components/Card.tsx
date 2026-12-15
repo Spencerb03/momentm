@@ -8,13 +8,16 @@ export default function Card({
   title,
   children,
   placeholder = false,
+  id,
 }: {
   title?: string;
+  /** Lets other parts of the page link or scroll to this card (e.g. settings search). */
+  id?: string;
   children?: React.ReactNode;
   placeholder?: boolean;
 }) {
   return (
-    <section className={placeholder ? "card card-placeholder" : "card"}>
+    <section id={id} className={placeholder ? "card card-placeholder" : "card"}>
       {(title || placeholder) && (
         <div className="card-header">
           {title && <h2>{title}</h2>}

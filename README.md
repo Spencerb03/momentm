@@ -43,7 +43,8 @@ components/
   auth/             AuthProvider (who is signed in), AuthGate (login redirect), LoginForm, AccountCard
   habits/           HabitsManager (Habits page logic), HabitForm
   today/            TodayHabits (logging section), HabitLogRow, DateSwitcher
-  workouts/         WorkoutsManager (log + history), WorkoutForm, WorkoutGenerator
+  workouts/         WorkoutsManager (log + history), WorkoutForm, WorkoutGenerator, GeneratedOption (edit before logging)
+  settings/         SettingsView (search + tabs), one card per settings section, ImportExportCard
   progress/         ProgressDashboard (streaks, completion rates, workout totals)
   challenge/        ChallengeManager, ChallengeStartForm, ChallengeChecklist
   ui/               SegmentedControl, ConfirmButton (inline "are you sure?")
@@ -78,6 +79,12 @@ lib/
   layout.ts         Dashboard & layout rules (sections, habit order, density, landing)
   preferences.ts    General preferences (units, week start, workout defaults, motion)
   settingsStore.ts  Per-device settings cache + hook (layoutStore.ts, prefsStore.ts)
+  settingsIndex.ts  Settings tabs and the searchable list of settings
+  csv.ts            CSV read/write (quotes, spreadsheet-formula guard)
+  csvImport.ts      CSV import checks (habit check-ins, workouts, weigh-ins, journal) + export
+  data/csvData.ts   Saves checked CSV rows to the database
+  workoutEdit.ts    Editing a generated workout (lines → fields, recalculated totals)
+sample-data/        Example CSVs (4 weeks) for Settings → Data → Import
 supabase/
   schema.sql        Database tables + Row Level Security rules
 ```
@@ -106,5 +113,7 @@ supabase/
   - General: Imperial/Metric switch plus separate weight, height, distance, swimming, and hydration units (moved from Profile); pool length with a Laps box on swims; week starts Sunday or Monday everywhere; default workout duration and intensity; motivational messages, completion animations, and reduced motion.
 - Stage 18: Reset data (Settings): permanently erases all tracked data and history (habits and logs, workouts, plans, challenges, journal, reviews, weigh-ins) after typing RESET; keeps the account, profile, and settings.
 - Stage 19: polish pass: Profile page renamed (settings live on /settings); workout schedule shows "Nothing planned" with a Rest day button (rest_days table, Undo); end-of-day review isn't highlighted when there's nothing to review; "Add your name" link in the Today greeting; Progress chart choice saved per account, with empty-chart messages that say what to log; Profile weight linked to weigh-ins (Profile shows the newest weigh-in; changing it there logs today's weigh-in).
+- Stage 20: theme fixes (Cougar uses WSU's official crimson #A60F2D and gray #4D4D4D; every preset has its own backgrounds and cards in light and dark; buttons and charts use the exact chosen color while text is adjusted only as much as needed to stay readable); CSV import/export in Settings → Data (habit check-ins, workouts, weigh-ins, journal & mood; preview with problems and an overwrite warning before anything is saved; sample files in sample-data/); Settings reorganized into Customize / Preferences / Data tabs with a search bar that jumps to a setting, and the General card split into Units, Tracking & workouts, and Motivation & motion.
+- Stage 21: edit a generated workout before logging it: change reps, distances, exercises, sets and descriptions (swim section and total yardage update as you type), add or remove lines, and set the title, duration, difficulty and enjoyment. Generate again asks before replacing an edited workout (can be turned off in Settings → Tracking & workouts).
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.

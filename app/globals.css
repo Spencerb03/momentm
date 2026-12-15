@@ -18,6 +18,10 @@
   --color-on-accent: #ffffff;
   --color-secondary: var(--color-accent);
   --color-secondary-soft: var(--color-accent-soft);
+  /* Fills (buttons, bars) use the exact theme color; text uses the plain
+     accent/secondary, which a theme may adjust for readability. */
+  --color-accent-fill: var(--color-accent);
+  --color-secondary-fill: var(--color-secondary);
   --color-success: #1e8e3e;
   --color-success-soft: #e6f4ea;
   --color-danger: #c62828;
@@ -372,13 +376,13 @@ ul {
 }
 
 .btn-primary {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
+  background: var(--color-accent-fill);
+  border-color: var(--color-accent-fill);
   color: var(--color-on-accent);
 }
 
 .btn-primary:hover {
-  border-color: var(--color-accent);
+  border-color: var(--color-accent-fill);
   filter: brightness(1.08);
 }
 
@@ -729,7 +733,7 @@ ul {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--color-secondary);
+  background: var(--color-secondary-fill);
   transition: width 0.2s ease;
 }
 
@@ -842,6 +846,83 @@ textarea.input {
   margin: var(--space-1) 0 0 var(--space-6);
   list-style: disc;
   font-size: 0.9rem;
+}
+
+/* Editing a generated workout before logging it */
+.generated.editing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.generated-badge {
+  margin-left: var(--space-2);
+  vertical-align: middle;
+}
+
+.generated-total {
+  font-weight: 700;
+}
+
+.generated-ratings {
+  margin-top: var(--space-2);
+}
+
+.field.grow {
+  flex: 1 1 220px;
+}
+
+.edit-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.edit-section legend {
+  padding: 0 var(--space-1);
+}
+
+.edit-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.edit-line .input {
+  width: auto;
+}
+
+.edit-line .edit-num {
+  width: 4.2rem;
+}
+
+.edit-line .edit-num.wide {
+  width: 5.4rem;
+}
+
+.edit-line .edit-text {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.edit-line .btn-icon {
+  margin-left: auto;
+}
+
+/* Phones: lines wrap onto two rows, so separate them */
+@media (max-width: 520px) {
+  .edit-line + .edit-line {
+    padding-top: var(--space-2);
+    border-top: 1px dashed var(--color-border);
+  }
 }
 
 .logged-note {
@@ -1457,7 +1538,7 @@ textarea.input {
 }
 
 .chart-bar {
-  fill: var(--color-accent);
+  fill: var(--color-accent-fill);
 }
 
 .chart-bar.hovered {
@@ -1519,7 +1600,7 @@ textarea.input {
 }
 
 .chart-area {
-  fill: var(--color-accent);
+  fill: var(--color-accent-fill);
   opacity: 0.1;
 }
 
@@ -1891,20 +1972,7 @@ textarea.input {
   --space-8: 24px;
 }
 
-/* ---------- Settings: general ---------- */
-
-.general-grid {
-  display: grid;
-  gap: var(--space-6);
-  margin-bottom: var(--space-4);
-}
-
-@media (min-width: 900px) {
-  .general-grid {
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
-  }
-}
+/* ---------- Settings: shared ---------- */
 
 .stack-tight {
   display: flex;
@@ -2022,4 +2090,141 @@ textarea.input {
   font-size: 0.85rem;
   font-weight: 500;
   color: var(--color-accent);
+}
+
+/* Settings → Import & export */
+.csv-kind {
+  max-width: 260px;
+  margin-top: var(--space-3);
+}
+.csv-format {
+  margin-top: var(--space-2);
+}
+.csv-format p {
+  margin: 0 0 var(--space-1);
+}
+.csv-format code {
+  overflow-wrap: anywhere;
+}
+.btn.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.csv-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+.csv-preview p {
+  margin: 0;
+}
+.csv-overwrite {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius);
+  background: var(--color-danger-soft);
+}
+.csv-problems {
+  margin: 0;
+  padding-left: var(--space-4);
+  color: var(--color-danger);
+}
+.btn:has(input:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Settings: search and tabs ---------- */
+.settings-panel[hidden] {
+  display: none;
+}
+.settings-search {
+  position: relative;
+  max-width: 520px;
+}
+.settings-results {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+.settings-result {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: calc(var(--radius) - 2px);
+  cursor: pointer;
+}
+.settings-result.active {
+  background: var(--color-accent-soft);
+}
+.settings-result-empty {
+  padding: var(--space-2) var(--space-3);
+}
+.settings-tabs {
+  display: flex;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.settings-tab {
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.settings-tab:hover {
+  color: var(--color-text);
+}
+.settings-tab.selected {
+  color: var(--color-accent);
+  border-bottom-color: var(--color-accent);
+}
+.settings-tab-hint {
+  margin: calc(var(--space-2) * -1) 0 0;
+}
+.units-grid {
+  display: grid;
+  gap: var(--space-3);
+}
+@media (min-width: 720px) {
+  .units-grid {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+/* Search result highlight */
+.setting-flash {
+  animation: setting-flash 1.8s ease-out;
+  border-radius: var(--radius);
+}
+@keyframes setting-flash {
+  0%,
+  40% {
+    box-shadow: 0 0 0 3px var(--color-accent);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
 }

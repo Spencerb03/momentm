@@ -1,9 +1,13 @@
 "use client";
 // Workout generator panel: choose settings, get 1–3 template-based options,
-// and log one in a tap (it's saved like any other workout, plan in the notes).
+// optionally edit one, and log it (it's saved like any other workout, plan in
+// the notes). Generate again asks first if an option was edited (a setting).
 
 import { useState } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
+import ConfirmButton from "@/components/ui/ConfirmButton";
+import GeneratedOption, { type Ratings } from "./GeneratedOption";
+import { usePrefs } from "@/lib/prefsStore";
 import { todayKey } from "@/lib/dates";
 import {
   DURATIONS,
@@ -45,7 +49,10 @@ export default function WorkoutGenerator({
   const [input, setInput] = useState<GeneratorInput>(() => startFrom(profile));
   const [count, setCount] = useState("1");
   const [options, setOptions] = useState<GeneratedWorkout[]>([]);
-  const [loggedIndex, setLoggedIndex] = useState<number | null>(null);
+  const [round, setRound] = useState(0); // new options get fresh edit state
+  const [logged, setLogged] = useState<number[]>([]);
+  const [edited, setEdited] = useState<number[]>([]);
+  const askFirst = usePrefs().confirm_regenerate;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -64,11 +71,20 @@ export default function WorkoutGenerator({
 
   function generate() {
     setOptions(generateOptions({ ...input, avoid: activeAvoid }, Number(count)));
-    setLoggedIndex(null);
+    setRound((r) => r + 1);
+    setLogged([]);
+    setEdited([]);
     setError("");
   }
 
-  async function log(w: GeneratedWorkout, index: number) {
+  // Unlogged options with changes that Generate again would throw away.
+  const unsavedEdits = edited.some((i) => !logged.includes(i));
+
+  function markEdited(index: number, isEdited: boolean) {
+    setEdited((cur) => (isEdited ? [...new Set([...cur, index])] : cur.filter((i) => i !== index)));
+  }
+
+  async function log(w: GeneratedWorkout, ratings: Ratings, index: number) {
     setBusy(true);
     setError("");
     try {
@@ -79,11 +95,11 @@ export default function WorkoutGenerator({
         distance: w.totalDistance ?? null,
         distance_unit: w.unit ?? null,
         setting: null,
-        difficulty: null,
-        enjoyment: null,
+        difficulty: ratings.difficulty,
+        enjoyment: ratings.enjoyment,
         notes: workoutToText(w),
       });
-      setLoggedIndex(index);
+      setLogged((cur) => [...cur, index]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't save.");
     } finally {
@@ -212,9 +228,18 @@ export default function WorkoutGenerator({
         </details>
 
         <div>
-          <button type="button" className="btn btn-primary" onClick={generate}>
-            {options.length ? "Generate again" : "Generate"}
-          </button>
+          {unsavedEdits && askFirst ? (
+            <ConfirmButton
+              label="Generate again"
+              question="Replace your edited workout? Your changes will be lost."
+              confirmLabel="Replace"
+              onConfirm={generate}
+            />
+          ) : (
+            <button type="button" className="btn btn-primary" onClick={generate}>
+              {options.length ? "Generate again" : "Generate"}
+            </button>
+          )}
         </div>
 
         {error && (
@@ -231,36 +256,15 @@ export default function WorkoutGenerator({
         )}
 
         {options.map((w, i) => (
-          <div key={i} className="generated">
-            <div className="card-header">
-              <h3>
-                {options.length > 1 && `Option ${i + 1}: `}
-                {w.title}
-              </h3>
-              <span className="muted small">
-                {w.duration} min{w.totalDistance ? ` · ${w.totalDistance} ${w.unit}` : ""}
-              </span>
-            </div>
-            {w.sections.map((s) => (
-              <div key={s.name} className="generated-section">
-                <strong className="small">{s.name}</strong>
-                <ul>
-                  {s.items.map((item, j) => (
-                    <li key={j}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-            <div className="card-actions">
-              {loggedIndex === i ? (
-                <span className="logged-note">✓ Logged to today&apos;s history</span>
-              ) : (
-                <button type="button" className="btn btn-small" disabled={busy} onClick={() => log(w, i)}>
-                  Log this workout
-                </button>
-              )}
-            </div>
-          </div>
+          <GeneratedOption
+            key={`${round}-${i}`}
+            workout={w}
+            prefix={options.length > 1 ? `Option ${i + 1}: ` : ""}
+            logged={logged.includes(i)}
+            busy={busy}
+            onLog={(edited, ratings) => log(edited, ratings, i)}
+            onEditedChange={(isEdited) => markEdited(i, isEdited)}
+          />
         ))}
       </div>
     </section>

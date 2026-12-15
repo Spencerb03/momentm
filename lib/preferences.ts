@@ -21,6 +21,7 @@ export type Preferences = {
   week_start: WeekStart;
   default_duration: number; // minutes, for new workouts and plans
   default_difficulty: number | null; // 1–5, or none
+  confirm_regenerate: boolean; // ask before Generate replaces an edited workout
   show_motivation: boolean;
   show_animations: boolean;
   reduce_motion: boolean;
@@ -34,6 +35,7 @@ export const DEFAULT_PREFS: Preferences = {
   week_start: 1,
   default_duration: 30,
   default_difficulty: null,
+  confirm_regenerate: true,
   show_motivation: true,
   show_animations: true,
   reduce_motion: false,
@@ -77,6 +79,7 @@ export function cleanPrefs(raw: unknown): Preferences {
     default_difficulty: [1, 2, 3, 4, 5].includes(x.default_difficulty as number)
       ? (x.default_difficulty as number)
       : null,
+    confirm_regenerate: x.confirm_regenerate !== false,
     show_motivation: x.show_motivation !== false,
     show_animations: x.show_animations !== false,
     reduce_motion: x.reduce_motion === true,
