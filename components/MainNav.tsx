@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MAIN_NAV } from "@/lib/navigation";
+import { useLayout } from "@/lib/layoutStore";
 import Icon from "./Icon";
 
 export default function MainNav({
@@ -15,6 +16,9 @@ export default function MainNav({
   onToggle: () => void;
 }) {
   const pathname = usePathname();
+  // Arrows point toward the screen edge the sidebar sits on.
+  const right = useLayout().navSide === "right";
+  const arrow = collapsed !== right ? "expand" : "collapse";
 
   return (
     <nav className="main-nav" aria-label="Main">
@@ -27,7 +31,7 @@ export default function MainNav({
         aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
       >
-        <Icon name={collapsed ? "expand" : "collapse"} size={18} />
+        <Icon name={arrow} size={18} />
       </button>
       <ul>
         {MAIN_NAV.map((item) => {

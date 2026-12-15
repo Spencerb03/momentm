@@ -1,13 +1,13 @@
 "use client";
 // The frame around every page: top header (brand + profile button),
-// main navigation (sidebar on desktop, bottom bar on mobile), and content area.
+// main navigation (sidebar on desktop, tab bar on mobile; which side/edge is a
+// layout setting), and content area.
 // On desktop the sidebar can be collapsed to icons; the choice is remembered
 // in this browser (localStorage).
 
 import Link from "next/link";
 import { useState } from "react";
 import {
-  APP_CREDIT,
   APP_NAME,
   APP_TAGLINE,
   PROFILE_HREF,
@@ -57,7 +57,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
         <main className="app-content">
           {children}
-          <footer className="app-footer">{APP_CREDIT}</footer>
         </main>
       </div>
     </ProfileProvider>

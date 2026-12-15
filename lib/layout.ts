@@ -1,6 +1,8 @@
 // Dashboard & layout preferences: which Today sections show and in what
 // order, habit order, density, where completed habits go, and the landing
-// page. Pure functions (no DOM, no database) so they're easy to test.
+// page, and where the main navigation sits (sidebar left/right on larger
+// screens, bar at the bottom/top on phones). Pure functions (no DOM, no
+// database) so they're easy to test.
 //
 // Rules:
 // - Daily habits always show; the other sections can be hidden.
@@ -12,6 +14,8 @@
 export type SectionId = "habits" | "workouts" | "challenge" | "journal";
 export type Density = "comfortable" | "compact";
 export type CompletedPlacement = "stay" | "bottom";
+export type NavSide = "left" | "right"; // sidebar on tablets/computers
+export type PhoneBar = "bottom" | "top"; // tab bar on phones
 export type LandingPage =
   "/today" | "/habits" | "/workouts" | "/challenge" | "/progress";
 
@@ -22,6 +26,8 @@ export type LayoutSettings = {
   density: Density;
   completed: CompletedPlacement;
   landing: LandingPage;
+  navSide: NavSide;
+  phoneBar: PhoneBar;
 };
 
 export const SECTIONS: { id: SectionId; label: string; optional: boolean }[] = [
@@ -46,6 +52,8 @@ export const DEFAULT_LAYOUT: LayoutSettings = {
   density: "comfortable",
   completed: "stay",
   landing: "/today",
+  navSide: "left",
+  phoneBar: "bottom",
 };
 
 /** Anything read from storage → valid settings (bad parts fall back to defaults). */
@@ -81,6 +89,8 @@ export function cleanLayout(raw: unknown): LayoutSettings {
     landing: LANDING_PAGES.some((p) => p.value === x.landing)
       ? (x.landing as LandingPage)
       : "/today",
+    navSide: x.navSide === "right" ? "right" : "left",
+    phoneBar: x.phoneBar === "top" ? "top" : "bottom",
   };
 }
 
@@ -128,5 +138,5 @@ export function saveOrder(shownIds: string[], previous: string[]): string[] {
 
 export const LAYOUT_KEY = "momentm.layout"; // this device's cached copy
 
-/** Runs in <head> before the page paints: compact density without a flash. */
-export const LAYOUT_SCRIPT = `try{var l=JSON.parse(localStorage.getItem("${LAYOUT_KEY}")||"{}");if(l.density==="compact")document.documentElement.setAttribute("data-density","compact")}catch(e){}`;
+/** Runs in <head> before the page paints: density and nav position without a flash. */
+export const LAYOUT_SCRIPT = `try{var l=JSON.parse(localStorage.getItem("${LAYOUT_KEY}")||"{}"),h=document.documentElement;if(l.density==="compact")h.setAttribute("data-density","compact");if(l.navSide==="right")h.setAttribute("data-nav-side","right");if(l.phoneBar==="top")h.setAttribute("data-phone-bar","top")}catch(e){}`;

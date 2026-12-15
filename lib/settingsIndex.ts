@@ -30,6 +30,8 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { label: "Today page sections", tab: "customize", target: "setting-layout", keywords: "dashboard layout show hide order cards" },
   { label: "Habit order", tab: "customize", target: "setting-layout", keywords: "sort arrange dashboard" },
   { label: "Compact layout", tab: "customize", target: "setting-layout", keywords: "density spacing comfortable" },
+  { label: "Sidebar side", tab: "customize", target: "setting-nav-position", keywords: "navigation menu tabs left right move" },
+  { label: "Phone tab bar position", tab: "customize", target: "setting-nav-position", keywords: "navigation menu tabs top bottom mobile move" },
   { label: "Completed habits", tab: "customize", target: "setting-layout", keywords: "done bottom hide move" },
   // Preferences
   { label: "Measurement system", tab: "preferences", target: "setting-units", keywords: "imperial metric units" },

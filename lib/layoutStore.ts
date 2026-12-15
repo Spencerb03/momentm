@@ -1,5 +1,6 @@
 // The current layout settings on this device (see lib/settingsStore.ts).
-// Compact density is also set on <html> (the <head> script does it on load).
+// Compact density and the nav position are also set on <html> (the <head>
+// script does it on load).
 
 import {
   cleanLayout,
@@ -14,9 +15,12 @@ const store = createSettingsStore<LayoutSettings>(
   cleanLayout,
   DEFAULT_LAYOUT,
   (l) => {
-    if (l.density === "compact")
-      document.documentElement.setAttribute("data-density", "compact");
-    else document.documentElement.removeAttribute("data-density");
+    const html = document.documentElement;
+    const flag = (name: string, on: boolean, value: string) =>
+      on ? html.setAttribute(name, value) : html.removeAttribute(name);
+    flag("data-density", l.density === "compact", "compact");
+    flag("data-nav-side", l.navSide === "right", "right");
+    flag("data-phone-bar", l.phoneBar === "top", "top");
   },
 );
 

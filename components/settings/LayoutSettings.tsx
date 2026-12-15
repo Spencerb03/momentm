@@ -1,6 +1,7 @@
 "use client";
 // Settings → Dashboard & layout: Today sections (show/hide, order), habit
-// order, density, where completed habits go, and the landing page. Changes
+// order, density, where completed habits go, the landing page, and where the
+// main navigation sits. Changes
 // are a draft until "Save & apply"; then they apply on this device and save
 // to the account.
 
@@ -25,6 +26,8 @@ import {
   type Density,
   type LandingPage,
   type LayoutSettings as Layout,
+  type NavSide,
+  type PhoneBar,
 } from "@/lib/layout";
 import { applyLayout, cachedLayout } from "@/lib/layoutStore";
 import type { Habit } from "@/lib/types";
@@ -216,6 +219,29 @@ export default function LayoutSettings() {
         The landing page opens when you go to the app&apos;s main address (or
         tap the MOMENTM logo).
       </p>
+
+      <div className="field-row" id="setting-nav-position">
+        <SegmentedControl<NavSide>
+          name="nav-side"
+          label="Sidebar (computer & tablet)"
+          value={draft.navSide}
+          onChange={(navSide) => update({ navSide })}
+          options={[
+            { value: "left", label: "Left" },
+            { value: "right", label: "Right" },
+          ]}
+        />
+        <SegmentedControl<PhoneBar>
+          name="phone-bar"
+          label="Tab bar (phone)"
+          value={draft.phoneBar}
+          onChange={(phoneBar) => update({ phoneBar })}
+          options={[
+            { value: "bottom", label: "Bottom" },
+            { value: "top", label: "Top" },
+          ]}
+        />
+      </div>
 
       {dirty ? (
         <div className="card-actions save-bar">
