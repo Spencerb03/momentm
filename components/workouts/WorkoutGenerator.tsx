@@ -53,6 +53,7 @@ export default function WorkoutGenerator({
   const [logged, setLogged] = useState<number[]>([]);
   const [edited, setEdited] = useState<number[]>([]);
   const askFirst = usePrefs().confirm_regenerate;
+  const [generatedWith, setGeneratedWith] = useState(""); // settings behind the shown options
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -69,8 +70,14 @@ export default function WorkoutGenerator({
     });
   }
 
+  // Everything that changes what Generate makes (the avoid list only counts
+  // the choices that apply to the current type/focus/equipment).
+  const settingsKey = JSON.stringify({ ...input, avoid: [...activeAvoid].sort(), count });
+  const outdated = options.length > 0 && generatedWith !== settingsKey;
+
   function generate() {
     setOptions(generateOptions({ ...input, avoid: activeAvoid }, Number(count)));
+    setGeneratedWith(settingsKey);
     setRound((r) => r + 1);
     setLogged([]);
     setEdited([]);
@@ -248,13 +255,20 @@ export default function WorkoutGenerator({
           </p>
         )}
 
-        {options.length > 0 && options.length < Number(count) && (
+        {outdated && (
+          <p className="generator-outdated small" role="status">
+            You changed the settings. Click <strong>Generate again</strong> above to get a workout that matches them.
+          </p>
+        )}
+
+        {options.length > 0 && options.length < Number(count) && !outdated && (
           <p className="muted small">
             Only {options.length} different workout{options.length === 1 ? "" : "s"} fit these settings. Try
             avoiding fewer exercises or another focus for more variety.
           </p>
         )}
 
+        <div className={outdated ? "generated-list outdated" : "generated-list"}>
         {options.map((w, i) => (
           <GeneratedOption
             key={`${round}-${i}`}
@@ -266,6 +280,7 @@ export default function WorkoutGenerator({
             onEditedChange={(isEdited) => markEdited(i, isEdited)}
           />
         ))}
+        </div>
       </div>
     </section>
   );

@@ -94,7 +94,8 @@ export default function WeeklySchedule({
             note: null,
             plan_date: null,
             weekdays: [],
-            start_date: today,
+            // A future week starts on its first day; this week starts today.
+            start_date: week > today ? week : today,
           }}
           favorites={favorites}
           onSubmit={save(null)}

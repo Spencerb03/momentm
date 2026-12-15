@@ -5,7 +5,6 @@
 import { useState } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import ConfirmButton from "@/components/ui/ConfirmButton";
-import { todayKey } from "@/lib/dates";
 import { weekdayOrder } from "@/lib/dates";
 import { WEEKDAYS, validatePlan } from "@/lib/schedule";
 import { ACTIVITIES, activityInfo, describeWorkout } from "@/lib/workouts";
@@ -30,7 +29,7 @@ export default function PlanForm({
 }) {
   const [activity, setActivity] = useState<Activity>(initial.activity);
   const [kind, setKind] = useState<Kind>(initial.plan_date ? "once" : "repeat");
-  const [date, setDate] = useState(initial.plan_date ?? todayKey());
+  const [date, setDate] = useState(initial.plan_date ?? initial.start_date);
   const [weekdays, setWeekdays] = useState<number[]>(initial.weekdays ?? []);
   const [start, setStart] = useState(initial.start_date);
   const [duration, setDuration] = useState(initial.duration_minutes === null ? "" : String(initial.duration_minutes));

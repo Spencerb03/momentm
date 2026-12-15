@@ -22,6 +22,8 @@
      accent/secondary, which a theme may adjust for readability. */
   --color-accent-fill: var(--color-accent);
   --color-secondary-fill: var(--color-secondary);
+  --color-select: #7c3aed; /* selected choice buttons (DEFAULT_SELECTION in lib/themeColors.ts) */
+  --color-on-select: #ffffff;
   --color-success: #1e8e3e;
   --color-success-soft: #e6f4ea;
   --color-danger: #c62828;
@@ -482,7 +484,8 @@ ul {
   border: 1px solid var(--color-border);
 }
 
-.segmented label {
+.segmented label,
+.segmented .label {
   flex: 1;
   padding: var(--space-2) var(--space-3);
   border-radius: 7px;
@@ -492,11 +495,12 @@ ul {
   color: var(--color-text-muted);
 }
 
-.segmented label.selected {
-  background: var(--color-surface);
-  color: var(--color-text);
+.segmented label.selected,
+.segmented .label.selected {
+  background: var(--color-select);
+  color: var(--color-on-select);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
 .segmented input {
@@ -846,6 +850,24 @@ textarea.input {
   margin: var(--space-1) 0 0 var(--space-6);
   list-style: disc;
   font-size: 0.9rem;
+}
+
+.generated-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Options made with settings that have since changed */
+.generated-list.outdated {
+  opacity: 0.55;
+}
+
+.generator-outdated {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius);
+  background: var(--color-accent-soft);
 }
 
 /* Editing a generated workout before logging it */
@@ -1233,9 +1255,9 @@ textarea.input {
 }
 
 .mood-picker .btn.selected {
-  background: var(--color-accent-soft);
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+  background: var(--color-select);
+  border-color: var(--color-select);
+  color: var(--color-on-select);
   font-weight: 600;
 }
 
@@ -1285,9 +1307,9 @@ textarea.input {
 }
 
 .weekday-picker .btn.selected {
-  background: var(--color-accent-soft);
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+  background: var(--color-select);
+  border-color: var(--color-select);
+  color: var(--color-on-select);
   font-weight: 600;
 }
 

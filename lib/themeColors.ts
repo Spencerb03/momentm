@@ -4,7 +4,11 @@
 // Rules:
 // - The Default theme adds no overrides, so the app looks exactly as before.
 // - Primary drives buttons, links, navigation, selections, and charts;
-//   secondary drives progress bars, badges, and highlights.
+//   secondary drives progress bars, badges, and highlights; selection fills the
+//   chosen option in choice buttons (Run/Walk, weekdays, moods). Each preset
+//   has its own selection color, a different hue from its primary so a
+//   selected option never looks like a button; custom themes without one use
+//   primary.
 // - Fills (buttons, progress bars, chart bars) use the exact color picked.
 //   Only text in a theme color is adjusted: it's made lighter on dark cards
 //   (darker on light ones) until it reaches 4.5:1 contrast. The adjustment
@@ -20,6 +24,7 @@ export type Surfaces = { bg?: string; surface?: string };
 export type ThemeColors = {
   primary: string;
   secondary: string;
+  selection?: string; // selected choice buttons; missing = same as primary
   light?: Surfaces; // optional background/card colors per mode
   dark?: Surfaces;
 };
@@ -49,6 +54,7 @@ export const PRESETS: Preset[] = [
     colors: {
       primary: "#2f7d4f",
       secondary: "#b7791f",
+      selection: "#2563eb",
       light: { bg: "#e6efe8", surface: "#f8fbf8" },
       dark: { bg: "#0b1510", surface: "#14231b" },
     },
@@ -59,6 +65,7 @@ export const PRESETS: Preset[] = [
     colors: {
       primary: "#0e7490",
       secondary: "#2563eb",
+      selection: "#c2410c",
       light: { bg: "#e2eef4", surface: "#f7fbfd" },
       dark: { bg: "#08141b", surface: "#10212b" },
     },
@@ -70,6 +77,7 @@ export const PRESETS: Preset[] = [
     colors: {
       primary: "#a60f2d",
       secondary: "#4d4d4d",
+      selection: "#8d9093", // silver (dark text), lighter than the gray secondary
       light: { bg: "#e9e7e7", surface: "#ffffff" },
       dark: { bg: "#141414", surface: "#232323" },
     },
@@ -80,6 +88,7 @@ export const PRESETS: Preset[] = [
     colors: {
       primary: "#c2410c",
       secondary: "#be185d",
+      selection: "#0f766e",
       light: { bg: "#f7e9df", surface: "#fffaf6" },
       dark: { bg: "#1a110c", surface: "#281a14" },
     },
@@ -90,6 +99,7 @@ export const PRESETS: Preset[] = [
     colors: {
       primary: "#4f46e5",
       secondary: "#7c3aed",
+      selection: "#b45309",
       light: { bg: "#e7e8f7", surface: "#f9f9fe" },
       dark: { bg: "#0b0e22", surface: "#161b36" },
     },
@@ -100,6 +110,7 @@ export const PRESETS: Preset[] = [
     colors: {
       primary: "#374151",
       secondary: "#6b7280",
+      selection: "#2563eb",
       light: { bg: "#efefef", surface: "#ffffff" },
       dark: { bg: "#0d0d0d", surface: "#1a1a1a" },
     },
@@ -229,6 +240,15 @@ export function readable(color: string, surface: string, target = 4.5): string {
 
 export type ThemeVars = Record<string, string>;
 
+/** Default theme's selection color (matches --color-select in app/globals.css). */
+export const DEFAULT_SELECTION = "#7c3aed";
+
+/** The color selected choice buttons use with these theme colors. */
+export function selectionColor(c: ThemeColors): string {
+  if (isHex(c.selection)) return c.selection;
+  return isDefaultColors(c) ? DEFAULT_SELECTION : c.primary;
+}
+
 // The Default theme's exact values (app/globals.css), used for its preview.
 const DEFAULT_ACCENT = {
   light: { accent: "#2563eb", soft: "#e8efff" },
@@ -255,6 +275,8 @@ export function themeVars(
       "--color-secondary": a.accent,
       "--color-secondary-fill": a.accent,
       "--color-secondary-soft": a.soft,
+      "--color-select": DEFAULT_SELECTION,
+      "--color-on-select": "#ffffff",
       "color-scheme": mode,
     };
   }
@@ -285,6 +307,8 @@ export function themeVars(
       ? "#ffffff"
       : "#111418";
   const soft = darkCard ? 0.78 : 0.88;
+  const select = isHex(colors.selection) ? colors.selection : colors.primary;
+  const onSelect = contrast("#ffffff", select) >= contrast("#111418", select) ? "#ffffff" : "#111418";
 
   return {
     "--color-bg": bg,
@@ -299,6 +323,8 @@ export function themeVars(
     "--color-secondary": secondary,
     "--color-secondary-fill": colors.secondary,
     "--color-secondary-soft": mix(colors.secondary, surface, soft),
+    "--color-select": select,
+    "--color-on-select": onSelect,
     "color-scheme": darkCard ? "dark" : "light",
   };
 }
@@ -348,6 +374,7 @@ export function isDefaultColors(c: ThemeColors): boolean {
   return (
     c.primary.toLowerCase() === d.primary &&
     c.secondary.toLowerCase() === d.secondary &&
+    !isHex(c.selection) &&
     noSurfaces(c.light) &&
     noSurfaces(c.dark)
   );
@@ -371,6 +398,7 @@ export function cleanColors(c: unknown): ThemeColors {
     secondary: isHex(x.secondary)
       ? x.secondary
       : DEFAULT_SETTINGS.colors.secondary,
+    ...(isHex(x.selection) && { selection: x.selection }),
     ...(cleanSurfaces(x.light) && { light: cleanSurfaces(x.light) }),
     ...(cleanSurfaces(x.dark) && { dark: cleanSurfaces(x.dark) }),
   };
@@ -418,6 +446,24 @@ export function matchTheme(colors: ThemeColors, saved: SavedTheme[]): string {
     saved.find((t) => same(t.colors))?.id ??
     "custom"
   );
+}
+
+/** The theme a new name would replace: one of the user's own first, then a built-in one. */
+export function nameConflict(
+  name: string,
+  saved: SavedTheme[],
+): { kind: "saved" | "preset"; id: string; name: string } | null {
+  const n = name.trim().toLowerCase();
+  const own = saved.find((t) => t.name.toLowerCase() === n);
+  if (own) return { kind: "saved", id: own.id, name: own.name };
+  const preset = PRESETS.find((p) => p.name.toLowerCase() === n);
+  return preset ? { kind: "preset", id: preset.id, name: preset.name } : null;
+}
+
+/** Built-in themes not replaced by a saved theme of the same name. */
+export function visiblePresets(saved: SavedTheme[]): Preset[] {
+  const names = new Set(saved.map((t) => t.name.toLowerCase()));
+  return PRESETS.filter((p) => !names.has(p.name.toLowerCase()));
 }
 
 export function validateThemeName(

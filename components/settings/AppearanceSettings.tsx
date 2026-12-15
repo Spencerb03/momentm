@@ -20,7 +20,10 @@ import {
   DEFAULT_SETTINGS,
   isHex,
   matchTheme,
+  nameConflict,
+  visiblePresets,
   PRESETS,
+  selectionColor,
   SWATCHES,
   themeVars,
   validateThemeName,
@@ -41,6 +44,8 @@ export default function AppearanceSettings() {
     saved.mode === "system" ? systemMode() : saved.mode,
   );
   const [name, setName] = useState("");
+  // Set when the typed name is taken: asks before replacing that theme.
+  const [replacing, setReplacing] = useState<ReturnType<typeof nameConflict>>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -97,6 +102,9 @@ export default function AppearanceSettings() {
   }
 
   function saveAsTheme() {
+    setError("");
+    const conflict = nameConflict(name, draft.saved);
+    if (conflict) return setReplacing(conflict);
     const problem = validateThemeName(name, draft.saved);
     if (problem) return setError(problem);
     const id = `saved-${Date.now().toString(36)}`;
@@ -107,6 +115,32 @@ export default function AppearanceSettings() {
     };
     setName("");
     save(next, `Saved "${name.trim()}" ✓`);
+  }
+
+  /** Saves under a name that's taken: updates your own theme, or adds one that replaces a built-in theme. */
+  function replaceTheme() {
+    if (!replacing) return;
+    const target = replacing;
+    setReplacing(null);
+    if (target.kind === "saved") {
+      const next: ThemeSettings = {
+        ...draft,
+        theme: target.id,
+        saved: draft.saved.map((t) => (t.id === target.id ? { ...t, colors: draft.colors } : t)),
+      };
+      setName("");
+      save(next, `Updated "${target.name}" ✓`);
+      return;
+    }
+    if (draft.saved.length >= 20) return setError("You can save up to 20 themes. Delete one first.");
+    const id = `saved-${Date.now().toString(36)}`;
+    const next: ThemeSettings = {
+      ...draft,
+      theme: id,
+      saved: [...draft.saved, { id, name: target.name, colors: draft.colors }],
+    };
+    setName("");
+    save(next, `Your "${target.name}" replaces the built-in one ✓ Delete it to bring the original back.`);
   }
 
   function deleteSaved(id: string) {
@@ -126,7 +160,7 @@ export default function AppearanceSettings() {
       ? []
       : adjustedColors(draft.colors);
   const themes = [
-    ...PRESETS.map((p) => ({ ...p, custom: false })),
+    ...visiblePresets(draft.saved).map((p) => ({ ...p, custom: false })),
     ...draft.saved.map((t) => ({ ...t, custom: true })),
   ];
 
@@ -167,6 +201,7 @@ export default function AppearanceSettings() {
                     <span className="theme-dots" aria-hidden="true">
                       <span style={{ background: t.colors.primary }} />
                       <span style={{ background: t.colors.secondary }} />
+                      <span style={{ background: selectionColor(t.colors) }} />
                     </span>
                     {t.name}
                   </button>
@@ -189,6 +224,7 @@ export default function AppearanceSettings() {
                     <span className="theme-dots" aria-hidden="true">
                       <span style={{ background: draft.colors.primary }} />
                       <span style={{ background: draft.colors.secondary }} />
+                      <span style={{ background: selectionColor(draft.colors) }} />
                     </span>
                     Custom
                   </span>
@@ -208,6 +244,22 @@ export default function AppearanceSettings() {
             hint="Progress bars, badges, highlights"
             value={draft.colors.secondary}
             onChange={(secondary) => setColors({ ...draft.colors, secondary })}
+          />
+          <ColorField
+            label="Selection color"
+            hint="The chosen option in choice buttons (Run / Walk, weekdays)"
+            value={selectionColor(draft.colors)}
+            onChange={(selection) => setColors({ ...draft.colors, selection })}
+            onClear={
+              draft.colors.selection
+                ? () => {
+                    const { selection: _unused, ...rest } = draft.colors;
+                    void _unused;
+                    setColors(rest);
+                  }
+                : undefined
+            }
+            clearLabel="Match primary"
           />
 
           <details className="advanced-colors">
@@ -250,25 +302,38 @@ export default function AppearanceSettings() {
             <div className="inline-form">
               <input
                 className="input"
-                placeholder={
-                  draft.theme === "custom"
-                    ? "e.g. Game day"
-                    : "Change a color first"
-                }
+                placeholder="e.g. Game day"
                 value={name}
                 maxLength={30}
-                disabled={draft.theme !== "custom"}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setReplacing(null);
+                }}
               />
               <button
                 type="button"
                 className="btn"
-                disabled={busy || draft.theme !== "custom"}
+                disabled={busy || !name.trim()}
                 onClick={saveAsTheme}
               >
                 Save theme
               </button>
             </div>
+            {replacing && (
+              <div className="confirm-box" role="group" aria-label="Replace theme">
+                <span className="confirm-question small">
+                  {replacing.kind === "saved"
+                    ? `You already have a theme named "${replacing.name}". Replace its colors with these?`
+                    : `"${replacing.name}" is a built-in theme. Replace it with your colors? Delete yours later to bring the original back.`}
+                </span>
+                <button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={replaceTheme}>
+                  Replace
+                </button>
+                <button type="button" className="btn btn-small" onClick={() => setReplacing(null)}>
+                  Cancel
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -352,6 +417,7 @@ function ColorField({
   compact = false,
   onChange,
   onClear,
+  clearLabel = "Use default",
 }: {
   label: string;
   hint?: string;
@@ -359,6 +425,7 @@ function ColorField({
   compact?: boolean;
   onChange: (hex: string) => void;
   onClear?: () => void;
+  clearLabel?: string;
 }) {
   return (
     <div className="field color-field">
@@ -392,7 +459,7 @@ function ColorField({
         <HexInput label={label} value={value} onChange={onChange} />
         {onClear && isHex(value) && (
           <button type="button" className="link-button small" onClick={onClear}>
-            Use default
+            {clearLabel}
           </button>
         )}
       </div>
@@ -427,6 +494,11 @@ function ThemePreview({ vars }: { vars: Record<string, string> }) {
           <span className="status-pill pill-done">Goal met</span>
           <span className="theme-preview-danger small">Over limit</span>
           <span className="link-button small">View details</span>
+        </div>
+        <div className="segmented theme-preview-choice" aria-hidden="true">
+          <span className="label selected">Run</span>
+          <span className="label">Walk</span>
+          <span className="label">Swim</span>
         </div>
         <div className="theme-preview-row">
           <span className="btn btn-primary btn-small">Log it</span>
