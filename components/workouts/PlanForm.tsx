@@ -1,12 +1,13 @@
 "use client";
 // Plan a workout: one-time on a date, or repeating on chosen weekdays.
-// Optional duration and short note; can start from a favorite.
+// Optional start time (without one it's "any time that day" and isn't sent to
+// the phone calendar), duration and short note; can start from a favorite.
 
 import { useState } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import ConfirmButton from "@/components/ui/ConfirmButton";
 import { weekdayOrder } from "@/lib/dates";
-import { WEEKDAYS, validatePlan } from "@/lib/schedule";
+import { WEEKDAYS, planTime, validatePlan } from "@/lib/schedule";
 import { ACTIVITIES, activityInfo, describeWorkout } from "@/lib/workouts";
 import type { Activity, PlannedWorkoutInput, Workout } from "@/lib/types";
 
@@ -32,6 +33,7 @@ export default function PlanForm({
   const [date, setDate] = useState(initial.plan_date ?? initial.start_date);
   const [weekdays, setWeekdays] = useState<number[]>(initial.weekdays ?? []);
   const [start, setStart] = useState(initial.start_date);
+  const [time, setTime] = useState(planTime(initial) ?? "");
   const [duration, setDuration] = useState(initial.duration_minutes === null ? "" : String(initial.duration_minutes));
   const [note, setNote] = useState(initial.note ?? "");
   const [error, setError] = useState("");
@@ -70,6 +72,7 @@ export default function PlanForm({
       plan_date: once ? onceDate : null,
       weekdays: once ? null : weekdays,
       start_date: once ? onceDate : start,
+      start_time: time || null,
     };
     const problem = validatePlan(input);
     if (problem) return setError(problem);
@@ -153,6 +156,18 @@ export default function PlanForm({
         )}
 
         <div className="field-row">
+          <label className="field">
+            <span>Start time (optional)</span>
+            <input
+              className="input"
+              type="time"
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+            />
+            <span className="muted small">
+              {time ? "Shows in your phone calendar if calendar sync is on." : "No time: any time that day, kept in MOMENTM only."}
+            </span>
+          </label>
           <label className="field">
             <span>Duration (optional)</span>
             <div className="input-with-unit">

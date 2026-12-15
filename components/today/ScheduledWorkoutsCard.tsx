@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Card from "@/components/Card";
 import { loadSchedule, scheduleError, type Schedule } from "@/lib/data/schedule";
-import { occurrencesOn } from "@/lib/schedule";
+import { formatClock, occurrencesOn, planTime } from "@/lib/schedule";
 import { todayKey } from "@/lib/dates";
 import { activityInfo, formatDuration } from "@/lib/workouts";
 import type { Workout } from "@/lib/types";
@@ -38,6 +38,7 @@ export default function ScheduledWorkoutsCard({ date, workouts }: { date: string
             <li key={plan.id} className="schedule-item">
               <div className="schedule-info">
                 <span>
+                  {planTime(plan) && <span className="plan-time">{formatClock(planTime(plan)!)}</span>}
                   <strong>{activityInfo(plan.activity).label}</strong>
                   {plan.duration_minutes && ` · ${formatDuration(plan.duration_minutes)}`}
                   {plan.note && ` · ${plan.note}`}

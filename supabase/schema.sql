@@ -605,3 +605,55 @@ create policy "Users manage their own rest days"
 -- ---------------------------------------------------------------------------
 alter table public.habits
   add column if not exists goal_history jsonb not null default '[]'::jsonb;
+
+-- ---------------------------------------------------------------------------
+-- Stage 26: workout start times and the calendar subscription feed.
+-- planned_workouts.start_time: when the workout starts ("18:30"); optional
+--   (null = any time that day, not sent to the phone calendar).
+-- calendar_feeds: one private feed token per user. A phone calendar fetches
+--   /api/calendar/<token>.ics without signing in, so the feed is read through
+--   calendar_feed(token), which returns only that token's plans (no other
+--   access is granted to signed-out visitors). Resetting the token stops the
+--   old link working.
+-- ---------------------------------------------------------------------------
+alter table public.planned_workouts add column if not exists start_time time;
+
+create table if not exists public.calendar_feeds (
+  user_id    uuid primary key default auth.uid()
+               references auth.users (id) on delete cascade,
+  token      uuid not null unique default gen_random_uuid(),
+  created_at timestamptz not null default now()
+);
+
+alter table public.calendar_feeds enable row level security;
+
+drop policy if exists "Users manage their own calendar feed" on public.calendar_feeds;
+create policy "Users manage their own calendar feed"
+  on public.calendar_feeds for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+create or replace function public.calendar_feed(feed_token uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case when f.user_id is null then null else jsonb_build_object(
+    'plans', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', p.id, 'activity', p.activity, 'duration_minutes', p.duration_minutes,
+        'note', p.note, 'plan_date', p.plan_date, 'weekdays', p.weekdays,
+        'start_date', p.start_date, 'start_time', p.start_time,
+        'updated_at', p.updated_at) order by p.created_at)
+      from public.planned_workouts p where p.user_id = f.user_id), '[]'::jsonb),
+    'skips', coalesce((
+      select jsonb_agg(jsonb_build_object('plan_id', s.plan_id, 'skip_date', s.skip_date))
+      from public.planned_workout_skips s where s.user_id = f.user_id), '[]'::jsonb)
+  ) end
+  from (select (select c.user_id from public.calendar_feeds c where c.token = feed_token) as user_id) f;
+$$;
+
+revoke all on function public.calendar_feed(uuid) from public;
+grant execute on function public.calendar_feed(uuid) to anon, authenticated;

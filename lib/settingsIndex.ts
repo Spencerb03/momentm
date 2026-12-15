@@ -7,7 +7,7 @@ export type SettingsTab = "customize" | "preferences" | "data";
 export const SETTINGS_TABS: { id: SettingsTab; label: string; hint: string }[] = [
   { id: "customize", label: "Customize", hint: "Theme, colors, and the Today page" },
   { id: "preferences", label: "Preferences", hint: "Units, weeks, workout defaults, motion" },
-  { id: "data", label: "Data", hint: "Import, export, and reset" },
+  { id: "data", label: "Data", hint: "Import, export, calendar sync, and reset" },
 ];
 
 export type SettingEntry = {
@@ -51,6 +51,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   // Data
   { label: "Import CSV", tab: "data", target: "setting-import-export", keywords: "upload backlog spreadsheet excel sheets habits workouts weigh-ins weight journal mood past" },
   { label: "Export CSV", tab: "data", target: "setting-import-export", keywords: "download backup spreadsheet" },
+  { label: "Calendar sync", tab: "data", target: "setting-calendar", keywords: "phone iphone google apple ical ics subscribe schedule planned workouts link" },
   { label: "Reset all data", tab: "data", target: "setting-reset", keywords: "erase delete clear start over wipe" },
 ];
 

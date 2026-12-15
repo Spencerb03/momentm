@@ -148,12 +148,13 @@ export type PlannedWorkout = {
   plan_date: string | null;
   weekdays: number[] | null;
   start_date: string;
+  start_time: string | null; // "18:30" (database gives "18:30:00"); older plans have none
   created_at: string;
   updated_at: string;
 };
 export type PlannedWorkoutInput = Pick<
   PlannedWorkout,
-  "activity" | "duration_minutes" | "note" | "plan_date" | "weekdays" | "start_date"
+  "activity" | "duration_minutes" | "note" | "plan_date" | "weekdays" | "start_date" | "start_time"
 >;
 export type PlanSkip = { id: string; plan_id: string; skip_date: string };
 

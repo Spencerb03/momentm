@@ -19,7 +19,7 @@ import {
   updatePlan,
   type Schedule,
 } from "@/lib/data/schedule";
-import { describeRepeat, occurrencesOn, weekdayIndex, type PlanStatus } from "@/lib/schedule";
+import { describeRepeat, formatClock, occurrencesOn, planTime, weekdayIndex, type PlanStatus } from "@/lib/schedule";
 import { activityInfo, formatDuration } from "@/lib/workouts";
 import type { PlannedWorkout, PlannedWorkoutInput, Workout } from "@/lib/types";
 
@@ -96,6 +96,7 @@ export default function WeeklySchedule({
             weekdays: [],
             // A future week starts on its first day; this week starts today.
             start_date: week > today ? week : today,
+            start_time: null,
           }}
           favorites={favorites}
           onSubmit={save(null)}
@@ -204,11 +205,15 @@ export default function WeeklySchedule({
                   <div key={plan.id} className="schedule-item">
                     <div className="schedule-info">
                       <span>
+                        {planTime(plan) && <span className="plan-time">{formatClock(planTime(plan)!)}</span>}
                         <strong>{activityInfo(plan.activity).label}</strong>
                         {plan.duration_minutes && ` · ${formatDuration(plan.duration_minutes)}`}
                         {plan.note && ` · ${plan.note}`}
                       </span>
-                      <span className="muted small">{plan.weekdays ? describeRepeat(plan) : "One time"}</span>
+                      <span className="muted small">
+                        {plan.weekdays ? describeRepeat(plan) : "One time"}
+                        {!planTime(plan) && " · Any time"}
+                      </span>
                     </div>
                     <span className={`status-pill ${STATUS[status].pill}`}>{STATUS[status].text}</span>
                     <div className="row-actions">

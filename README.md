@@ -84,6 +84,7 @@ lib/
   csvImport.ts      CSV import checks (habit check-ins, workouts, weigh-ins, journal) + export
   data/csvData.ts   Saves checked CSV rows to the database
   workoutEdit.ts    Editing a generated workout (lines → fields, recalculated totals)
+  calendarFeed.ts   Planned workouts → iCalendar (.ics) feed for phone calendars
 sample-data/        Example CSVs (4 weeks) for Settings → Data → Import
 supabase/
   schema.sql        Database tables + Row Level Security rules
@@ -119,5 +120,6 @@ supabase/
 - Stage 23: demo polish: the generator says when settings changed since the shown workout (and fades it) until you generate again; planning from a future week starts on that week's first day; selected choice buttons (activity, one time/repeats, weekdays, moods, settings choices) are filled with a Selection color, a third theme color with its own value in every preset (Cougar: silver) and a picker in Appearance; saving a theme with a name that's taken offers to replace it (your own theme's colors are updated, or a built-in theme is swapped for yours until you delete it).
 - Stage 24: goal history: changing a habit's goal only applies from today on; past days keep the goal they had (habits.goal_history, run the latest schema.sql). Today, Progress stats and charts, the end-of-day review, and challenge checklists all judge each day by that day's goal. Switching daily/weekly or check-off/amount starts the history over.
 - Stage 25 (dev branch, after submission): main navigation position in Settings → Dashboard & layout (sidebar left/right on computers and tablets, tab bar bottom/top on phones, applied before paint); removed the "Made for MIS325" footer.
+- Stage 26 (dev branch): optional start times for planned workouts (listed by time; no time = any time that day) and calendar sync: Settings → Data gives a private subscription link (/api/calendar/<token>.ics) that phone calendars follow; only timed plans are included. Needs the latest supabase/schema.sql (start_time column, calendar_feeds table, calendar_feed function).
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.

@@ -4,6 +4,9 @@
 //   start_date on, except skipped dates.
 // - A planned workout is done when a workout of the same activity is logged
 //   that day. Two runs planned on one day need two logged runs.
+// - A start time is optional ("any time that day"). A day's plans are listed
+//   by time, with untimed ones last. Only timed plans go to the phone
+//   calendar (lib/calendarFeed.ts).
 
 import { parseDateKey } from "./dates";
 import type { PlanSkip, PlannedWorkout, PlannedWorkoutInput, Workout } from "./types";
@@ -35,7 +38,12 @@ export function occurrencesOn(
 ): Occurrence[] {
   const day = plans
     .filter((p) => happensOn(p, date, skips))
-    .sort((a, b) => a.activity.localeCompare(b.activity) || a.created_at.localeCompare(b.created_at));
+    .sort(
+      (a, b) =>
+        (planTime(a) ?? "99").localeCompare(planTime(b) ?? "99") ||
+        a.activity.localeCompare(b.activity) ||
+        a.created_at.localeCompare(b.created_at),
+    );
   const logged = new Map<string, number>();
   for (const w of workouts) if (w.workout_date === date) logged.set(w.activity, (logged.get(w.activity) ?? 0) + 1);
   const used = new Map<string, number>();
@@ -56,8 +64,21 @@ export function describeRepeat(p: Pick<PlannedWorkout, "weekdays">): string {
   return `Every ${days.map((d) => WEEKDAYS[d]).join(", ")}`;
 }
 
+/** "18:30:00" / "18:30" → "18:30"; anything else → null. */
+export function planTime(p: Pick<PlannedWorkout, "start_time">): string | null {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)/.exec(p.start_time ?? "");
+  return m ? `${m[1]}:${m[2]}` : null;
+}
+
+/** "18:30" → "6:30 PM" (or "18:30" where the device uses a 24-hour clock). */
+export function formatClock(time: string): string {
+  const [h, m] = time.split(":").map(Number);
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
 export function validatePlan(p: PlannedWorkoutInput): string | null {
   if (p.plan_date === null && (!p.weekdays || p.weekdays.length === 0)) return "Pick at least one day of the week.";
+  if (p.start_time && !planTime(p)) return "Choose a valid start time, or leave it blank.";
   if (p.plan_date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(p.plan_date)) return "Choose a date.";
   if (p.duration_minutes !== null && !(Number.isInteger(p.duration_minutes) && p.duration_minutes >= 1 && p.duration_minutes <= 600))
     return "Duration must be a whole number of minutes (1–600), or leave it blank.";
@@ -75,5 +96,6 @@ export function normalizePlan(p: PlannedWorkoutInput): PlannedWorkoutInput {
     plan_date: oneTime ? p.plan_date : null,
     weekdays: oneTime ? null : [...new Set(p.weekdays ?? [])].sort(),
     start_date: oneTime ? (p.plan_date as string) : p.start_date,
+    start_time: planTime(p),
   };
 }

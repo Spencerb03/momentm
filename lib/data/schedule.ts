@@ -10,6 +10,8 @@ function db() {
 }
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error?.message.includes("start_time"))
+    throw new Error("Workout times need a quick database update: run the latest supabase/schema.sql in the Supabase SQL Editor.");
   if (res.error) throw new Error(res.error.message);
   return res.data as T;
 }

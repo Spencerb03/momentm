@@ -12,6 +12,7 @@ import UnitsSettings from "./UnitsSettings";
 import TrackingSettings from "./TrackingSettings";
 import MotionSettings from "./MotionSettings";
 import ImportExportCard from "./ImportExportCard";
+import CalendarSyncCard from "./CalendarSyncCard";
 import ResetDataCard from "./ResetDataCard";
 import { SETTINGS_TABS, searchSettings, tabLabel, type SettingEntry, type SettingsTab } from "@/lib/settingsIndex";
 import { usePrefs } from "@/lib/prefsStore";
@@ -145,6 +146,7 @@ export default function SettingsView() {
       </Panel>
       <Panel id="data" tab={tab}>
         <ImportExportCard />
+        <CalendarSyncCard />
         <ResetDataCard />
       </Panel>
     </div>
