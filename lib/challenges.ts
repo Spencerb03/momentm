@@ -120,7 +120,10 @@ export function suggestTarget(req: PresetRequirement | undefined, habit: Habit |
 export function goalHabit(req: ChallengeRequirement, habits: Habit[]): Habit | undefined {
   const habit = req.habit_id ? habits.find((h) => h.id === req.habit_id) : undefined;
   if (!habit) return undefined;
-  return req.target !== null && habit.tracking_type === "numeric" ? { ...habit, target: req.target } : habit;
+  // The challenge's goal replaces the habit's on every challenge day.
+  return req.target !== null && habit.tracking_type === "numeric"
+    ? { ...habit, target: req.target, goal_history: [] }
+    : habit;
 }
 
 /**
@@ -147,7 +150,7 @@ export function applyChallengeGoals(
     const req = active.requirements.find((r) => r.habit_id === h.id && r.target !== null);
     if (!req || h.tracking_type !== "numeric" || h.frequency !== "daily") return h;
     overridden.add(h.id);
-    return { ...h, target: req.target as number };
+    return { ...h, target: req.target as number, goal_history: [] };
   });
   return { habits: result, overridden };
 }
@@ -222,7 +225,7 @@ export function requirementMet(req: ChallengeRequirement, date: string, d: Chall
     if (habit) {
       const log = d.logs.find((l) => l.habit_id === habit.id && l.log_date === date);
       const value = combinedValue(log, d.credit?.(habit.id, date) ?? 0);
-      const status = habitProgress(habit, value, 0).status;
+      const status = habitProgress(habit, value, 0, date).status;
       return status === "done" || status === "within_limit";
     }
   }

@@ -52,7 +52,7 @@ export function habitStats(
   if (habit.frequency === "daily") {
     for (let d = created; d <= today; d = addDays(d, 1)) {
       const value = byDate.get(d);
-      const met = isMet(habitProgress(habit, value ?? null, 0).status);
+      const met = isMet(habitProgress(habit, value ?? null, 0, d).status);
       units.push({ key: d, met, current: d === today });
     }
   } else {
@@ -62,7 +62,8 @@ export function habitStats(
       const total = mine
         .filter((l) => l.log_date >= w && l.log_date <= end)
         .reduce((s, l) => s + l.value, 0);
-      const met = isMet(habitProgress(habit, null, total).status);
+      // A week uses the goal it had on its last day (today for this week).
+      const met = isMet(habitProgress(habit, null, total, end < today ? end : today).status);
       // A week counts toward the period if any of its days fall in it.
       units.push({ key: end, met, current: w === thisWeek });
     }

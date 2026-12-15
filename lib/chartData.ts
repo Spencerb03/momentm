@@ -161,7 +161,7 @@ export function buildChart(
       );
       if (existing.length === 0) return null;
       const met = existing.filter((h) =>
-        isMet(habitProgress(h, logValue.get(`${h.id}|${d}`) ?? null, 0).status),
+        isMet(habitProgress(h, logValue.get(`${h.id}|${d}`) ?? null, 0, d).status),
       ).length;
       return met / existing.length;
     }

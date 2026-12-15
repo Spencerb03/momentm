@@ -595,3 +595,13 @@ create policy "Users manage their own rest days"
   on public.rest_days for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+
+
+-- ---------------------------------------------------------------------------
+-- Goal history (Stage 24): when a habit's goal changes, the old goal is kept
+-- for the days before the change, so past days are judged by the goal they
+-- had at the time. A list of {"until": "YYYY-MM-DD", "target": n,
+-- "goal_direction": "at_least" | "at_most"}, oldest first.
+-- ---------------------------------------------------------------------------
+alter table public.habits
+  add column if not exists goal_history jsonb not null default '[]'::jsonb;

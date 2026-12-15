@@ -21,6 +21,7 @@ import { buildCredit, combinedValue } from "@/lib/workoutCredit";
 import { arrangeHabits, type SectionId } from "@/lib/layout";
 import { useLayout } from "@/lib/layoutStore";
 import { habitProgress } from "@/lib/progress";
+import { habitOn } from "@/lib/habits";
 import {
   challengeError,
   loadActiveChallenge,
@@ -86,7 +87,8 @@ export default function TodayHabits() {
 
   // Active habits that already existed on the selected day, with any
   // challenge goals applied.
-  const goals = applyChallengeGoals(habits ?? [], challenge, date);
+  // Each habit with the goal it had on this day, then any challenge goal on top.
+  const goals = applyChallengeGoals((habits ?? []).map((h) => habitOn(h, date)), challenge, date);
   const visible = goals.habits.filter(
     (h) => !h.archived_at && toDateKey(new Date(h.created_at)) <= date,
   );

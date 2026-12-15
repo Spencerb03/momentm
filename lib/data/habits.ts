@@ -5,10 +5,15 @@
 
 import { supabase } from "@/lib/supabase";
 import type { Habit, HabitInput } from "@/lib/types";
-import { normalizeHabit } from "@/lib/habits";
+import { cleanGoalHistory, nextGoalHistory, normalizeHabit } from "@/lib/habits";
+import { todayKey } from "@/lib/dates";
 
 // Postgres "numeric" can arrive as a string; make sure math works on numbers.
-const toHabit = (row: Habit): Habit => ({ ...row, target: Number(row.target) });
+const toHabit = (row: Habit): Habit => ({
+  ...row,
+  target: Number(row.target),
+  goal_history: cleanGoalHistory(row.goal_history),
+});
 
 function db() {
   if (!supabase) throw new Error("Supabase is not configured.");
@@ -35,8 +40,20 @@ export async function createHabit(input: HabitInput): Promise<Habit> {
   return toHabit(data as Habit);
 }
 
-export async function updateHabit(id: string, input: HabitInput): Promise<Habit> {
-  return patchHabit(id, normalizeHabit(input));
+/** Saves edits; a changed goal keeps the old one for past days (goal_history). */
+export async function updateHabit(old: Habit, input: HabitInput): Promise<Habit> {
+  const next = normalizeHabit(input);
+  const history = nextGoalHistory(old, next, todayKey());
+  const same = JSON.stringify(history) === JSON.stringify(old.goal_history ?? []);
+  try {
+    return await patchHabit(old.id, same ? next : { ...next, goal_history: history });
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("goal_history"))
+      throw new Error(
+        "Changing a goal needs a quick database update: run the latest supabase/schema.sql in the Supabase SQL Editor, then try again.",
+      );
+    throw err;
+  }
 }
 
 export async function archiveHabit(id: string): Promise<Habit> {

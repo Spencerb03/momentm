@@ -56,7 +56,7 @@ export default function ChallengeChecklist({
         }
         if (habit) {
           const log = data.logs.find((l) => l.habit_id === habit.id && l.log_date === date);
-          const p = habitProgress(habit, combinedValue(log, data.credit?.(habit.id, date) ?? 0), 0);
+          const p = habitProgress(habit, combinedValue(log, data.credit?.(habit.id, date) ?? 0), 0, date);
           const met = requirementMet(req, date, data);
           return (
             <li key={`${req.id}-${date}`} className="log-row">

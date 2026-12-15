@@ -1,7 +1,8 @@
 // Habit presets and display helpers (no database code here).
 
 import { workoutMeasure } from "./workoutCredit";
-import type { Habit, HabitInput } from "./types";
+import { addDays, toDateKey } from "./dates";
+import type { GoalChange, Habit, HabitInput } from "./types";
 
 export const PRESET_CATEGORIES = [
   { key: "exercise", label: "Exercise" },
@@ -85,4 +86,47 @@ export function normalizeHabit(h: HabitInput): HabitInput {
     workout_activities:
       workoutMeasure(h) && h.workout_activities?.length ? [...h.workout_activities] : null,
   };
+}
+
+// ---------- goal history ----------
+// Changing a goal only affects today and later: past days keep the goal they
+// had, so raising 93 oz to 100 oz doesn't turn past 95 oz days into misses.
+
+/** The habit with the goal that applied on `date` (target and direction). */
+export function habitOn(habit: Habit, date: string): Habit {
+  const past = (habit.goal_history ?? []).find((g) => date <= g.until);
+  return past ? { ...habit, target: past.target, goal_direction: past.goal_direction } : habit;
+}
+
+/**
+ * Goal history after saving `next` over `old` on `today`. The old goal is
+ * kept for days through yesterday. Changing how the habit is tracked (daily ↔
+ * weekly, check-off ↔ amount) starts over, since old goals no longer fit.
+ */
+export function nextGoalHistory(old: Habit, next: HabitInput, today: string): GoalChange[] {
+  const history = old.goal_history ?? [];
+  if (old.frequency !== next.frequency || old.tracking_type !== next.tracking_type) return [];
+  if (old.target === next.target && old.goal_direction === next.goal_direction) return history;
+  const yesterday = addDays(today, -1);
+  // Created today: no past days to protect.
+  if (toDateKey(new Date(old.created_at)) > yesterday) return history;
+  // Already changed earlier today: yesterday's goal is already recorded.
+  if (history.length && history[history.length - 1].until >= yesterday) return history;
+  return [...history, { until: yesterday, target: old.target, goal_direction: old.goal_direction }];
+}
+
+/** Goal history read from the database (anything malformed is dropped). */
+export function cleanGoalHistory(raw: unknown): GoalChange[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (g) =>
+        g &&
+        typeof g.until === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(g.until) &&
+        Number.isFinite(Number(g.target)) &&
+        (g.goal_direction === "at_least" || g.goal_direction === "at_most"),
+    )
+    .map((g) => ({ until: g.until, target: Number(g.target), goal_direction: g.goal_direction }))
+    .sort((a, b) => a.until.localeCompare(b.until));
 }

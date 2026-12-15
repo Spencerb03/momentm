@@ -319,6 +319,7 @@ export function placeholderHabits(list: NewHabit[]): Habit[] {
     ...n.input,
     id: `new:${i}`,
     user_id: "",
+    goal_history: [],
     archived_at: null,
     created_at: now,
     updated_at: now,

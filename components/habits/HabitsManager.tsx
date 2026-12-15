@@ -97,7 +97,7 @@ export default function HabitsManager() {
                     submitLabel="Save changes"
                     onCancel={() => setEditing(null)}
                     onSubmit={async (input) => {
-                      replace(await updateHabit(habit.id, input));
+                      replace(await updateHabit(habit, input));
                       setEditing(null);
                     }}
                     onDelete={async () => {

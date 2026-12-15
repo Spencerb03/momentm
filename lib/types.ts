@@ -5,6 +5,9 @@ export type TrackingType = "checkbox" | "numeric";
 export type GoalDirection = "at_least" | "at_most";
 export type Frequency = "daily" | "weekly";
 
+/** A habit's earlier goal: it applied to every day up to and including `until`. */
+export type GoalChange = { until: string; target: number; goal_direction: GoalDirection };
+
 /** A habit row as stored in the database. */
 export type Habit = {
   id: string;
@@ -18,6 +21,8 @@ export type Habit = {
   frequency: Frequency;
   /** Activities whose workouts count toward this habit ("any" = all); null = off. */
   workout_activities: string[] | null;
+  /** Earlier goals, each used for days up to and including `until` (oldest first). */
+  goal_history: GoalChange[];
   archived_at: string | null;
   created_at: string;
   updated_at: string;

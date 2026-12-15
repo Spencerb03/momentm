@@ -1,6 +1,7 @@
 // Turns a habit + its logged values into a progress status.
 // Kept separate from the UI so the Progress section can reuse it later.
 
+import { habitOn } from "./habits";
 import type { Habit } from "./types";
 
 export type ProgressStatus =
@@ -21,12 +22,16 @@ export type HabitProgress = {
 /**
  * @param dayValue  the value logged on the selected day (null = nothing logged)
  * @param weekTotal the sum of values logged in the selected day's week
+ * @param date      the day being judged: uses the goal the habit had then
+ *                  (see goal history in lib/habits.ts); omitted = current goal
  */
 export function habitProgress(
-  habit: Habit,
+  rawHabit: Habit,
   dayValue: number | null,
   weekTotal: number,
+  date?: string,
 ): HabitProgress {
+  const habit = date ? habitOn(rawHabit, date) : rawHabit;
   const current = habit.frequency === "weekly" ? weekTotal : (dayValue ?? 0);
   const target = habit.target;
   const logged = habit.frequency === "weekly" ? weekTotal > 0 || dayValue !== null : dayValue !== null;
