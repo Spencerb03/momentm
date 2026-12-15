@@ -22,6 +22,7 @@ import type {
   Activity,
   DistanceUnit,
   Habit,
+  HabitInput,
   HabitLog,
   JournalEntry,
   Setting,
@@ -258,6 +259,76 @@ export function checkHabitLogs(
     (r) => r.log_date,
     (r) => have.has(`${r.habit_id}|${r.log_date}`),
   );
+}
+
+// ---------- habits named in the file that don't exist yet ----------
+
+export type NewHabit = { input: HabitInput; rows: number };
+
+const dayNumber = (key: string) => Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10)) / 86400000;
+
+/** A sensible setup for a habit, guessed from its values in the file. */
+function guessHabit(name: string, values: string[], days: string[]): HabitInput {
+  const base = { name, category: "general", goal_direction: "at_least" as const, unit: null, workout_activities: null };
+  // Any number other than 1/0 means an amount habit (ounces, minutes, ...).
+  const isAmount = values.some((v) => v !== "" && !YES.includes(v) && !NO.includes(v) && Number.isFinite(Number(v)));
+  if (isAmount) {
+    const amounts = values.map(Number).filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+    const median = amounts.length ? amounts[Math.floor(amounts.length / 2)] : 1;
+    return { ...base, tracking_type: "numeric", target: Math.max(1, Math.round(median)), frequency: "daily" };
+  }
+  // Check-off habit: done most days → daily; otherwise N times per week.
+  const done = days.filter((_, i) => YES.includes(values[i])).sort();
+  if (done.length > 0) {
+    const spanDays = dayNumber(done[done.length - 1]) - dayNumber(done[0]) + 1;
+    const perWeek = Math.round(done.length / Math.max(1, spanDays / 7));
+    if (spanDays >= 7 && perWeek < 6)
+      return { ...base, tracking_type: "checkbox", target: Math.max(1, perWeek), frequency: "weekly" };
+  }
+  return { ...base, tracking_type: "checkbox", target: 1, frequency: "daily" };
+}
+
+/** Habit names in the file that match no habit (active or archived), with a guessed setup. */
+export function missingHabits(text: string, habits: Habit[], today: string): NewHabit[] {
+  const known = new Set(habits.map((h) => h.name.trim().toLowerCase()));
+  const { rows, fileError } = readRows(text, "habits");
+  if (fileError) return [];
+  const found = new Map<string, { name: string; values: string[]; days: string[] }>();
+  for (const row of rows) {
+    const name = row.get("habit").trim();
+    const key = name.toLowerCase();
+    if (!name || name.length > 80 || known.has(key)) continue;
+    let day: string;
+    try {
+      day = readDate(row, today);
+    } catch {
+      continue; // reported as a problem by checkHabitLogs
+    }
+    const f = found.get(key) ?? { name, values: [], days: [] };
+    f.values.push(row.get("value").trim().toLowerCase());
+    f.days.push(day);
+    found.set(key, f);
+  }
+  return [...found.values()].map((f) => ({ input: guessHabit(f.name, f.values, f.days), rows: f.values.length }));
+}
+
+/** Stand-in habits so the preview can check rows for habits not created yet. */
+export function placeholderHabits(list: NewHabit[]): Habit[] {
+  const now = new Date().toISOString();
+  return list.map((n, i) => ({
+    ...n.input,
+    id: `new:${i}`,
+    user_id: "",
+    archived_at: null,
+    created_at: now,
+    updated_at: now,
+  }));
+}
+
+/** "amount, goal 89 a day" / "check-off, 3× a week" */
+export function describeNewHabit(h: HabitInput): string {
+  if (h.tracking_type === "numeric") return `amount habit, goal ${h.target} a day`;
+  return h.frequency === "weekly" ? `check-off habit, ${h.target}× a week` : "check-off habit, daily";
 }
 
 /**

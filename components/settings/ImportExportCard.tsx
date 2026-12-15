@@ -1,7 +1,8 @@
 "use client";
 // Settings → Advanced: Import & export. Pick a kind of data, then:
 // - Import: choose a CSV file → a preview lists rows ready, problems by line,
-//   and days that will be overwritten → "Import" saves them.
+//   and days that will be overwritten → "Import" saves them. Habit names that
+//   don't exist yet can be created on import (setup guessed from the values).
 // - Export: download that data as a CSV in the same format (also a template).
 // The rules live in lib/csvImport.ts; saving lives in lib/data/csvData.ts.
 
@@ -14,6 +15,9 @@ import {
   IMPORT_KINDS,
   checkHabitLogs,
   checkJournal,
+  describeNewHabit,
+  missingHabits,
+  placeholderHabits,
   checkWeighIns,
   checkWorkouts,
   habitLogsCsv,
@@ -25,9 +29,10 @@ import {
   type HabitLogRow,
   type ImportKind,
   type JournalRow,
+  type NewHabit,
   type WeighInRow,
 } from "@/lib/csvImport";
-import { listHabits } from "@/lib/data/habits";
+import { createHabit, listHabits } from "@/lib/data/habits";
 import { listLogsBetween } from "@/lib/data/logs";
 import { listWorkouts } from "@/lib/data/workouts";
 import { listWeighIns } from "@/lib/data/weights";
@@ -44,12 +49,17 @@ type Preview = {
   fileName: string;
   checked: Checked<HabitLogRow | WorkoutInput | WeighInRow | JournalRow>;
   habits: Habit[];
+  // Habits only: names in the file with no matching habit, and the check
+  // result if they're created (rows point at placeholder ids "new:0", ...).
+  newHabits: NewHabit[];
+  withNew: Checked<HabitLogRow> | null;
 };
 
 export default function ImportExportCard() {
   const [kind, setKind] = useState<ImportKind>("habits");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
+  const [createNew, setCreateNew] = useState(true);
   const [done, setDone] = useState("");
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -78,9 +88,15 @@ export default function ImportExportCard() {
       const today = todayKey();
       let habits: Habit[] = [];
       let checked: Preview["checked"];
+      let newHabits: NewHabit[] = [];
+      let withNew: Checked<HabitLogRow> | null = null;
       if (kind === "habits") {
         habits = await listHabits();
-        checked = checkHabitLogs(text, habits, await listLogsBetween(FIRST_DAY, today), today);
+        const logs = await listLogsBetween(FIRST_DAY, today);
+        checked = checkHabitLogs(text, habits, logs, today);
+        newHabits = missingHabits(text, habits, today);
+        if (newHabits.length)
+          withNew = checkHabitLogs(text, [...habits, ...placeholderHabits(newHabits)], logs, today);
       } else if (kind === "workouts") {
         checked = checkWorkouts(text, (await listWorkouts()).map((w) => w.workout_date), today);
       } else if (kind === "weights") {
@@ -88,7 +104,8 @@ export default function ImportExportCard() {
       } else {
         checked = checkJournal(text, (await listEntriesBetween(FIRST_DAY, today)).map((e) => e.entry_date), today);
       }
-      setPreview({ kind, fileName: file.name, checked, habits });
+      setPreview({ kind, fileName: file.name, checked, habits, newHabits, withNew });
+      setCreateNew(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't read that file.");
     } finally {
@@ -98,18 +115,29 @@ export default function ImportExportCard() {
 
   async function runImport() {
     if (!preview) return;
-    const { checked } = preview;
+    const checked = active!;
     setBusy(true);
     setError("");
     try {
       if (preview.kind === "habits") {
-        const rows = checked.ready as HabitLogRow[];
-        const checkbox = new Set(preview.habits.filter((h) => h.tracking_type === "checkbox").map((h) => h.id));
+        let rows = checked.ready as HabitLogRow[];
+        let habits = preview.habits;
+        if (makingHabits) {
+          // Create the missing habits, then point their rows at the real ids.
+          const ids = new Map<string, string>();
+          for (const [i, n] of preview.newHabits.entries()) {
+            const created = await createHabit(n.input);
+            ids.set(`new:${i}`, created.id);
+            habits = [...habits, created];
+          }
+          rows = rows.map((r) => ({ ...r, habit_id: ids.get(r.habit_id) ?? r.habit_id }));
+        }
+        const checkbox = new Set(habits.filter((h) => h.tracking_type === "checkbox").map((h) => h.id));
         const isClear = (r: HabitLogRow) => r.value === 0 && checkbox.has(r.habit_id);
         await importHabitLogs(
           rows.filter((r) => !isClear(r)),
           rows.filter(isClear),
-          habitStartUpdates(rows, preview.habits),
+          habitStartUpdates(rows, habits),
         );
       } else if (preview.kind === "workouts") {
         await importWorkouts(checked.ready as WorkoutInput[], checked.replacedDays);
@@ -120,7 +148,11 @@ export default function ImportExportCard() {
         await importJournal(checked.ready as JournalRow[]);
       }
       const n = checked.ready.length;
-      setDone(`Imported ${n} ${n === 1 ? "row" : "rows"} of ${IMPORT_KINDS.find((k) => k.kind === preview.kind)!.label.toLowerCase()}.`);
+      const made = makingHabits ? preview.newHabits.length : 0;
+      setDone(
+        `Imported ${n} ${n === 1 ? "row" : "rows"} of ${IMPORT_KINDS.find((k) => k.kind === preview.kind)!.label.toLowerCase()}` +
+          (made ? ` and created ${made} new ${made === 1 ? "habit" : "habits"}.` : "."),
+      );
       reset();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't import.");
@@ -154,7 +186,10 @@ export default function ImportExportCard() {
     }
   }
 
-  const c = preview?.checked;
+  // With "create missing habits" on, the preview shows the result as if they existed.
+  const makingHabits = !!preview?.withNew && createNew;
+  const active = makingHabits ? preview!.withNew! : preview?.checked;
+  const c = active;
   const replaced = c?.replacedDays ?? [];
 
   return (
@@ -242,6 +277,31 @@ export default function ImportExportCard() {
                   ` · ${c.duplicates} repeated ${c.duplicates === 1 ? "day" : "days"} (the last row was used)`}
               </p>
 
+              {preview.newHabits.length > 0 && (
+                <div className="csv-new-habits small">
+                  <label className="order-check">
+                    <input type="checkbox" checked={createNew} onChange={(e) => setCreateNew(e.target.checked)} />
+                    <strong>
+                      Create {preview.newHabits.length} missing{" "}
+                      {preview.newHabits.length === 1 ? "habit" : "habits"}
+                    </strong>
+                  </label>
+                  <ul>
+                    {preview.newHabits.map((n) => (
+                      <li key={n.input.name}>
+                        <strong>{n.input.name}</strong>: {describeNewHabit(n.input)} ({n.rows}{" "}
+                        {n.rows === 1 ? "row" : "rows"})
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="muted">
+                    {createNew
+                      ? "Goals are a best guess from the file. Change them on the Habits page any time."
+                      : "Their rows will be skipped. Create the habits on the Habits page first to import them."}
+                  </p>
+                </div>
+              )}
+
               {replaced.length > 0 && (
                 <div className="csv-overwrite small" role="alert">
                   <strong>Heads up: this will overwrite existing data.</strong>{" "}
@@ -272,7 +332,7 @@ export default function ImportExportCard() {
               <button type="button" className="btn btn-primary" disabled={busy} onClick={runImport}>
                 {busy
                   ? "Importing…"
-                  : `${replaced.length ? "Overwrite and import" : "Import"} ${c.ready.length} ${c.ready.length === 1 ? "row" : "rows"}`}
+                  : `${[makingHabits && "Create habits", replaced.length > 0 && (makingHabits ? "overwrite" : "Overwrite"), "Import"].filter(Boolean).join(", ").replace(/, Import$/, " and import")} ${c.ready.length} ${c.ready.length === 1 ? "row" : "rows"}`}
               </button>
             )}
             <button type="button" className="btn" disabled={busy} onClick={reset}>
