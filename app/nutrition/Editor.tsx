@@ -6,6 +6,7 @@ import { useNutrition } from "@/components/NutritionProvider";
 import ConfirmButton from "@/components/ui/ConfirmButton";
 import { lookupFood } from "@/lib/data/nutrition";
 import { extraFacts, goalOn, macros, normalizeBarcode, type Facts, type Food, type Meal } from "@/lib/nutrition";
+import Portion from "./Portion";
 import Scanner from "./Scanner";
 import styles from "./nutrition.module.css";
 
@@ -108,40 +109,23 @@ export default function Editor({ edit, date, close }: { edit: Edit; date: string
             onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void lookup(code); } }} />
           <button className="btn" disabled={busy || scanning || !code.trim()} onClick={() => lookup(code)}>Look up</button>
         </div>
-        <p className="small muted">Or enter the label below. Looking up a barcode replaces the fields with your saved facts or data from <a className="link-button" href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a>.</p>
+        {!source && <p className="small muted">Or enter the label below. Looking up a barcode replaces the fields with your saved facts or data from <a className="link-button" href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a>.</p>}
       </div>}
     {busy && !source && matched && !food && <p role="status">Looking up {matched}…</p>}
-    {source && <p className="small" role="status">{source} · Check the serving size and values before saving.</p>}
+    {source && <p className="small" role="status">{source === "Open Food Facts" ? <a className="link-button" href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">{source}</a> : source} · Check the label before saving.</p>}
     {error && <p className="error-text" role="alert">{error}</p>}
     <form onSubmit={submit}>
       <fieldset key={version} disabled={busy || scanning} className="field stack-tight">
-        {!isGoal && <>
-          <label className="field">Food name<input className="input" name="name" required defaultValue={facts.name ?? ""} /></label>
+        {isGoal ? (
           <div className="field-row">
-            <label className="field">Serving size<input className="input" name="serving" required placeholder="e.g. 1 cup (240 ml)" defaultValue={facts.serving ?? ""} /></label>
-            <label className="field">Servings eaten<input className="input" name="servings" type="number" step="any" min="0.001" inputMode="decimal" required defaultValue={food?.servings ?? 1} /></label>
+            <label className="field">Calories
+              <input className="input" name="calories" type="number" min="1" step="1" inputMode="numeric" required defaultValue={facts.calories ?? ""} />
+            </label>
+            {macros.map(({key,label}) => <label key={key} className="field">{label} (g)
+              <input className="input" name={key} type="number" inputMode="decimal" min="0" step="any" required defaultValue={facts[key] ?? ""} />
+            </label>)}
           </div>
-          <strong>Nutrition per serving</strong>
-        </>}
-        <div className="field-row">
-          <label className="field">Calories<input className="input" name="calories" type="number" min={isGoal ? 1 : 0} step={isGoal ? 1 : "any"} inputMode={isGoal ? "numeric" : "decimal"} required defaultValue={facts.calories ?? ""} /></label>
-          {macros.map(({key,label}) => <label key={key} className="field">{label} (g)
-            <input className="input" name={key} type="number" inputMode="decimal" min="0" step="any" required defaultValue={facts[key] ?? ""} />
-          </label>)}
-        </div>
-        {!isGoal && <details className={styles.details}>
-          <summary>More nutrition facts <span className="muted small">(optional)</span></summary>
-          <p className="small muted">Use amounts per serving. Leave unknown values blank.</p>
-          <div className="field-row">
-            {extraFacts.map(({ key, label, unit }) => (
-              <label className="field" key={key}>{label} ({unit})
-                <input className="input" type="number" name={key} min="0" step="any"
-                  inputMode="decimal" defaultValue={facts[key] ?? ""} />
-              </label>
-            ))}
-          </div>
-        </details>}
-        {matched && <p className="small muted">Saving remembers these facts for barcode {matched} on your account. Other entries stay unchanged.</p>}
+        ) : <Portion facts={facts} servings={food?.servings ?? 1} barcode={matched} />}
         <button className="btn btn-primary" type="submit">{busy ? "Working…" : isGoal ? "Save goals" : food ? "Save changes" : "Log food"}</button>
         {food && <ConfirmButton label="Remove food" danger question="Remove this entry from your log?" onConfirm={() => run(() => remove(food.id))} />}
       </fieldset>

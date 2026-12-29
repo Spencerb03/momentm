@@ -68,3 +68,22 @@ export function mealAt(time: Date): Meal {
   if (minute >= 17 * 60 + 30 && minute <= 22 * 60) return "Dinner";
   return "Snacks";
 }
+
+// Use a weight or volume when printed on the label, including "1 piece (24 g)".
+// Otherwise scale by a count, or by fractions of one complete label serving.
+export function servingBasis(label: string) {
+  const metric = label.match(/(?:^|[\s(=])(\d+(?:[.,]\d+)?)\s*(g|grams?|ml|millilit(?:er|re)s?)\b/i);
+  if (metric) {
+    const size = Number(metric[1].replace(",", "."));
+    const unit = /100\s*g\s*\/\s*100\s*ml/i.test(label) ? "g or ml" :
+      metric[2].toLowerCase().startsWith("g") ? "g" : "ml";
+    if (size > 0) return { size, unit };
+  }
+  const count = label.trim().match(/^(\d+(?:\.\d+)?)\s*([a-z]+(?:\s+oz)?)$/i);
+  if (count && Number(count[1]) > 0) return { size: Number(count[1]), unit: count[2] };
+  return { size: 1, unit: "label serving" };
+}
+
+export function portionMultiplier(size: number, count: number, basis: number) {
+  return size > 0 && count > 0 ? (size / basis) * count : 0;
+}

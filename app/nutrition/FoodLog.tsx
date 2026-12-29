@@ -132,7 +132,7 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
               {!entries.length && <p>Nothing logged yet.</p>}
               {entries.map(food => <button key={food.id} className={styles.entry} onClick={() => setEdit({ meal, food })}>
                 {food.name} · {pretty(food.calories * food.servings)} cal
-                <small>{food.servings} × {food.serving} · Edit</small>
+                <small>{pretty(food.servings)} × {food.serving} · Edit</small>
               </button>)}
             </details>
             <button type="button" aria-label={`Log food for ${meal}`} onClick={() => setEdit({ meal })}>

@@ -137,3 +137,21 @@
 .details > * + * { margin-top: 10px; }
 .details p, .details span { font-weight: 400; }
 .summary .details { grid-column: 1 / -1; }
+
+.portion {
+  padding: 14px;
+  background: var(--color-accent-soft);
+  border-radius: var(--radius);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+.portion strong { font-size: 1.1rem; white-space: nowrap; }
+.portionMacros {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+  margin: 14px 0;
+}
+.portionMacros dt { font-size: .8rem; }
+.portionMacros dd { font-size: 1rem; font-weight: 600; }

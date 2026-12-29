@@ -126,5 +126,6 @@ supabase/
 - Stage 29: Today’s quick food log selects Breakfast (5:00–11:29 AM), Lunch (11:30 AM–3:30 PM), Dinner (5:30–10:00 PM), or Snacks at all other local times. Move or hide it in Dashboard & layout.
 - Stage 30: Optional sodium (mg), total sugars, fiber, saturated fat and added sugars (g) per serving. Nutrition details shows known totals for the selected day. Requires the Stage 30 schema update.
 - Stage 31: Full-screen barcode scanner with a targeting frame, on-device ZXing WebAssembly decoding, retry guidance, photo scanning and manual entry. Only barcode digits are sent for lookup.
+- Stage 32: Preview calories, macros and other nutrition facts as you adjust serving size and quantity. Edit the food label separately. Logged portions are stored as equivalent label servings.
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.
