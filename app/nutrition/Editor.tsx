@@ -13,6 +13,7 @@ export type Edit = { meal: Meal; food?: Food } | "goals";
 
 export default function Editor({ edit, date, close }: { edit: Edit; date: string; close: () => void }) {
   const { log, remove, goals, setTarget } = useNutrition();
+  const barcodeInput = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const isGoal = edit === "goals";
   const food = isGoal ? undefined : edit.food;
@@ -96,16 +97,20 @@ export default function Editor({ edit, date, close }: { edit: Edit; date: string
     </div>
     {isGoal ? <p className="muted small">Changes apply from today onward. Earlier days keep their targets.</p> :
       !food && <div className="stack-tight">
-        {scanning ? <Scanner close={() => setScanning(false)} onRead={lookup} /> :
+        {scanning ? <Scanner close={() => setScanning(false)} onRead={lookup} manual={() => {
+            setScanning(false);
+            requestAnimationFrame(() => barcodeInput.current?.focus());
+          }} /> :
           <button className="btn" disabled={busy} onClick={() => setScanning(true)}>Scan barcode</button>}
         <div className={styles.row}>
-          <input className="input" aria-label="Barcode" inputMode="numeric" placeholder="Barcode number" value={code}
+          <input ref={barcodeInput} className="input" aria-label="Barcode" inputMode="numeric" placeholder="Barcode number" value={code}
             disabled={busy || scanning} onChange={e => setCode(e.target.value)}
             onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void lookup(code); } }} />
           <button className="btn" disabled={busy || scanning || !code.trim()} onClick={() => lookup(code)}>Look up</button>
         </div>
         <p className="small muted">Or enter the label below. Looking up a barcode replaces the fields with your saved facts or data from <a className="link-button" href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a>.</p>
       </div>}
+    {busy && !source && matched && !food && <p role="status">Looking up {matched}…</p>}
     {source && <p className="small" role="status">{source} · Check the serving size and values before saving.</p>}
     {error && <p className="error-text" role="alert">{error}</p>}
     <form onSubmit={submit}>

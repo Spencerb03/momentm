@@ -125,5 +125,6 @@ supabase/
 - Stage 28: account-backed Nutrition replaces the preview. Set daily calories and macro grams from Nutrition or Settings → Preferences. Targets take effect today. Two distinct meal categories earn a streak day. Workouts stay separate. Scan a barcode over HTTPS or enter it manually, then check serving sizes and nutrition before saving. Barcode lookup checks private saved facts first, then [Open Food Facts](https://world.openfoodfacts.org/) (ODbL). Camera frames stay on-device. Requires the Stage 28 tables and trigger in supabase/schema.sql.
 - Stage 29: Today’s quick food log selects Breakfast (5:00–11:29 AM), Lunch (11:30 AM–3:30 PM), Dinner (5:30–10:00 PM), or Snacks at all other local times. Move or hide it in Dashboard & layout.
 - Stage 30: Optional sodium (mg), total sugars, fiber, saturated fat and added sugars (g) per serving. Nutrition details shows known totals for the selected day. Requires the Stage 30 schema update.
+- Stage 31: Full-screen barcode scanner with a targeting frame, on-device ZXing WebAssembly decoding, retry guidance, photo scanning and manual entry. Only barcode digits are sent for lookup.
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.
