@@ -6,6 +6,7 @@
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import Card from "@/components/Card";
+import QuickMeal from "./QuickMeal";
 import DateSwitcher from "./DateSwitcher";
 import HabitLogRow from "./HabitLogRow";
 import ActiveChallengeCard from "./ActiveChallengeCard";
@@ -143,6 +144,7 @@ export default function TodayHabits() {
   }
 
   function renderSection(id: SectionId) {
+    if (id === "nutrition") return <QuickMeal key={date} date={date} />;
     if (id === "habits")
       return (
         <>

@@ -34,6 +34,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { label: "Phone tab bar position", tab: "customize", target: "setting-nav-position", keywords: "navigation menu tabs top bottom mobile move" },
   { label: "Completed habits", tab: "customize", target: "setting-layout", keywords: "done bottom hide move" },
   // Preferences
+  { label: "Nutrition goals", tab: "preferences", target: "setting-nutrition", keywords: "food calories macros protein carbs fat" },
   { label: "Measurement system", tab: "preferences", target: "setting-units", keywords: "imperial metric units" },
   { label: "Weight unit", tab: "preferences", target: "setting-units", keywords: "pounds lb kilograms kg" },
   { label: "Height unit", tab: "preferences", target: "setting-units", keywords: "feet inches centimeters cm" },

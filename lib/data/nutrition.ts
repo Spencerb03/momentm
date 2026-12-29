@@ -1,0 +1,55 @@
+import { supabase } from "@/lib/supabase";
+import type { Facts, Food, FoodInput, Goal } from "@/lib/nutrition";
+
+function db() {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  return supabase;
+}
+
+export async function loadNutrition() {
+  const goals: Goal[] = [];
+  const foods: Food[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await db().from("nutrition_goals").select("*")
+      .order("effective_date").range(offset, offset + 499);
+    if (error) throw new Error(error.message);
+    goals.push(...data);
+    if (data.length < 500) break;
+  }
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await db().from("food_entries").select("*")
+      .order("created_at").order("id").range(offset, offset + 499);
+    if (error) throw new Error(error.message);
+    foods.push(...data);
+    if (data.length < 500) break;
+  }
+  return { foods, goals };
+}
+
+export async function saveGoal(goal: Goal) {
+  const { error } = await db().from("nutrition_goals").upsert(goal, { onConflict: "user_id,effective_date" });
+  if (error) throw new Error(error.message);
+}
+
+export async function saveFood(food: FoodInput, id?: string): Promise<Food> {
+  const table = db().from("food_entries");
+  const { data, error } = await (id ? table.update(food).eq("id", id) : table.insert(food)).select().single();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function deleteFood(id: string) {
+  const { error } = await db().from("food_entries").delete().eq("id", id).select("id").single();
+  if (error) throw new Error(error.message);
+}
+
+export async function lookupFood(code: string) {
+  const { data, error } = await db().from("saved_barcodes")
+    .select("name,serving,calories,protein,carbs,fat,sodium_mg,sugars,fiber,saturated_fat,added_sugars").eq("barcode", code).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (data) return { facts: data as Facts, saved: true };
+  const response = await fetch("/api/food?code=" + encodeURIComponent(code));
+  if (response.status === 404) throw new Error("No match. Enter the facts from the label below.");
+  if (!response.ok) throw new Error("Lookup unavailable. Enter the label manually or try again.");
+  return { facts: await response.json() as Partial<Facts>, saved: false };
+}

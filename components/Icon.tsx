@@ -5,6 +5,7 @@ type IconName =
   | "today"
   | "habits"
   | "workouts"
+  | "nutrition"
   | "challenge"
   | "progress"
   | "profile"
@@ -30,6 +31,9 @@ const paths: Record<IconName, React.ReactNode> = {
     <>
       <path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12" />
     </>
+  ),
+  nutrition: (
+    <path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18M19 3c-3 2-4 6-4 10h4M19 3v18" />
   ),
   challenge: (
     <>

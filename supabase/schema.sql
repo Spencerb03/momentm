@@ -657,3 +657,95 @@ $$;
 
 revoke all on function public.calendar_feed(uuid) from public;
 grant execute on function public.calendar_feed(uuid) to anon, authenticated;
+
+-- Stage 28: dated nutrition targets and food snapshots. Updating a barcode
+-- never rewrites nutrition facts in previously logged meals.
+create table if not exists public.nutrition_goals (
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  effective_date date not null,
+  calories integer not null check (calories > 0),
+  protein numeric not null check (protein >= 0),
+  carbs numeric not null check (carbs >= 0),
+  fat numeric not null check (fat >= 0),
+  primary key (user_id, effective_date)
+);
+
+create table if not exists public.food_entries (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  log_date date not null,
+  meal text not null check (meal in ('Breakfast','Lunch','Dinner','Snacks')),
+  barcode text check (barcode ~ '^([0-9]{8}|[0-9]{12,14})$'),
+  name text not null check (length(trim(name)) > 0),
+  serving text not null check (length(trim(serving)) > 0),
+  servings numeric not null check (servings > 0),
+  calories numeric not null check (calories >= 0),
+  protein numeric not null check (protein >= 0),
+  carbs numeric not null check (carbs >= 0),
+  fat numeric not null check (fat >= 0),
+  created_at timestamptz not null default now()
+);
+create index if not exists food_entries_day on public.food_entries(user_id, log_date);
+
+create table if not exists public.saved_barcodes (
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  barcode text not null,
+  name text not null,
+  serving text not null,
+  calories numeric not null,
+  protein numeric not null,
+  carbs numeric not null,
+  fat numeric not null,
+  primary key (user_id, barcode)
+);
+
+alter table public.nutrition_goals enable row level security;
+alter table public.food_entries enable row level security;
+alter table public.saved_barcodes enable row level security;
+do $$
+declare t text;
+begin
+  foreach t in array array['nutrition_goals','food_entries','saved_barcodes'] loop
+    if not exists (select 1 from pg_policies where schemaname='public' and tablename=t and policyname='Own nutrition data') then
+      execute format('create policy "Own nutrition data" on public.%I for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id)', t);
+    end if;
+    execute format('grant select,insert,update,delete on public.%I to authenticated', t);
+  end loop;
+end $$;
+
+-- Stage 30: optional label values per serving. Null means unknown.
+alter table public.food_entries
+  add column if not exists sodium_mg numeric check (sodium_mg >= 0),
+  add column if not exists sugars numeric check (sugars >= 0),
+  add column if not exists fiber numeric check (fiber >= 0),
+  add column if not exists saturated_fat numeric check (saturated_fat >= 0),
+  add column if not exists added_sugars numeric check (added_sugars >= 0);
+alter table public.saved_barcodes
+  add column if not exists sodium_mg numeric check (sodium_mg >= 0),
+  add column if not exists sugars numeric check (sugars >= 0),
+  add column if not exists fiber numeric check (fiber >= 0),
+  add column if not exists saturated_fat numeric check (saturated_fat >= 0),
+  add column if not exists added_sugars numeric check (added_sugars >= 0);
+
+create or replace function public.remember_barcode() returns trigger
+language plpgsql security invoker set search_path = '' as $$
+begin
+  if new.barcode is null then return new; end if;
+  if tg_op = 'UPDATE' and
+    (old.barcode,old.name,old.serving,old.calories,old.protein,old.carbs,old.fat,
+      old.sodium_mg,old.sugars,old.fiber,old.saturated_fat,old.added_sugars)
+    is not distinct from
+    (new.barcode,new.name,new.serving,new.calories,new.protein,new.carbs,new.fat,
+      new.sodium_mg,new.sugars,new.fiber,new.saturated_fat,new.added_sugars)
+  then return new; end if;
+  insert into public.saved_barcodes(user_id,barcode,name,serving,calories,protein,carbs,fat,
+      sodium_mg,sugars,fiber,saturated_fat,added_sugars)
+  values (new.user_id,new.barcode,new.name,new.serving,new.calories,new.protein,new.carbs,new.fat,
+      new.sodium_mg,new.sugars,new.fiber,new.saturated_fat,new.added_sugars)
+  on conflict (user_id,barcode) do update set name=excluded.name, serving=excluded.serving,
+    calories=excluded.calories, protein=excluded.protein, carbs=excluded.carbs, fat=excluded.fat,
+    sodium_mg=excluded.sodium_mg, sugars=excluded.sugars, fiber=excluded.fiber, saturated_fat=excluded.saturated_fat, added_sugars=excluded.added_sugars;
+  return new;
+end $$;
+create or replace trigger remember_barcode after insert or update on public.food_entries
+for each row execute function public.remember_barcode();

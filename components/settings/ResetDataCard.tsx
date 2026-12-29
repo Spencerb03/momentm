@@ -5,11 +5,13 @@
 // then type RESET to unlock the button.
 
 import { useState } from "react";
+import { useNutrition } from "@/components/NutritionProvider";
 import Link from "next/link";
 import Card from "@/components/Card";
 import { RESET_TABLES, RESET_WORD, resetAllData, type ResetResult } from "@/lib/data/reset";
 
 export default function ResetDataCard() {
+  const { refresh } = useNutrition();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -23,6 +25,7 @@ export default function ResetDataCard() {
     setError("");
     try {
       setResult(await resetAllData());
+      refresh();
       setOpen(false);
       setTyped("");
     } catch (err) {

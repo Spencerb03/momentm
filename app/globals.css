@@ -195,6 +195,14 @@ ul {
   color: var(--color-text-muted);
 }
 
+/* Keep all seven tabs visible on narrow phones. */
+@media (max-width: 440px) {
+  .nav-link {
+    font-size: clamp(0.5625rem, 2.55vw, 0.7rem);
+    letter-spacing: -0.02em;
+  }
+}
+
 .nav-link:hover {
   color: var(--color-text);
 }
@@ -2338,4 +2346,21 @@ textarea.input {
   100% {
     box-shadow: 0 0 0 3px transparent;
   }
+}
+
+.quick-meal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.quick-meal h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.quick-meal > p {
+  flex-basis: 100%;
 }

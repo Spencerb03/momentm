@@ -7,6 +7,7 @@
 // everything stays editable.
 
 import { useEffect, useRef, useState } from "react";
+import { useNutrition } from "@/components/NutritionProvider";
 import Link from "next/link";
 import {
   finishDay,
@@ -55,6 +56,7 @@ export default function DayReviewCard({
   workouts: Workout[];
   onLogZero: (habitId: string) => Promise<void>;
 }) {
+  const nutrition = useNutrition();
   const showMotivation = usePrefs().show_motivation;
   const today = todayKey();
   const [review, setReview] = useState<DayReview | null>(null);
@@ -142,7 +144,7 @@ export default function DayReviewCard({
     (!challengeLine || challengeLine.done === challengeLine.total) &&
     planned.every((p) => p.status === "done");
   // No habits, challenge, or planned workouts: no highlight (nothing to review).
-  const nothingToReview = total === 0 && !challengeLine && planned.length === 0;
+  const nothingToReview = total === 0 && !challengeLine && planned.length === 0 && !nutrition.count(date);
 
   return (
     <div className="review-dropdown" ref={box}>
@@ -240,6 +242,15 @@ export default function DayReviewCard({
                 ))}
               </ul>
             )}
+          </div>
+
+          <div className="review-section">
+            <strong>Nutrition</strong>
+            <span className="small">
+              {nutrition.status || `${nutrition.count(date)} of 4 meal categories logged. `}
+              {!nutrition.status && (nutrition.qualifies(date) ? "Streak goal met." : "Log any two to count this day.")}
+            </span>
+            <Link className="link-button small" href={`/nutrition?date=${date}`}>View food log</Link>
           </div>
 
           {challengeLine && (

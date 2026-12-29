@@ -15,6 +15,7 @@ import {
 import MainNav from "./MainNav";
 import Icon from "./Icon";
 import { ProfileProvider } from "./ProfileProvider";
+import { NutritionProvider } from "./NutritionProvider";
 import ThemeSync from "./ThemeSync";
 
 const STORAGE_KEY = "momentm.navCollapsed";
@@ -56,7 +57,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <MainNav collapsed={collapsed} onToggle={toggle} />
 
         <main className="app-content">
-          {children}
+          <NutritionProvider>{children}</NutritionProvider>
         </main>
       </div>
     </ProfileProvider>

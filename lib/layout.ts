@@ -7,11 +7,11 @@
 // Rules:
 // - Daily habits always show; the other sections can be hidden.
 // - Sections or habits missing from the saved order (e.g. a new habit)
-//   go after the saved ones, in their usual order.
+//   go after the saved ones, except the quick food log starts at the top.
 // - "Move to bottom" keeps the chosen order within the unfinished and the
 //   finished groups.
 
-export type SectionId = "habits" | "workouts" | "challenge" | "journal";
+export type SectionId = "nutrition" | "habits" | "workouts" | "challenge" | "journal";
 export type Density = "comfortable" | "compact";
 export type CompletedPlacement = "stay" | "bottom";
 export type NavSide = "left" | "right"; // sidebar on tablets/computers
@@ -31,6 +31,7 @@ export type LayoutSettings = {
 };
 
 export const SECTIONS: { id: SectionId; label: string; optional: boolean }[] = [
+  { id: "nutrition", label: "Quick food log", optional: true },
   { id: "habits", label: "Habits checklist", optional: false },
   { id: "workouts", label: "Scheduled workouts", optional: true },
   { id: "challenge", label: "Challenge progress", optional: true },
@@ -71,8 +72,10 @@ export function cleanLayout(raw: unknown): LayoutSettings {
       visible: s.id === "habits" ? true : s.visible !== false,
     });
   }
+  // Put the meal shortcut near the date picker until the user moves it.
+  if (!seen.has("nutrition")) sections.unshift({ id: "nutrition", visible: true });
   for (const s of SECTIONS)
-    if (!seen.has(s.id)) sections.push({ id: s.id, visible: true });
+    if (s.id !== "nutrition" && !seen.has(s.id)) sections.push({ id: s.id, visible: true });
 
   return {
     sections,

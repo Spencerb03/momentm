@@ -6,6 +6,7 @@
 // scrolls to it, and it's briefly highlighted. Arrow keys + Enter work too.
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import AppearanceSettings from "./AppearanceSettings";
 import LayoutSettings from "./LayoutSettings";
 import UnitsSettings from "./UnitsSettings";
@@ -141,6 +142,10 @@ export default function SettingsView() {
       </Panel>
       <Panel id="preferences" tab={tab}>
         <UnitsSettings />
+        <Link id="setting-nutrition" className="card" href="/nutrition?edit=goals">
+          <strong>Nutrition goals →</strong>
+          <p className="muted small">Edit daily calories, protein, carbs, and fat.</p>
+        </Link>
         <TrackingSettings />
         <MotionSettings />
       </Panel>

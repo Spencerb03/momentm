@@ -19,6 +19,9 @@ export const RESET_TABLES = [
   { table: "challenges", label: "challenges" },
   { table: "habits", label: "habits (and their logs)" },
   { table: "planned_workouts", label: "planned workouts" },
+  { table: "food_entries", label: "food log" },
+  { table: "saved_barcodes", label: "saved barcodes" },
+  { table: "nutrition_goals", label: "nutrition goals and history" },
   { table: "workouts", label: "workouts" },
   { table: "journal_entries", label: "journal entries" },
   { table: "day_reviews", label: "end-of-day reviews" },
@@ -31,8 +34,8 @@ export type ResetResult = { deleted: { label: string; count: number }[]; failed:
 export async function resetAllData(): Promise<ResetResult> {
   const result: ResetResult = { deleted: [], failed: [] };
   for (const { table, label } of RESET_TABLES) {
-    // supabase-js requires a filter on delete; "id is not null" matches every row.
-    const { error, count } = await db().from(table).delete({ count: "exact" }).not("id", "is", null);
+    // supabase-js requires a filter on delete; "user_id is not null" matches every row.
+    const { error, count } = await db().from(table).delete({ count: "exact" }).not("user_id", "is", null);
     if (error) {
       // A table that was never created has nothing to delete.
       if (error.message.includes("Could not find the table")) continue;
