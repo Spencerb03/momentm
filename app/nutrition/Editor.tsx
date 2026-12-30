@@ -6,13 +6,16 @@ import { listSavedFoods } from "@/lib/data/nutrition";
 import { formatDayLabel, parseDateKey } from "@/lib/dates";
 import { copyFood, libraryFoods, pastMeals, type LibraryFood, type PastMeal } from "@/lib/foodLibrary";
 import { meals, totals, type FoodInput, type Meal } from "@/lib/nutrition";
+import CatalogResults from "./CatalogResults";
+import type { Product } from "@/lib/productSearch";
+import { type CatalogFood } from "@/lib/foodCatalog";
 import FoodEditor, { type Edit } from "./FoodEditor";
 import styles from "./nutrition.module.css";
 
 export type { Edit };
 type Props = { edit: Edit; date: string; close: () => void };
 type View = "foods" | "history" | "draft";
-type Selection = { initial?: FoodInput; index?: number; scan?: boolean };
+type Selection = { product?: Product; catalog?: CatalogFood; initial?: FoodInput; index?: number; scan?: boolean };
 const calories = (value: number) => Math.round(value).toLocaleString() + " cal";
 
 export default function Editor(props: Props) {
@@ -91,7 +94,10 @@ function AddFood({ meal, date, close }: Omit<Props, "edit"> & { meal: Meal }) {
   const results = useMemo(() => view === "foods" ? libraryFoods(foods, saved, query) : [],
     [view, foods, saved, query]);
 
-  if (selection) return <FoodEditor edit={{meal}} date={date} initial={selection.initial}
+  const search = query.trim();
+  const searchDatabase = search.length >= 2 && /[a-z]/i.test(search);
+
+  if (selection) return <FoodEditor product={selection.product} catalog={selection.catalog} edit={{meal}} date={date} initial={selection.initial}
     scan={selection.scan} close={() => setSelection(null)}
     onDraft={draft ? item => {
       setDraft(selection.index == null ? [...draft, item] :
@@ -103,9 +109,9 @@ function AddFood({ meal, date, close }: Omit<Props, "edit"> & { meal: Meal }) {
   const target = parseDateKey(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   const sum = totals(draft ?? []);
 
-  return <dialog ref={dialog} className={styles.dialog} aria-labelledby="add-food-title"
+  return <dialog ref={dialog} className={view === "foods" ? `${styles.dialog} ${styles.foodPicker}` : styles.dialog} aria-labelledby="add-food-title"
     onCancel={e => { e.preventDefault(); if (!busy) close(); }}>
-    <div className={styles.row}>
+    <div className={styles.editorHeader}>
       <h2 id="add-food-title">{view === "draft" ? "Review " + meal : "Add to " + meal}</h2>
       <button className="btn btn-icon" aria-label="Close" disabled={busy} onClick={close}>×</button>
     </div>
@@ -117,21 +123,27 @@ function AddFood({ meal, date, close }: Omit<Props, "edit"> & { meal: Meal }) {
     {libraryError && <p className="small error-text">{libraryError}</p>}
     {view === "foods" && <>
       {draft && <button className="link-button" onClick={() => show("draft")}>‹ Back to meal draft</button>}
-      <input type="search" className="input" placeholder="Search by food or barcode" aria-label="Search my foods"
+      <input type="search" className="input" placeholder="Search foods, brands or restaurants" aria-label="Search foods or barcode"
         value={query} onChange={e => setQuery(e.target.value)} />
       <div className={styles.actions}>
         <button className="btn btn-primary" onClick={() => setSelection({scan:true})}>Scan barcode</button>
         <button className="btn" onClick={() => setSelection({})}>Enter manually</button>
       </div>
-      <p className="muted small">Scans with complete labels are saved here automatically.</p>
-      <div className={styles.results}>
-        {results.map(item => <button key={item.barcode || JSON.stringify([item.name,item.serving])}
-          onClick={() => setSelection({initial:copyFood(item,date,meal)})}>
-          <span><strong>{item.name}</strong><small>{item.serving}{item.barcode && " · " + item.barcode}</small></span>
-          <span>{calories(item.calories)}</span>
-        </button>)}
-        {!results.length && !status && <p className="muted">{query ? "No matching foods." : "Scan a barcode or log your first food to start your library."}</p>}
-      </div>
+
+      <section key={search} className={styles.foodResults} aria-label="Food results">
+        {searchDatabase && results.length > 0 && <strong>My foods</strong>}
+        {(results.length > 0 || !searchDatabase) && <div className={styles.results}>
+          {results.map(item => <button key={item.barcode || JSON.stringify([item.name,item.serving])}
+            onClick={() => setSelection({initial:copyFood(item,date,meal)})}>
+            <span><strong>{item.name}</strong><small>{item.serving}</small></span>
+            <span>{calories(item.calories)}</span>
+          </button>)}
+          {!results.length && !status && !searchDatabase && <p className="muted">{query ? "No matching foods." : "Scan a barcode or log your first food to start your library."}</p>}
+        </div>}
+        {searchDatabase && <CatalogResults query={search} choose={option =>
+          setSelection({ catalog: option.catalog, product: option.catalog ? undefined : option, initial: copyFood(option.food, date, meal) })
+        } />}
+      </section>
     </>}
     {view === "history" && <>
       <label className="field">Previous meals

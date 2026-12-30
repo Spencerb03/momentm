@@ -72,7 +72,8 @@ export function mealAt(time: Date): Meal {
 // Use a weight or volume when printed on the label, including "1 piece (24 g)".
 // Otherwise scale by a count, or by fractions of one complete label serving.
 export function servingBasis(label: string) {
-  const metric = label.match(/(?:^|[\s(=])(\d+(?:[.,]\d+)?)\s*(g|grams?|ml|millilit(?:er|re)s?)\b/i);
+  // Prefer the final weight when the household measure includes another amount.
+  const metric = label.match(/\((\d+(?:[.,]\d+)?)\s*(g|ml)\)$/i) ?? label.match(/(?:^|[\s(=])(\d+(?:[.,]\d+)?)\s*(g|grams?|ml|millilit(?:er|re)s?)\b/i);
   if (metric) {
     const size = Number(metric[1].replace(",", "."));
     const unit = /100\s*g\s*\/\s*100\s*ml/i.test(label) ? "g or ml" :

@@ -128,5 +128,14 @@ supabase/
 - Stage 31: Full-screen barcode scanner with a targeting frame, on-device ZXing WebAssembly decoding, retry guidance, photo scanning and manual entry. Only barcode digits are sent for lookup.
 - Stage 32: Preview calories, macros and other nutrition facts as you adjust serving size and quantity. Edit the food label separately. Logged portions are stored as equivalent label servings.
 - Stage 33: Log food opens My foods and Relog meal on Nutrition and Today. Search earlier entries and saved barcodes, including complete barcode lookups saved before logging. Copy a previous meal, adjust servings, add or remove items, then log the draft in one insert. Earlier entries stay unchanged.
+- Stage 34: Log food searches saved foods and a local catalog of 7,793 [USDA FoodData Central SR Legacy](https://fdc.nal.usda.gov/download-datasets/) records (April 2018). USDA portions use gram weights and nutrient amounts per 100 g. Missing values stay blank. Rebuild the static catalog with `python3 scripts/usda_catalog.py /path/to/FoodData_Central_sr_legacy_food_csv_2018-04.zip`.
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.
+
+## Branded food and restaurant search
+
+The grocery index uses the [October 2026 USDA branded food CSV](https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_branded_food_csv_2026-10-29.zip). The importer filters U.S. labels to products with known serving weights or volumes and calories, protein, carbohydrate and fat. It converts the amounts per 100 g or ml to one label serving. The app server searches a compressed copy. It receives the search text and pagination offset. No external food search credentials are required.
+
+Restaurant data is adapted from [Snackly’s 2026 US Restaurant Chains Nutrition dataset](https://caloaiapp.com/coach-score-index), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use the [item CSV](https://huggingface.co/datasets/snacklyapp/us-restaurant-nutrition-coach-score-2026/resolve/main/coach-score-items.csv). The importer keeps guide and curated entries, omits scores and tags, and flags curated entries as estimates. A menu serving may be a single ingredient, side, slice or entrée. Selected estimates were updated against [McDonald’s US](https://www.mcdonalds.com/us/en-us/product/big-mac.html), [McDonald’s US nutrition table](https://nutritioncalculatorus.com/mcdonalds-menu-nutrition/) and [Crunchwrap Supreme nutrition](https://fastfoodnutritioncalc.com/calories/taco-bell-crunchwrap-supreme/).
+
+These are snapshots. To refresh, review the source formats and spot corrections in scripts/search_foods.py, then run `python3 scripts/search_foods.py coach-score-items.csv FoodData_Central_branded_food_csv_2026-10-29.zip`. Omit the ZIP to refresh menus alone. Update the filenames and displayed years for a new release. Run `node --test tests/*.test.mjs` before deploying the regenerated files.

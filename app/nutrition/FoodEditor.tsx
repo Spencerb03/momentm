@@ -6,21 +6,26 @@ import { useNutrition } from "@/components/NutritionProvider";
 import ConfirmButton from "@/components/ui/ConfirmButton";
 import { lookupFood, rememberScan } from "@/lib/data/nutrition";
 import { extraFacts, goalOn, macros, normalizeBarcode, type Facts, type Food, type FoodInput, type Meal } from "@/lib/nutrition";
+import { catalogFacts, type CatalogFood } from "@/lib/foodCatalog";
+import type { Product } from "@/lib/productSearch";
 import Portion from "./Portion";
 import Scanner from "./Scanner";
 import styles from "./nutrition.module.css";
 
 export type Edit = { meal: Meal; food?: Food } | "goals";
 
-export default function FoodEditor({ edit, date, close, initial, scan, onDraft }: {
+export default function FoodEditor({ edit, date, close, initial, scan, onDraft, catalog, product }: {
   edit: Edit;
   date: string;
   close: () => void;
   initial?: FoodInput;
+  catalog?: CatalogFood;
+  product?: Product;
   scan?: boolean;
   onDraft?: (item: FoodInput) => void;
 }) {
   const { log, remove, goals, setTarget } = useNutrition();
+  const [showBarcode, setShowBarcode] = useState(!!scan);
   const barcodeInput = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const isGoal = edit === "goals";
@@ -32,6 +37,7 @@ export default function FoodEditor({ edit, date, close, initial, scan, onDraft }
   const [scanning, setScanning] = useState(!!scan);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [quantity, setQuantity] = useState(String(initial?.servings ?? food?.servings ?? 1));
   const [version, setVersion] = useState(0);
   useLayoutEffect(() => {
     const element = dialog.current!;
@@ -108,29 +114,53 @@ export default function FoodEditor({ edit, date, close, initial, scan, onDraft }
 
   return <dialog ref={dialog} className={styles.dialog} aria-labelledby="editor-title"
     onCancel={event => { event.preventDefault(); if (!busy) close(); }}>
-    <div className={styles.row}>
-      <h2 id="editor-title">{isGoal ? "Daily nutrition goals" : food ? "Edit food" : "Add to " + edit.meal}</h2>
-      <button className="btn btn-icon" aria-label="Close" disabled={busy} onClick={close}>×</button>
-    </div>
+    <header className={styles.editorHeader}>
+      {!isGoal && !food && (
+        <button type="button" className={styles.back} aria-label="Back" disabled={busy} onClick={close}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M20 12H4m7-7-7 7 7 7" />
+          </svg>
+        </button>
+      )}
+      <h2 id="editor-title">{isGoal ? "Daily nutrition goals" : food ? "Edit food" :
+        !initial && !source && !showBarcode ? "Enter manually" : "Add to " + edit.meal}</h2>
+      {(isGoal || food) && <button className="btn btn-icon" aria-label="Close" disabled={busy} onClick={close}>×</button>}
+    </header>
     {isGoal ? <p className="muted small">Changes apply from today onward. Earlier days keep their targets.</p> :
-      !food && !initial && <div className="stack-tight">
-        {scanning ? <Scanner close={() => setScanning(false)} onRead={lookup} manual={() => {
-            setScanning(false);
-            requestAnimationFrame(() => barcodeInput.current?.focus());
-          }} /> :
-          <button className="btn" disabled={busy} onClick={() => setScanning(true)}>Scan barcode</button>}
-        <div className={styles.row}>
+      !food && !initial && !source && <>
+        {scanning && <Scanner close={close} onRead={lookup} manual={() => {
+          setScanning(false);
+          requestAnimationFrame(() => barcodeInput.current?.focus());
+        }} />}
+        {showBarcode && <div className={styles.row}>
           <input ref={barcodeInput} className="input" aria-label="Barcode" inputMode="numeric" placeholder="Barcode number" value={code}
             disabled={busy || scanning} onChange={e => setCode(e.target.value)}
             onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void lookup(code); } }} />
           <button className="btn" disabled={busy || scanning || !code.trim()} onClick={() => lookup(code)}>Look up</button>
-        </div>
-        {!source && <p className="small muted">Or enter the label below. Looking up a barcode replaces the fields with your saved facts or data from <a className="link-button" href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a>.</p>}
-      </div>}
+        </div>}
+      </>}
     {busy && !source && matched && !food && <p role="status">Looking up {matched}…</p>}
     {source && <p className="small" role="status">{source === "Open Food Facts" ? <a className="link-button" href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">{source}</a> : source} · Check the label before saving.</p>}
     {error && <p className="error-text" role="alert">{error}</p>}
     <form onSubmit={submit}>
+      {product && <p className="small muted">
+        {product.fdcId ? <a className="link-button" href={`https://fdc.nal.usda.gov/food-details/${product.fdcId}/nutrients`} target="_blank" rel="noreferrer">USDA branded foods · 2026</a> :
+          <><a className="link-button" href="https://caloaiapp.com/coach-score-index" target="_blank" rel="noreferrer">Snackly 2026</a>
+            {product.verified ? " · Restaurant nutrition guide" : " · Estimate. Check the current menu for changes."}</>}
+      </p>}
+      {catalog && <div className="stack-tight">
+        <label className="field">USDA portion
+          <select className="input" disabled={busy} defaultValue="0" onChange={e => {
+            setFacts(catalogFacts(catalog, Number(e.target.value)));
+            setVersion(n => n + 1);
+          }}>
+            {catalog[3].map((_, i) => <option key={i} value={i}>{catalogFacts(catalog, i).serving}</option>)}
+            <option value={catalog[3].length}>100 g</option>
+          </select>
+        </label>
+        <p className="small muted">Choosing a portion reloads the <a className="link-button" href={`https://fdc.nal.usda.gov/food-details/${catalog[0]}/nutrients`} target="_blank" rel="noreferrer">USDA nutrition facts</a>.</p>
+      </div>}
       <fieldset key={version} disabled={busy || scanning} className="field stack-tight">
         {isGoal ? (
           <div className="field-row">
@@ -141,9 +171,13 @@ export default function FoodEditor({ edit, date, close, initial, scan, onDraft }
               <input className="input" name={key} type="number" inputMode="decimal" min="0" step="any" required defaultValue={facts[key] ?? ""} />
             </label>)}
           </div>
-        ) : <Portion facts={facts} servings={initial?.servings ?? food?.servings ?? 1} barcode={matched} />}
+        ) : <Portion manual={!food && !initial && !source} facts={facts} count={quantity} setCount={setQuantity} barcode={matched} />}
         <button className="btn btn-primary" type="submit">{busy ? "Working…" : isGoal ? "Save goals" : onDraft ? "Update meal draft" : food ? "Save changes" : "Log food"}</button>
-        {!food && !isGoal && <button type="button" className="btn" onClick={close}>Back</button>}
+        {!food && !initial && !isGoal && !showBarcode && <button type="button" className={styles.barcodeLink}
+          onClick={() => {
+            setShowBarcode(true);
+            requestAnimationFrame(() => barcodeInput.current?.focus());
+          }}>Enter barcode number</button>}
         {food && <ConfirmButton label="Remove food" danger question="Remove this entry from your log?" onConfirm={() => run(() => remove(food.id))} />}
       </fieldset>
     </form>
