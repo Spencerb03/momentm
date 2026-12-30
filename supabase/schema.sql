@@ -778,3 +778,6 @@ commit;
 -- Recipe definitions and immutable ingredient snapshots on individual log entries.
 alter table public.saved_meals add column if not exists recipe jsonb;
 alter table public.food_entries add column if not exists ingredients jsonb;
+
+-- Optional calorie schedule for each effective-dated nutrition goal.
+alter table public.nutrition_goals add column if not exists weekly_plan jsonb;

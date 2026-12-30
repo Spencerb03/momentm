@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import WeeklyChart from "@/app/nutrition/WeeklyChart";
 import Link from "next/link";
 import Card from "@/components/Card";
 import { useNutrition } from "@/components/NutritionProvider";
@@ -30,6 +31,8 @@ export default function NutritionCard({ period }: { period: Period }) {
   return <Card id="nutrition" title="Nutrition">
     {status ? <p role="status">{status}</p> : <div className="stack-tight">
       <p><strong>Today</strong> · {round(consumed)}{target && ` / ${round(target.calories)}`} cal</p>
+      <WeeklyChart/>
+      <h3>{period === "all" ? "All time" : period === "7d" ? "Last 7 days" : "Last 30 days"}</h3>
       {days.size ? <>
         <div className="stat-grid" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
           <div className="stat-tile">

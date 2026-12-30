@@ -5,9 +5,10 @@ import { todayKey } from "@/lib/dates";
 import { useNutrition } from "@/components/NutritionProvider";
 import ConfirmButton from "@/components/ui/ConfirmButton";
 import { lookupFood, rememberScan } from "@/lib/data/nutrition";
-import { extraFacts, goalOn, macros, normalizeBarcode, type Facts, type Food, type FoodInput, type Meal } from "@/lib/nutrition";
+import { extraFacts, baseGoalOn, normalizeBarcode, type Facts, type Food, type FoodInput, type Meal } from "@/lib/nutrition";
 import { catalogFacts, type CatalogFood } from "@/lib/foodCatalog";
 import type { Product } from "@/lib/productSearch";
+import BudgetFields from "./BudgetFields";
 import Portion from "./Portion";
 import Scanner from "./Scanner";
 import styles from "./nutrition.module.css";
@@ -31,7 +32,7 @@ export default function FoodEditor({ edit, date, close, initial, scan, onDraft, 
   const dialog = useRef<HTMLDialogElement>(null);
   const isGoal = edit === "goals";
   const food = isGoal ? undefined : edit.food;
-  const [facts, setFacts] = useState<Partial<Facts>>(initial ?? food ?? (isGoal ? goalOn(goals, todayKey()) ?? {} : {}));
+  const [facts, setFacts] = useState<Partial<Facts>>(initial ?? food ?? (isGoal ? baseGoalOn(goals, todayKey()) ?? {} : {}));
   const [code, setCode] = useState(initial?.barcode ?? food?.barcode ?? "");
   const [matched, setMatched] = useState(initial?.barcode ?? food?.barcode ?? "");
   const [source, setSource] = useState("");
@@ -97,7 +98,7 @@ export default function FoodEditor({ edit, date, close, initial, scan, onDraft, 
       calories: Number(form.get("calories")), protein: Number(form.get("protein")),
       carbs: Number(form.get("carbs")), fat: Number(form.get("fat")),
     };
-    if (edit === "goals") return run(() => setTarget({ ...values, effective_date: todayKey() }));
+    if (edit === "goals") return run(() => setTarget({ ...values, weekly_plan: JSON.parse(String(form.get("weekly_plan"))), effective_date: todayKey() }));
     const barcode = normalizeBarcode(code);
     if (barcode && barcode !== matched) return setError("Look up this barcode first or clear it for manual entry.");
     const name = String(form.get("name")).trim();
@@ -124,7 +125,7 @@ export default function FoodEditor({ edit, date, close, initial, scan, onDraft, 
           </svg>
         </button>
       )}
-      <h2 id="editor-title">{isGoal ? "Daily nutrition goals" : food ? "Edit food" : ingredient ? "Recipe ingredient" :
+      <h2 id="editor-title">{isGoal ? "Nutrition goals" : food ? "Edit food" : ingredient ? "Recipe ingredient" :
         !initial && !source && !showBarcode ? "Enter manually" : "Add to " + edit.meal}</h2>
       {(isGoal || food) && <button className="btn btn-icon" aria-label="Close" disabled={busy} onClick={close}>×</button>}
     </header>
@@ -163,17 +164,8 @@ export default function FoodEditor({ edit, date, close, initial, scan, onDraft, 
         <p className="small muted">Choosing a portion reloads the <a className="link-button" href={`https://fdc.nal.usda.gov/food-details/${catalog[0]}/nutrients`} target="_blank" rel="noreferrer">USDA nutrition facts</a>.</p>
       </div>}
       <fieldset key={version} disabled={busy || scanning} className="field stack-tight">
-        {isGoal ? (
-          <div className="field-row">
-            <label className="field">Calories
-              <input className="input" name="calories" type="number" min="1" step="1" inputMode="numeric" required defaultValue={facts.calories ?? ""} />
-            </label>
-            {macros.map(({key,label}) => <label key={key} className="field">{label} (g)
-              <input className="input" name={key} type="number" inputMode="decimal" min="0" step="any" required defaultValue={facts[key] ?? ""} />
-            </label>)}
-          </div>
-        ) : <Portion manual={!food && !initial && !source} facts={facts} count={quantity} setCount={setQuantity} barcode={matched} />}
-        <button className="btn btn-primary" type="submit">{busy ? "Working…" : isGoal ? "Save goals" : ingredient ? "Update recipe draft" : onDraft ? "Update meal draft" : food ? "Save changes" : "Log food"}</button>
+        {isGoal ? <BudgetFields goal={baseGoalOn(goals,todayKey())}/> : <Portion manual={!food && !initial && !source} facts={facts} count={quantity} setCount={setQuantity} barcode={matched} />}
+        {!isGoal && <button className="btn btn-primary" type="submit">{busy ? "Working…" : ingredient ? "Update recipe draft" : onDraft ? "Update meal draft" : food ? "Save changes" : "Log food"}</button>}
         {!food && !initial && !isGoal && !showBarcode && <button type="button" className={styles.barcodeLink}
           onClick={() => {
             setShowBarcode(true);

@@ -31,7 +31,7 @@
 }
 .page button:hover { background: var(--soft); }
 .calendar { padding: 6px 10px 10px; font-size: .9rem; }
-.calendar .row button { font-size: 1.45rem; width: 38px; height: 38px; }
+.calendar .row > button { font-size: 1.45rem; width: 38px; height: 38px; }
 .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .week button {
   color: var(--muted);
@@ -305,3 +305,6 @@
 .meal .ingredients summary { margin-right: 0; font-size: .9rem; color: var(--accent); min-height: 44px; }
 .dialog input[type="file"] { width: 100%; padding: 10px; }
 .dialog textarea { resize: vertical; }
+.week button[aria-pressed="false"]:has(i[data-logged="false"]) b { color:var(--muted); }
+.calendar > .row {gap:4px}
+.calendar > .row > strong {text-align:center}

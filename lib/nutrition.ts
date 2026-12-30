@@ -22,7 +22,8 @@ export type NutritionTotals = Nutrients & { calories: number };
 
 export const meals = ["Breakfast", "Lunch", "Dinner", "Snacks"] as const;
 export type Meal = typeof meals[number];
-export type Goal = NutritionTotals & { effective_date: string };
+export type WeeklyPlan = { mode: "extra" | "average"; days: number[]; bonus: number };
+export type Goal = NutritionTotals & { effective_date: string; weekly_plan?: WeeklyPlan | null };
 export type Facts = NutritionTotals & ExtraFacts & { name: string; serving: string };
 export type FoodInput = Facts & { ingredients?: Ingredient[] | null; meal: Meal; log_date: string; barcode: string | null; servings: number };
 export type Food = FoodInput & { id: string };
@@ -49,7 +50,7 @@ export function extraTotal(items: FoodInput[], key: ExtraKey) {
   return { total: known ? total : null, partial: known > 0 && known < items.length };
 }
 
-export function goalOn(goals: Goal[], date: string) {
+export function baseGoalOn(goals: Goal[], date: string) {
   return goals.reduce<Goal | undefined>((best, goal) =>
     goal.effective_date <= date && (!best || goal.effective_date > best.effective_date)
       ? goal : best, undefined);
@@ -116,4 +117,54 @@ export function recipeServing(items: FoodInput[], recipe: Recipe, name: string):
     ...extras,
     ingredients: items.map(item => ({name:item.name, serving:item.serving, servings:item.servings/count})),
   };
+}
+
+// Indexed by local weekday (Sunday = 0). Allocate indivisible calories once, deterministically.
+export function calorieSchedule(base: number, plan?: WeeklyPlan | null) {
+  const days = Array.from({length:7}, (_,i) => i);
+  if (!plan?.days.length) return days.map(() => base);
+  const regular = days.filter(i=>!plan.days.includes(i));
+  const offset = plan.mode === "average" ? (7-regular.length)*plan.bonus : 0;
+  return days.map(i=>{
+    const index = regular.indexOf(i);
+    if (index < 0) return base + plan.bonus;
+    return base - Math.floor(offset/regular.length) - Number(index < offset%regular.length);
+  });
+}
+
+export function goalOn(goals: Goal[], date: string) {
+  const goal = baseGoalOn(goals,date);
+  if (!goal?.weekly_plan) return goal;
+  const weekday = new Date(date+"T12:00:00").getDay();
+  return {...goal, calories:calorieSchedule(goal.calories,goal.weekly_plan)[weekday]};
+}
+
+export const chartMetrics = [
+  {key:"calories",label:"Calories",unit:"cal"},
+  ...macros.map(m => ({...m,unit:"g"})),
+  ...extraFacts,
+] as const;
+export type Metric = typeof chartMetrics[number]["key"];
+
+export function weekNutrition(foods: Food[], goals: Goal[], dates: string[], key: Metric) {
+  const grouped = new Map(dates.map(date=>[date, [] as Food[]]));
+  for (const food of foods) grouped.get(food.log_date)?.push(food);
+  const days = dates.map(date=>{
+    const items = grouped.get(date)!;
+    const sum = totals(items);
+    const goal = goalOn(goals,date);
+    const main = key === "calories" || key === "protein" || key === "carbs" || key === "fat";
+    const {total,partial} = main ? {total:items.length ? sum[key] : null, partial:false} : extraTotal(items,key);
+    return {date,items,sum,goal,value:total,partial,target:main ? goal?.[key] : undefined};
+  });
+  const known = days.filter(d=>d.value != null);
+  const compared = known.filter(d=>d.target != null);
+  const targeted = days.filter(d=>d.goal);
+  const total = known.reduce((s,d)=>s+d.value!,0);
+  const budget = targeted.reduce((s,d)=>s+d.goal!.calories,0);
+  const used = targeted.reduce((s,d)=>s+d.sum.calories,0);
+  return {days,total,logged:known.length,average:known.length ? total/known.length : null,
+    difference:compared.length ? compared.reduce((s,d)=>s+d.value!-d.target!,0)/compared.length : null,
+    within:compared.filter(d=>d.value! <= d.target!).length, compared:compared.length,
+    budget,used,targetDays:targeted.length, partial:known.some(d=>d.partial)};
 }

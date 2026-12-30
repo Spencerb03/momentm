@@ -1,0 +1,83 @@
+.chart,.modal {
+  --ink:var(--color-text);
+  --muted:var(--color-text-muted);
+  --accent:var(--color-accent);
+  --soft:var(--color-accent-soft);
+  font-variant-numeric:tabular-nums;
+  color:var(--ink);
+}
+.chart {display:grid;gap:12px;min-width:0;container-type:inline-size}
+.chart[data-compact="true"] {padding:16px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius)}
+.line,.legend,.detail {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.chart a {color:var(--accent);font-weight:600;font-size:.9rem}
+.chart button,.modal button,.days button {
+  background:transparent;border:0;color:var(--color-accent);cursor:pointer;
+  font:inherit;font-weight:600;min-height:42px;border-radius:9px;padding:0 5px;
+}
+.chart .line button,.modal .line button,button.icon {min-width:42px;font-size:1.5rem;display:grid;place-items:center}
+.chart .line button:hover,.month button:hover,.days button:hover {background:var(--color-accent-soft)}
+.metrics {display:flex;flex-wrap:wrap;gap:4px;background:var(--color-bg);padding:4px;border-radius:12px}
+.chart .metrics button {flex:1 1 auto; font-size:.87rem;color:var(--muted)}
+.chart .metrics button[aria-pressed=true] {background:var(--color-accent-fill);color:var(--color-on-accent)}
+.plot,.month,.days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.plot {padding-top:12px}
+.chart .plot button {display:grid;gap:4px;padding:0;min-width:0;font-size:.8rem;color:var(--ink);border-radius:0}
+.plot button:hover {background:var(--soft)}
+.plot button[data-empty=true] {color:var(--muted)}
+.plot button[data-current=true] strong {background:var(--soft);color:var(--accent);border-radius:8px}
+.column {
+  height:176px;position:relative;display:flex;align-items:end;justify-content:center;
+  border-bottom:1px solid var(--color-border);
+  background:repeating-linear-gradient(to top,transparent 0 calc(25% - 1px),var(--color-border) calc(25% - 1px) 25%);
+}
+.chart[data-compact=true] .column {height:116px}
+.column i {position:absolute;left:0;right:0;border-top:2px dashed var(--ink);pointer-events:none;opacity:.72}
+.bar {width:55%;max-width:46px;background:var(--color-accent-fill);border-radius:6px 6px 0 0;position:relative;min-height:2px}
+.bar[data-over=true] {background-image:repeating-linear-gradient(135deg,transparent 0 5px,#ffffff38 5px 8px)}
+.bar b {position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);color:var(--ink);font-size:clamp(.64rem,3.3cqi,.84rem);z-index:1;background:var(--color-surface);border-radius:3px}
+.legend,.chart small {color:var(--muted);font-size:.81rem}
+.stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
+.stats dt {color:var(--muted);font-size:.85rem}
+.stats dd {margin:2px 0 0;font-size:1.06rem;font-weight:650}
+@container (min-width:530px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.budget {background:var(--soft);padding:12px;border-radius:12px;font-size:.88rem}
+.track {background:var(--color-surface);height:8px;border-radius:9px;overflow:hidden;margin:10px 0}
+.track div {background:var(--color-accent-fill);height:100%}
+.options {border-top:1px solid var(--color-border);font-size:.9rem}
+.options summary {cursor:pointer;color:var(--accent);font-weight:600;padding:12px 0 4px}
+.checks {display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:4px}
+.checks label {display:flex;align-items:center;min-height:42px;gap:7px}
+.checks input {accent-color:var(--color-accent-fill);width:18px;height:18px}
+.modal {margin:auto;width:min(390px,96vw);max-width:96vw;max-height:90dvh;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius);padding:16px}
+.modal::backdrop {background:#0008}
+.month {margin:14px 0}
+.month button {display:grid;place-items:center;align-content:center;gap:4px;color:var(--ink);font-size:.93rem;padding:0}
+.month button[data-logged=false] {color:var(--muted);font-weight:400}
+.month button[data-out=true] {opacity:.63}
+.month i {width:5px;height:5px;border-radius:50%}
+.month [data-logged=true] i {background:var(--accent)}
+.month button[aria-pressed=true],.days button[aria-pressed=true],.chart .save {
+  background:var(--color-accent-fill);color:var(--color-on-accent);
+}
+.month [aria-pressed=true][data-logged=true] i {background:currentColor}
+.modal .line button {font-size:1rem}
+.modal .line small {color:var(--accent)}
+.days {gap:3px}
+.days button {padding:0;font-size:.8rem;background:var(--color-bg)}
+.detail {border-top:1px solid var(--color-border);padding:9px 0;font-size:.92rem}
+.chart .save {display:block;text-align:center;width:100%;border-radius:10px;padding:12px;margin-top:12px}
+.save:disabled {opacity:.6;cursor:default}
+.options .compare {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  align-items:center;
+  text-align:right;
+  width:100%;
+  padding:8px 0;
+  font-size:.84rem;
+  border-radius:0;
+  border-bottom:1px solid var(--color-border);
+}
+.compare > :first-child {text-align:left}
+.compare small {font-size:.75rem}
+.chart button.compare:hover {background:var(--soft)}

@@ -14,6 +14,7 @@ export type HydrationUnit = "oz" | "ml" | "L" | "cups";
 export type WeekStart = 0 | 1; // 0 = Sunday, 1 = Monday
 
 export type Preferences = {
+  nutrition_metrics: string[];
   weight_unit: WeightUnit;
   height_unit: HeightUnit;
   hydration_unit: HydrationUnit;
@@ -28,6 +29,7 @@ export type Preferences = {
 };
 
 export const DEFAULT_PREFS: Preferences = {
+  nutrition_metrics: ["calories","protein","carbs","fat"],
   weight_unit: "lb",
   height_unit: "ft_in",
   hydration_unit: "oz",
@@ -60,6 +62,7 @@ export function cleanPrefs(raw: unknown): Preferences {
   const pool = Number(x.pool_length);
   const duration = Number(x.default_duration);
   return {
+    nutrition_metrics: Array.isArray(x.nutrition_metrics) ? x.nutrition_metrics.filter(k=>typeof k==="string") : DEFAULT_PREFS.nutrition_metrics,
     weight_unit: oneOf(x.weight_unit, ["lb", "kg"] as const, "lb"),
     height_unit: oneOf(x.height_unit, ["ft_in", "cm"] as const, "ft_in"),
     hydration_unit: oneOf(

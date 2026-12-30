@@ -1,15 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { addDays, parseDateKey, todayKey, weekRange } from "@/lib/dates";
 import { usePrefs } from "@/lib/prefsStore";
 import { useNutrition } from "@/components/NutritionProvider";
 import { servingBasis, mealAt, macros, meals, totals, goalOn, extraFacts, extraTotal } from "@/lib/nutrition";
+import WeeklyChart, { CalendarPicker } from "./WeeklyChart";
 import SavedMeals from "./SavedMeals";
 
 import Card from "@/components/Card";
-import Link from "next/link";
+
 import Editor, { type Edit, type Start } from "./Editor";
 import styles from "./nutrition.module.css";
 
@@ -37,7 +38,13 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
   const targets = goalOn(goals, date);
   const goal = targets?.calories ?? 0;
   const { start } = weekRange(date);
-  const label = parseDateKey(date).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+  const label = parseDateKey(date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+
+  useEffect(() => {
+    if (!status && window.location.hash === "#food-log") {
+      document.getElementById("food-log")?.scrollIntoView();
+    }
+  }, [status]);
 
   if (status) return <div className="stack"><h1>Nutrition</h1><p role="status">{status}</p>
     {!status.startsWith("Loading") && <button className="btn" onClick={refresh}>Retry</button>}</div>;
@@ -59,6 +66,7 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
         <div className={styles.row}>
           <button aria-label="Previous week" onClick={() => setDate(addDays(date, -7))}>‹</button>
           <strong>{date === today && "Today · "}{label}</strong>
+          <CalendarPicker date={date} select={setDate}/>
           <button aria-label="Next week" onClick={() => setDate(addDays(date, 7))}>›</button>
         </div>
         <div className={styles.week}>
@@ -126,7 +134,7 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
         </details>
       </section>
       <div className={styles.row}>
-        <h2>Food log</h2>
+        <h2 id="food-log" style={{scrollMarginTop:"5rem"}}>Food log</h2>
         <span className="muted small">{count(date)} of 4 categories</span>
       </div>
       <section className={`card ${styles.log}`} aria-label="Meals" key={date}>
@@ -158,7 +166,7 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
       <p className="muted small" aria-live="polite">
         {qualifies(date) ? "Streak goal met." : "Log food in any two categories to count this day."} Check your streak progress in Today’s end-of-day review.
       </p>
-      <Link href="/progress#nutrition" className="link-button">View nutrition progress →</Link>
+      <WeeklyChart date={date} select={setDate}/>
       <Card title="Recipes">
         <SavedMeals recipes choose={template => {setStart({template}); setEdit({meal:template.meal});}}
           create={() => {setStart({create:[],recipe:true}); setEdit({meal:mealAt(new Date())});}} />
