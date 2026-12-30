@@ -53,3 +53,33 @@ export async function lookupFood(code: string) {
   if (!response.ok) throw new Error("Lookup unavailable. Enter the label manually or try again.");
   return { facts: await response.json() as Partial<Facts>, saved: false };
 }
+
+export async function listSavedFoods() {
+  const foods: (Facts & { barcode: string })[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await db().from("saved_barcodes")
+      .select("barcode,name,serving,calories,protein,carbs,fat,sodium_mg,sugars,fiber,saturated_fat,added_sugars")
+      .order("name").order("barcode").range(offset, offset + 499);
+    if (error) throw new Error(error.message);
+    foods.push(...data);
+    if (data.length < 500) return foods;
+  }
+}
+
+export async function rememberScan(barcode: string, facts: Partial<Facts>) {
+  const { name, serving, calories, protein, carbs, fat } = facts;
+  if (!name?.trim() || !serving?.trim() || calories == null || protein == null ||
+      carbs == null || fat == null) return false;
+  const { error } = await db().from("saved_barcodes").upsert(
+    { ...facts, barcode }, { onConflict: "user_id,barcode", ignoreDuplicates: true },
+  );
+  if (error) throw new Error(error.message);
+  return true;
+}
+
+export async function insertMeal(items: FoodInput[]): Promise<Food[]> {
+  // One insert keeps a failed relog from leaving half a meal on the dashboard.
+  const { data, error } = await db().from("food_entries").insert(items).select();
+  if (error) throw new Error(error.message);
+  return data;
+}

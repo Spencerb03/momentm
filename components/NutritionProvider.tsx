@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { addDays, todayKey } from "@/lib/dates";
-import { loadNutrition, saveFood, saveGoal, deleteFood } from "@/lib/data/nutrition";
+import { insertMeal, loadNutrition, saveFood, saveGoal, deleteFood } from "@/lib/data/nutrition";
 import type { Food, FoodInput, Goal, Meal } from "@/lib/nutrition";
 import { useAuth } from "./auth/AuthProvider";
 
@@ -42,6 +42,10 @@ function useLog() {
     const saved = await saveFood(input, id);
     setFoods(old => id ? old.map(f => f.id === id ? saved : f) : [...old, saved]);
   }
+  async function logMeal(items: FoodInput[]) {
+    const saved = await insertMeal(items);
+    setFoods(old => [...old, ...saved]);
+  }
   async function remove(id: string) {
     await deleteFood(id);
     setFoods(old => old.filter(f => f.id !== id));
@@ -54,7 +58,7 @@ function useLog() {
     setStatus("Loading nutrition…");
     setRevision(n => n + 1);
   }
-  return { foods, goals, count, qualifies, streak, log, remove, setTarget, status, refresh };
+  return { foods, goals, count, qualifies, streak, log, logMeal, remove, setTarget, status, refresh };
 }
 
 const Context = createContext<ReturnType<typeof useLog> | null>(null);

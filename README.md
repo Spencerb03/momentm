@@ -127,5 +127,6 @@ supabase/
 - Stage 30: Optional sodium (mg), total sugars, fiber, saturated fat and added sugars (g) per serving. Nutrition details shows known totals for the selected day. Requires the Stage 30 schema update.
 - Stage 31: Full-screen barcode scanner with a targeting frame, on-device ZXing WebAssembly decoding, retry guidance, photo scanning and manual entry. Only barcode digits are sent for lookup.
 - Stage 32: Preview calories, macros and other nutrition facts as you adjust serving size and quantity. Edit the food label separately. Logged portions are stored as equivalent label servings.
+- Stage 33: Log food opens My foods and Relog meal on Nutrition and Today. Search earlier entries and saved barcodes, including complete barcode lookups saved before logging. Copy a previous meal, adjust servings, add or remove items, then log the draft in one insert. Earlier entries stay unchanged.
 
 Cards with a dashed border and a **Coming soon** badge are visual placeholders, not working features.

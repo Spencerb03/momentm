@@ -1,67 +1,84 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { todayKey } from "@/lib/dates";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNutrition } from "@/components/NutritionProvider";
-import ConfirmButton from "@/components/ui/ConfirmButton";
-import { lookupFood } from "@/lib/data/nutrition";
-import { extraFacts, goalOn, macros, normalizeBarcode, type Facts, type Food, type Meal } from "@/lib/nutrition";
-import Portion from "./Portion";
-import Scanner from "./Scanner";
+import { listSavedFoods } from "@/lib/data/nutrition";
+import { formatDayLabel, parseDateKey } from "@/lib/dates";
+import { copyFood, libraryFoods, pastMeals, type LibraryFood, type PastMeal } from "@/lib/foodLibrary";
+import { meals, totals, type FoodInput, type Meal } from "@/lib/nutrition";
+import FoodEditor, { type Edit } from "./FoodEditor";
 import styles from "./nutrition.module.css";
 
-export type Edit = { meal: Meal; food?: Food } | "goals";
+export type { Edit };
+type Props = { edit: Edit; date: string; close: () => void };
+type View = "foods" | "history" | "draft";
+type Selection = { initial?: FoodInput; index?: number; scan?: boolean };
+const calories = (value: number) => Math.round(value).toLocaleString() + " cal";
 
-export default function Editor({ edit, date, close }: { edit: Edit; date: string; close: () => void }) {
-  const { log, remove, goals, setTarget } = useNutrition();
-  const barcodeInput = useRef<HTMLInputElement>(null);
+export default function Editor(props: Props) {
+  const { edit } = props;
+  if (edit === "goals" || edit.food) return <FoodEditor {...props} />;
+  return <AddFood meal={edit.meal} date={props.date} close={props.close} />;
+}
+
+function AddFood({ meal, date, close }: Omit<Props, "edit"> & { meal: Meal }) {
+  const { foods, logMeal, status } = useNutrition();
   const dialog = useRef<HTMLDialogElement>(null);
-  const isGoal = edit === "goals";
-  const food = isGoal ? undefined : edit.food;
-  const [facts, setFacts] = useState<Partial<Facts>>(food ?? (isGoal ? goalOn(goals, todayKey()) ?? {} : {}));
-  const [code, setCode] = useState(food?.barcode ?? "");
-  const [matched, setMatched] = useState(food?.barcode ?? "");
-  const [source, setSource] = useState("");
-  const [scanning, setScanning] = useState(false);
+  const [view, setView] = useState<View>("foods");
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const [saved, setSaved] = useState<LibraryFood[]>([]);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<Meal | "All">(meal);
+  const [draft, setDraft] = useState<FoodInput[] | null>(null);
+  const [from, setFrom] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [version, setVersion] = useState(0);
-  useEffect(() => {
-    const element = dialog.current!;
-    element.showModal();
-    return () => element.close();
-  }, []);
+  const [libraryError, setLibraryError] = useState("");
 
-  async function lookup(raw: string) {
-    setScanning(false);
-    const barcode = normalizeBarcode(raw);
-    setCode(barcode);
-    if (!/^(?:\d{8}|\d{12,14})$/.test(barcode)) {
-      setError("Enter 8, 12, 13 or 14 barcode digits.");
-      return;
-    }
-    setBusy(true);
+  useEffect(() => {
+    if (selection) return;
+    const modal = dialog.current!;
+    modal.showModal();
+    let active = true;
+    listSavedFoods().then(items => {
+      if (active) {
+        setSaved(items);
+        setLibraryError("");
+      }
+    }).catch(() => {
+      if (active) setLibraryError("Saved barcodes unavailable. Showing earlier logs only.");
+    });
+    return () => { active = false; modal.close(); };
+  }, [selection]);
+
+  function show(next: View) {
+    setView(next);
     setError("");
-    setSource("");
-    setMatched(barcode);
-    try {
-      const result = await lookupFood(barcode);
-      setFacts(result.facts);
-      setSource(result.saved ? "Saved on your account" : "Open Food Facts");
-    } catch (err) {
-      setFacts({});
-      setError((err as Error).message);
-    } finally {
-      setVersion(n => n + 1);
-      setBusy(false);
-    }
+    setQuery("");
+    dialog.current?.scrollTo(0, 0);
   }
 
-  async function run(action: () => Promise<void>) {
-    setError("");
+  function copyMeal(group: PastMeal) {
+    const labels = new Map(saved.map(item => [item.barcode, item]));
+    setDraft(group.items.map(item => {
+      // Never replace a corrected barcode with an old snapshot when relogging.
+      const label = item.barcode && labels.get(item.barcode);
+      const copy = copyFood(item, date, meal, item.servings);
+      if (item.barcode && (!label || JSON.stringify(copyFood(label, date, meal, item.servings)) !== JSON.stringify(copy))) {
+        copy.barcode = null;
+      }
+      return copy;
+    }));
+    setFrom(group.meal + " · " + formatDayLabel(group.date));
+    show("draft");
+  }
+
+  async function saveMeal() {
+    if (!draft?.length || busy) return;
     setBusy(true);
+    setError("");
     try {
-      await action();
+      await logMeal(draft);
       close();
     } catch (err) {
       setError((err as Error).message);
@@ -69,66 +86,96 @@ export default function Editor({ edit, date, close }: { edit: Edit; date: string
     }
   }
 
-  function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const values = {
-      calories: Number(form.get("calories")), protein: Number(form.get("protein")),
-      carbs: Number(form.get("carbs")), fat: Number(form.get("fat")),
-    };
-    if (edit === "goals") return run(() => setTarget({ ...values, effective_date: todayKey() }));
-    const barcode = normalizeBarcode(code);
-    if (barcode && barcode !== matched) return setError("Look up this barcode first or clear it for manual entry.");
-    const name = String(form.get("name")).trim();
-    const serving = String(form.get("serving")).trim();
-    if (!name || !serving) return setError("Enter a food name and serving size.");
-    const extras = Object.fromEntries(extraFacts.map(({ key }) => {
-      const raw = form.get(key);
-      return [key, raw === "" || raw == null ? null : Number(raw)];
-    }));
-    return run(() => log({ ...values, ...extras, name, serving, meal: edit.meal, log_date: date,
-      barcode: barcode || null, servings: Number(form.get("servings")) }, food?.id));
-  }
+  const history = useMemo(() => view === "history" ? pastMeals(foods, date, category) : [],
+    [view, foods, date, category]);
+  const results = useMemo(() => view === "foods" ? libraryFoods(foods, saved, query) : [],
+    [view, foods, saved, query]);
 
-  return <dialog ref={dialog} className={styles.dialog} aria-labelledby="editor-title"
-    onCancel={event => { event.preventDefault(); if (!busy) close(); }}>
+  if (selection) return <FoodEditor edit={{meal}} date={date} initial={selection.initial}
+    scan={selection.scan} close={() => setSelection(null)}
+    onDraft={draft ? item => {
+      setDraft(selection.index == null ? [...draft, item] :
+        draft.map((old, i) => i === selection.index ? item : old));
+      setSelection(null);
+      show("draft");
+    } : undefined} />;
+
+  const target = parseDateKey(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const sum = totals(draft ?? []);
+
+  return <dialog ref={dialog} className={styles.dialog} aria-labelledby="add-food-title"
+    onCancel={e => { e.preventDefault(); if (!busy) close(); }}>
     <div className={styles.row}>
-      <h2 id="editor-title">{isGoal ? "Daily nutrition goals" : food ? "Edit food" : "Add to " + edit.meal}</h2>
+      <h2 id="add-food-title">{view === "draft" ? "Review " + meal : "Add to " + meal}</h2>
       <button className="btn btn-icon" aria-label="Close" disabled={busy} onClick={close}>×</button>
     </div>
-    {isGoal ? <p className="muted small">Changes apply from today onward. Earlier days keep their targets.</p> :
-      !food && <div className="stack-tight">
-        {scanning ? <Scanner close={() => setScanning(false)} onRead={lookup} manual={() => {
-            setScanning(false);
-            requestAnimationFrame(() => barcodeInput.current?.focus());
-          }} /> :
-          <button className="btn" disabled={busy} onClick={() => setScanning(true)}>Scan barcode</button>}
-        <div className={styles.row}>
-          <input ref={barcodeInput} className="input" aria-label="Barcode" inputMode="numeric" placeholder="Barcode number" value={code}
-            disabled={busy || scanning} onChange={e => setCode(e.target.value)}
-            onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void lookup(code); } }} />
-          <button className="btn" disabled={busy || scanning || !code.trim()} onClick={() => lookup(code)}>Look up</button>
-        </div>
-        {!source && <p className="small muted">Or enter the label below. Looking up a barcode replaces the fields with your saved facts or data from <a className="link-button" href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a>.</p>}
-      </div>}
-    {busy && !source && matched && !food && <p role="status">Looking up {matched}…</p>}
-    {source && <p className="small" role="status">{source === "Open Food Facts" ? <a className="link-button" href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">{source}</a> : source} · Check the label before saving.</p>}
-    {error && <p className="error-text" role="alert">{error}</p>}
-    <form onSubmit={submit}>
-      <fieldset key={version} disabled={busy || scanning} className="field stack-tight">
-        {isGoal ? (
-          <div className="field-row">
-            <label className="field">Calories
-              <input className="input" name="calories" type="number" min="1" step="1" inputMode="numeric" required defaultValue={facts.calories ?? ""} />
-            </label>
-            {macros.map(({key,label}) => <label key={key} className="field">{label} (g)
-              <input className="input" name={key} type="number" inputMode="decimal" min="0" step="any" required defaultValue={facts[key] ?? ""} />
-            </label>)}
+    {!draft && <div className={styles.switcher}>
+      <button aria-pressed={view === "foods"} onClick={() => show("foods")}>My foods</button>
+      <button aria-pressed={view === "history"} onClick={() => show("history")}>Relog meal</button>
+    </div>}
+    {status && <p className="small muted">{status}</p>}
+    {libraryError && <p className="small error-text">{libraryError}</p>}
+    {view === "foods" && <>
+      {draft && <button className="link-button" onClick={() => show("draft")}>‹ Back to meal draft</button>}
+      <input type="search" className="input" placeholder="Search by food or barcode" aria-label="Search my foods"
+        value={query} onChange={e => setQuery(e.target.value)} />
+      <div className={styles.actions}>
+        <button className="btn btn-primary" onClick={() => setSelection({scan:true})}>Scan barcode</button>
+        <button className="btn" onClick={() => setSelection({})}>Enter manually</button>
+      </div>
+      <p className="muted small">Scans with complete labels are saved here automatically.</p>
+      <div className={styles.results}>
+        {results.map(item => <button key={item.barcode || JSON.stringify([item.name,item.serving])}
+          onClick={() => setSelection({initial:copyFood(item,date,meal)})}>
+          <span><strong>{item.name}</strong><small>{item.serving}{item.barcode && " · " + item.barcode}</small></span>
+          <span>{calories(item.calories)}</span>
+        </button>)}
+        {!results.length && !status && <p className="muted">{query ? "No matching foods." : "Scan a barcode or log your first food to start your library."}</p>}
+      </div>
+    </>}
+    {view === "history" && <>
+      <label className="field">Previous meals
+        <select className="input" value={category} onChange={e => setCategory(e.target.value as Meal | "All")}>
+          <option value="All">All meals</option>
+          {meals.map(m => <option key={m}>{m}</option>)}
+        </select>
+      </label>
+      <p className="small muted">Choose a meal to adjust before adding it to {meal} on {target}.</p>
+      <div className={styles.results}>
+        {history.map(group => <button key={group.date + group.meal} onClick={() => copyMeal(group)}>
+          <span><strong>{formatDayLabel(group.date)} · {group.meal}</strong>
+            <small>{group.items.map(f => f.name).join(", ")}</small></span>
+          <span>{calories(totals(group.items).calories)}</span>
+        </button>)}
+        {!history.length && !status && <p className="muted">No earlier {category === "All" ? "meals" : category.toLowerCase() + " entries"} to copy.</p>}
+      </div>
+    </>}
+    {view === "draft" && draft && <>
+      <p className="muted small">Copied from {from}. Saving adds these foods to {meal} on {target}.</p>
+      <fieldset disabled={busy} className="field stack-tight">
+        {draft.map((item, i) => <div key={i} className={styles.draftItem}>
+          <div className={styles.row}>
+            <button className="link-button" onClick={() => setSelection({initial:item, index:i})}>{item.name} · Edit</button>
+            <button className="link-button small" aria-label={"Remove " + item.name} onClick={() => setDraft(draft.filter((_, j) => j !== i))}>Remove</button>
           </div>
-        ) : <Portion facts={facts} servings={food?.servings ?? 1} barcode={matched} />}
-        <button className="btn btn-primary" type="submit">{busy ? "Working…" : isGoal ? "Save goals" : food ? "Save changes" : "Log food"}</button>
-        {food && <ConfirmButton label="Remove food" danger question="Remove this entry from your log?" onConfirm={() => run(() => remove(food.id))} />}
+          <p className="small muted">Per serving · {item.serving}</p>
+          <div className={styles.row}>
+            <label>Servings <input className="input" type="number" inputMode="decimal" min="0.001" step="any"
+              aria-label={item.name + " servings"} value={item.servings || ""}
+              onChange={e => setDraft(draft.map((f,j) => j === i ? {...f, servings:Number(e.target.value)} : f))} /></label>
+            <span>{calories(item.calories * item.servings)}</span>
+          </div>
+        </div>)}
+        <button className="btn" onClick={() => show("foods")}>Add another food</button>
+        <div className={styles.portion} aria-live="polite">
+          <div className={styles.row}>Meal total <strong>{calories(sum.calories)}</strong></div>
+          <p className="small">{Math.round(sum.protein)} g protein · {Math.round(sum.carbs)} g carbs · {Math.round(sum.fat)} g fat</p>
+        </div>
+        {error && <p role="alert" className="error-text">{error}</p>}
+        <button className="btn btn-primary" disabled={!draft.length || draft.some(f=>!(f.servings >= 0.001))}
+          onClick={saveMeal}>{busy ? "Saving…" : "Log meal"}</button>
+        <button className="btn" onClick={() => { setDraft(null); show("history"); }}>Discard draft</button>
       </fieldset>
-    </form>
+    </>}
   </dialog>;
 }
