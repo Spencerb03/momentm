@@ -25,6 +25,7 @@ import { activityInfo, formatDuration, RATING_LABELS } from "@/lib/workouts";
 import { mergeWorkoutLogs } from "@/lib/workoutCredit";
 import JournalWeek from "./JournalWeek";
 import ProgressChart from "./ProgressChart";
+import NutritionCard from "./NutritionCard";
 import WeightCard from "./WeightCard";
 import type { ChartInput } from "@/lib/chartData";
 import type { Habit, HabitLog, WeighIn, Workout } from "@/lib/types";
@@ -152,6 +153,8 @@ export default function ProgressDashboard() {
       </div>
 
       <ProgressChart input={chartInput} period={period} />
+
+      <NutritionCard period={period} />
 
       <WeightCard
         weighIns={data.weighIns}

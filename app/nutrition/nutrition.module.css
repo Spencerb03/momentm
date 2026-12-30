@@ -278,3 +278,10 @@
   .dialog .factGrid :global(.field) { font-size: .875rem; }
 }
 .catalogGroups > * + * { margin-top: 20px; }
+.example {
+  display: grid;
+  gap: 4px;
+  background: var(--color-bg);
+  border-radius: var(--radius);
+  padding: 14px;
+}

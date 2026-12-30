@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Progress" };
 export default function ProgressPage() {
   return (
     <div className="stack">
-      <PageHeader title="Progress" description="Streaks, completion rates, charts, workouts, and weight." />
+      <PageHeader title="Progress" description="Streaks, completion rates, charts, workouts, nutrition, and weight." />
 
       <ProgressDashboard />
     </div>

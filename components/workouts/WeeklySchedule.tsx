@@ -40,6 +40,7 @@ export default function WeeklySchedule({
   const thisWeek = weekRange(today).start;
   const [week, setWeek] = useState(thisWeek);
   const [schedule, setSchedule] = useState<Schedule | null>(null);
+  const [planDate, setPlanDate] = useState<string | null>(null);
   const [editing, setEditing] = useState<null | "new" | string>(null);
   const [error, setError] = useState("");
 
@@ -57,6 +58,14 @@ export default function WeeklySchedule({
       setError(scheduleError(err as Error));
     }
   }
+
+  useEffect(() => {
+    if (editing === "new" && planDate) {
+      const title = document.getElementById("workout-schedule-title");
+      title?.focus({ preventScroll: true });
+      title?.scrollIntoView({ block: "start" });
+    }
+  }, [editing, planDate]);
 
   if (error && !schedule) return <p className="muted small">{error}</p>;
   if (!schedule) return <p className="muted small">Loading schedule…</p>;
@@ -83,19 +92,20 @@ export default function WeeklySchedule({
 
   return (
     <section className="stack">
-      <h2 className="group-title">Schedule</h2>
+      <h2 id="workout-schedule-title" tabIndex={-1} className="group-title">Schedule</h2>
 
       {editing === "new" ? (
         <PlanForm
+          key={planDate ?? "general"}
           title="Plan a workout"
           initial={{
             activity: "run",
             duration_minutes: cachedPrefs().default_duration,
             note: null,
-            plan_date: null,
+            plan_date: planDate,
             weekdays: [],
             // A future week starts on its first day; this week starts today.
-            start_date: week > today ? week : today,
+            start_date: planDate ?? (week > today ? week : today),
             start_time: null,
           }}
           favorites={favorites}
@@ -117,7 +127,7 @@ export default function WeeklySchedule({
         />
       ) : (
         <div className="card-actions">
-          <button type="button" className="btn" onClick={() => setEditing("new")}>
+          <button type="button" className="btn" onClick={() => { setPlanDate(null); setEditing("new"); }}>
             + Plan a workout
           </button>
         </div>
@@ -184,7 +194,18 @@ export default function WeeklySchedule({
                   skipped.length === 0 && (
                     <div className="schedule-item">
                       <span className="muted small">Nothing planned</span>
-                      <div className="row-actions">
+                      <div className="row-actions plan-day-actions">
+                        {!editing && <button
+                          type="button"
+                          className="btn btn-small"
+                          aria-label={`Add workout for ${formatDayLabel(date)}`}
+                          onClick={() => {
+                            setPlanDate(date);
+                            setEditing("new");
+                          }}
+                        >
+                          + Add workout
+                        </button>}
                         <button
                           type="button"
                           className="btn btn-small"

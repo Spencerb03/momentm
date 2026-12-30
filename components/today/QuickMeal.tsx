@@ -5,10 +5,10 @@ import { useEffect, useState } from "react";
 import Editor from "@/app/nutrition/Editor";
 import { useNutrition } from "@/components/NutritionProvider";
 import { toDateKey } from "@/lib/dates";
-import { mealAt, totals, type Meal } from "@/lib/nutrition";
+import { goalOn, mealAt, totals, type Meal } from "@/lib/nutrition";
 
 export default function QuickMeal({ date }: { date: string }) {
-  const { foods, status } = useNutrition();
+  const { foods, goals, status } = useNutrition();
   const [now, setNow] = useState(() => new Date());
   const [editing, setEditing] = useState<Meal | null>(null);
 
@@ -32,7 +32,10 @@ export default function QuickMeal({ date }: { date: string }) {
   // Keep an open entry tied to the meal selected, even across a cutoff.
   if (date !== toDateKey(now) && !editing) return null;
   const meal = editing ?? mealAt(now);
-  const entries = foods.filter(f => f.log_date === date && f.meal === meal);
+  const daily = foods.filter(f => f.log_date === date);
+  const entries = daily.filter(f => f.meal === meal);
+  const target = goalOn(goals, date);
+  const eaten = Math.round(totals(daily).calories);
   const calories = Math.round(totals(entries).calories);
 
   return (
@@ -46,6 +49,11 @@ export default function QuickMeal({ date }: { date: string }) {
       <button type="button" className="btn btn-primary" onClick={() => setEditing(meal)}>
         Log food
       </button>
+      {!status && <p className="small">
+        <strong>Today</strong> · {eaten.toLocaleString()}{target && ` / ${target.calories.toLocaleString()}`} cal
+        {target ? <span className="muted"> · {Math.abs(target.calories - eaten).toLocaleString()} {eaten > target.calories ? "over" : "left"}</span>
+          : <> · <Link className="link-button" href="/nutrition?edit=goals">Set goals</Link></>}
+      </p>}
       {editing && <Editor edit={{ meal: editing }} date={date} close={() => setEditing(null)} />}
       {status && !status.startsWith("Loading") && <p className="small error-text">{status}</p>}
     </section>

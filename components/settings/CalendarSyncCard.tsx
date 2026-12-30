@@ -51,10 +51,8 @@ export default function CalendarSyncCard() {
   return (
     <Card id="setting-calendar" title="Calendar sync">
       <p className="muted small">
-        Show your planned workouts in your phone&apos;s calendar. You add a private link once; your calendar app then
-        checks it for changes (Apple Calendar about every hour, Google Calendar can take up to a day). Plans are
-        edited here in MOMENTM, not in the calendar. Only workouts with a start time are added; ones planned for
-        &quot;any time&quot; stay in MOMENTM.
+        Subscribe once to see planned workouts with a start time in your calendar.
+        Edit plans in MOMENTM. Your calendar app checks for changes periodically.
       </p>
 
       {token === undefined ? (
@@ -67,6 +65,7 @@ export default function CalendarSyncCard() {
         </div>
       ) : (
         <div className="stack calendar-sync">
+          {!local && <a className="btn btn-primary" href={webcalLink}>Subscribe in Apple Calendar</a>}
           <label className="field">
             <span>Your private calendar link</span>
             <div className="calendar-link">
@@ -85,15 +84,9 @@ export default function CalendarSyncCard() {
           <details>
             <summary>Add it on iPhone</summary>
             <ol className="small calendar-steps">
+              <li>On your iPhone, open the live app and tap Subscribe in Apple Calendar, then Subscribe.</li>
               <li>
-                On your iPhone, open this page and tap{" "}
-                <a href={webcalLink}>
-                  Subscribe on this device
-                </a>
-                , then Subscribe.
-              </li>
-              <li>
-                Or: Settings → Apps → Calendar → Calendar Accounts → Add Account → Other → Add Subscribed Calendar, and
+                To add the link manually, open Settings → Apps → Calendar → Calendar Accounts → Add Account → Other → Add Subscribed Calendar, and
                 paste the link.
               </li>
             </ol>

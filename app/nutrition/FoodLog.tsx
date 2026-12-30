@@ -6,6 +6,8 @@ import { addDays, parseDateKey, todayKey, weekRange } from "@/lib/dates";
 import { usePrefs } from "@/lib/prefsStore";
 import { useNutrition } from "@/components/NutritionProvider";
 import { macros, meals, totals, goalOn, extraFacts, extraTotal } from "@/lib/nutrition";
+import Card from "@/components/Card";
+import Link from "next/link";
 import Editor, { type Edit } from "./Editor";
 import styles from "./nutrition.module.css";
 
@@ -144,6 +146,17 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
       <p className="muted small" aria-live="polite">
         {qualifies(date) ? "Streak goal met." : "Log food in any two categories to count this day."} Check your streak progress in Today’s end-of-day review.
       </p>
+      <Link href="/progress#nutrition" className="link-button">View nutrition progress →</Link>
+      <Card title="Saved meals" placeholder>
+        <div className="stack-tight">
+          <p>Save a meal by name, then adjust portions or add another food when you log it again.</p>
+          <div className={styles.example}>
+            <strong>Weekday breakfast</strong>
+            <span className="small muted">Example · 3 eggs and a banana</span>
+          </div>
+          <p className="small muted">For now, use Log food → Relog meal to copy a previous meal.</p>
+        </div>
+      </Card>
     </div>
     </>
   );

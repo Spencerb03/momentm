@@ -150,8 +150,8 @@ export default function SettingsView() {
         <MotionSettings />
       </Panel>
       <Panel id="data" tab={tab}>
-        <ImportExportCard />
         <CalendarSyncCard />
+        <ImportExportCard />
         <ResetDataCard />
       </Panel>
     </div>

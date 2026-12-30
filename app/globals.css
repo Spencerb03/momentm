@@ -2364,3 +2364,20 @@ textarea.input {
 .quick-meal > p {
   flex-basis: 100%;
 }
+
+.workouts-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.workouts-heading .btn {
+  min-height: 44px;
+  gap: var(--space-2);
+  padding-inline: var(--space-3);
+}
+
+#workout-schedule-title { scroll-margin-top: 5rem; }
+.plan-day-actions .btn { min-height: 44px; }
+.plan-day-actions .btn:first-child:not(:only-child) { color: var(--color-accent); }
