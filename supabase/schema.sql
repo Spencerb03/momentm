@@ -749,3 +749,26 @@ begin
 end $$;
 create or replace trigger remember_barcode after insert or update on public.food_entries
 for each row execute function public.remember_barcode();
+
+-- Saved meals
+begin;
+create table if not exists public.saved_meals (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  name text not null check (length(trim(name)) between 1 and 100),
+  meal text not null check (meal in ('Breakfast','Lunch','Dinner','Snacks')),
+  items jsonb not null check (jsonb_typeof(items)='array' and jsonb_array_length(items)>0),
+  pinned boolean not null default false,
+  last_used timestamptz not null default now()
+);
+alter table public.saved_meals enable row level security;
+revoke all on public.saved_meals from anon;
+grant select,insert,update,delete on public.saved_meals to authenticated;
+create index if not exists saved_meals_owner on public.saved_meals(user_id,last_used desc);
+do $$ begin
+  if not exists (select from pg_policies where schemaname='public' and tablename='saved_meals' and policyname='Own saved meals') then
+    create policy "Own saved meals" on public.saved_meals for all to authenticated
+      using (auth.uid()=user_id) with check (auth.uid()=user_id);
+  end if;
+end $$;
+commit;

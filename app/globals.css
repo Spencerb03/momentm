@@ -2381,3 +2381,15 @@ textarea.input {
 #workout-schedule-title { scroll-margin-top: 5rem; }
 .plan-day-actions .btn { min-height: 44px; }
 .plan-day-actions .btn:first-child:not(:only-child) { color: var(--color-accent); }
+
+.plan-timing {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.plan-timing .field, .plan-timing .input { min-width: 0; }
+.plan-timing .input { height: 46px; max-width: 100%; }
+.plan-timing .input-with-unit { align-items: center; }
+.plan-timing .field:last-child { grid-column: 1 / -1; }
+@media (max-width: 600px) {
+  .plan-timing { grid-template-columns: minmax(0, 1fr); }
+}

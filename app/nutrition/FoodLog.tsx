@@ -5,7 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { addDays, parseDateKey, todayKey, weekRange } from "@/lib/dates";
 import { usePrefs } from "@/lib/prefsStore";
 import { useNutrition } from "@/components/NutritionProvider";
-import { macros, meals, totals, goalOn, extraFacts, extraTotal } from "@/lib/nutrition";
+import { mealAt, macros, meals, totals, goalOn, extraFacts, extraTotal } from "@/lib/nutrition";
+import SavedMeals from "./SavedMeals";
+import type { SavedMeal } from "@/lib/foodLibrary";
 import Card from "@/components/Card";
 import Link from "next/link";
 import Editor, { type Edit } from "./Editor";
@@ -28,6 +30,7 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
   const [date, setDate] = useState(initial);
   const [edit, setEdit] = useState<Edit | null>(openGoals ? "goals" : null);
   const { foods, goals, count, qualifies, streak, status, refresh } = useNutrition();
+  const [mealStart, setStart] = useState<{ template: SavedMeal } | { create: typeof foods }>();
   const selected = foods.filter(f => f.log_date === date);
   const sum = totals(selected);
   const eaten = sum.calories;
@@ -41,7 +44,8 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
 
   return (
     <>
-    {edit && <Editor edit={edit} date={date} close={() => {
+    {edit && <Editor start={mealStart} edit={edit} date={date} close={() => {
+      setStart(undefined);
       setEdit(null);
       if (openGoals) window.history.replaceState(null, "", "/nutrition");
     }} />}
@@ -136,6 +140,9 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
                 {food.name} · {pretty(food.calories * food.servings)} cal
                 <small>{pretty(food.servings)} × {food.serving} · Edit</small>
               </button>)}
+              {entries.length > 0 && <button className="link-button" onClick={() => {
+                setStart({create:entries}); setEdit({meal});
+              }}>Save as meal</button>}
             </details>
             <button type="button" aria-label={`Log food for ${meal}`} onClick={() => setEdit({ meal })}>
               Log food
@@ -147,15 +154,9 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
         {qualifies(date) ? "Streak goal met." : "Log food in any two categories to count this day."} Check your streak progress in Today’s end-of-day review.
       </p>
       <Link href="/progress#nutrition" className="link-button">View nutrition progress →</Link>
-      <Card title="Saved meals" placeholder>
-        <div className="stack-tight">
-          <p>Save a meal by name, then adjust portions or add another food when you log it again.</p>
-          <div className={styles.example}>
-            <strong>Weekday breakfast</strong>
-            <span className="small muted">Example · 3 eggs and a banana</span>
-          </div>
-          <p className="small muted">For now, use Log food → Relog meal to copy a previous meal.</p>
-        </div>
+      <Card title="Saved meals">
+        <SavedMeals choose={template => {setStart({template}); setEdit({meal:template.meal});}}
+          create={() => {setStart({create:[]}); setEdit({meal:mealAt(new Date())});}} />
       </Card>
     </div>
     </>

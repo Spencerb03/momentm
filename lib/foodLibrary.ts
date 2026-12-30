@@ -53,3 +53,29 @@ export function copyFood(food: LibraryFood, date: string, meal: Meal, servings =
     sodium_mg: sodium_mg ?? null, fiber: fiber ?? null, sugars: sugars ?? null,
     saturated_fat: saturated_fat ?? null, added_sugars: added_sugars ?? null };
 }
+
+export type SavedMeal = {
+  id: string;
+  name: string;
+  meal: Meal;
+  items: (LibraryFood & { servings: number })[];
+  pinned: boolean;
+  last_used: string;
+};
+
+export function mealGroups(list: SavedMeal[]) {
+  const sorted = [...list].sort((a,b) => Date.parse(b.last_used) - Date.parse(a.last_used));
+  return [
+    { label: "Pinned", rows: sorted.filter(m => m.pinned) },
+    { label: "Recent", rows: sorted.filter(m => !m.pinned) },
+  ];
+}
+
+export function mealSnapshot(items: FoodInput[]): SavedMeal["items"] {
+  return items.map(item => {
+    const copy = copyFood(item, item.log_date, item.meal, item.servings);
+    // Templates keep their own nutrition facts and never overwrite scanned labels.
+    const { name, serving, servings, calories, protein, carbs, fat, sodium_mg, sugars, fiber, saturated_fat, added_sugars } = copy;
+    return { name, serving, servings, calories, protein, carbs, fat, sodium_mg, sugars, fiber, saturated_fat, added_sugars, barcode: null };
+  });
+}

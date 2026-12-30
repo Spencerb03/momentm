@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { copyFood, libraryFoods, pastMeals } from "../lib/foodLibrary.ts";
+import { copyFood, libraryFoods, pastMeals, mealSnapshot, mealGroups } from "../lib/foodLibrary.ts";
 import { totals } from "../lib/nutrition.ts";
 
 const today = "2026-12-29";
@@ -35,4 +35,21 @@ test("copy yesterday's breakfast, change three eggs to four and add a banana", (
   assert.equal(egg.servings, 3);
   assert.equal(banana.meal, "Snacks");
   assert.equal(pastMeals(foods, today, "All").length, 3);
+});
+
+test("saved meal snapshots can be adjusted for a different meal without changing the original", () => {
+  const saved = mealSnapshot([egg]);
+  for (const key of ["id", "user_id", "log_date", "meal"]) assert.ok(!(key in saved[0]));
+  assert.equal(saved[0].barcode, null);
+  const draft = saved.map(f => copyFood(f, today, "Dinner", f.servings));
+  draft[0].servings = 4;
+  assert.equal(draft[0].meal, "Dinner");
+  assert.equal(totals(draft).calories, 280);
+  assert.equal(totals(saved).calories, 210);
+  assert.equal(egg.servings, 3);
+});
+
+test("favorites stay above recent meals and never appear twice", () => {
+  const rows = [1,2,3].map(id => ({id, pinned:id === 1, last_used:"2026-12-0"+id}));
+  assert.deepEqual(mealGroups(rows).map(g=>g.rows.map(r=>r.id)), [[1],[3,2]]);
 });

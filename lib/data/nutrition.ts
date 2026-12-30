@@ -1,3 +1,4 @@
+import type { SavedMeal } from "@/lib/foodLibrary";
 import { supabase } from "@/lib/supabase";
 import type { Facts, Food, FoodInput, Goal } from "@/lib/nutrition";
 
@@ -82,4 +83,25 @@ export async function insertMeal(items: FoodInput[]): Promise<Food[]> {
   const { data, error } = await db().from("food_entries").insert(items).select();
   if (error) throw new Error(error.message);
   return data;
+}
+
+
+export async function fetchMeals(): Promise<SavedMeal[]> {
+  const {data,error} = await db().from("saved_meals").select("id,name,meal,items,pinned,last_used").order("last_used",{ascending:false});
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function writeMeal(change: Pick<SavedMeal,"name"|"meal"|"items"> | {pinned:boolean} | {last_used:string}, id?:string): Promise<SavedMeal> {
+  if (!id && !("items" in change)) throw new Error("Choose a saved meal first.");
+  const table = db().from("saved_meals");
+  const {data,error} = await (id ? table.update(change).eq("id",id) : table.insert<Partial<SavedMeal>>(change))
+    .select("id,name,meal,items,pinned,last_used").single();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function deleteMeal(id:string) {
+  const {error} = await db().from("saved_meals").delete().eq("id",id).select("id").single();
+  if (error) throw new Error(error.message);
 }

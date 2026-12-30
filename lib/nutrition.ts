@@ -27,7 +27,7 @@ export type Facts = NutritionTotals & ExtraFacts & { name: string; serving: stri
 export type FoodInput = Facts & { meal: Meal; log_date: string; barcode: string | null; servings: number };
 export type Food = FoodInput & { id: string };
 
-export function totals(items: FoodInput[]): NutritionTotals {
+export function totals(items: (NutritionTotals & { servings: number })[]): NutritionTotals {
   const result = { calories: 0, protein: 0, carbs: 0, fat: 0 };
   for (const item of items) {
     for (const key of ["calories", "protein", "carbs", "fat"] as const) {

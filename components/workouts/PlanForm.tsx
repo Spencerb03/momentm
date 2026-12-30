@@ -155,7 +155,7 @@ export default function PlanForm({
           </label>
         )}
 
-        <div className="field-row">
+        <div className="field-row plan-timing">
           <label className="field">
             <span>Start time (optional)</span>
             <input

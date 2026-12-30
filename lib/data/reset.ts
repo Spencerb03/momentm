@@ -20,6 +20,7 @@ export const RESET_TABLES = [
   { table: "habits", label: "habits (and their logs)" },
   { table: "planned_workouts", label: "planned workouts" },
   { table: "food_entries", label: "food log" },
+  { table: "saved_meals", label: "saved meals" },
   { table: "saved_barcodes", label: "saved barcodes" },
   { table: "nutrition_goals", label: "nutrition goals and history" },
   { table: "workouts", label: "workouts" },

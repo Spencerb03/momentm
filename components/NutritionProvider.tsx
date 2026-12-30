@@ -2,7 +2,8 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { addDays, todayKey } from "@/lib/dates";
-import { insertMeal, loadNutrition, saveFood, saveGoal, deleteFood } from "@/lib/data/nutrition";
+import type { SavedMeal } from "@/lib/foodLibrary";
+import { fetchMeals, writeMeal, deleteMeal, insertMeal, loadNutrition, saveFood, saveGoal, deleteFood } from "@/lib/data/nutrition";
 import type { Food, FoodInput, Goal, Meal } from "@/lib/nutrition";
 import { useAuth } from "./auth/AuthProvider";
 
@@ -25,6 +26,25 @@ function useLog() {
     });
     return () => { active = false; };
   }, [revision]);
+
+  const [templates, setTemplates] = useState<SavedMeal[]>([]);
+  const [mealStatus, setMealStatus] = useState("Loading saved meals…");
+  useEffect(() => {
+    let active = true;
+    fetchMeals().then(rows => {
+      if (active) { setTemplates(rows); setMealStatus(""); }
+    }).catch(() => { if (active) setMealStatus("Couldn’t load saved meals. Refresh to try again."); });
+    return () => { active = false; };
+  }, [revision]);
+
+  async function saveTemplate(...args: Parameters<typeof writeMeal>) {
+    const row = await writeMeal(...args);
+    setTemplates(old => [row, ...old.filter(item => item.id !== row.id)]);
+  }
+  async function removeTemplate(id: string) {
+    await deleteMeal(id);
+    setTemplates(old => old.filter(item => item.id !== id));
+  }
 
   const days = new Map<string, Set<Meal>>();
   for (const food of foods) {
@@ -58,7 +78,7 @@ function useLog() {
     setStatus("Loading nutrition…");
     setRevision(n => n + 1);
   }
-  return { foods, goals, count, qualifies, streak, log, logMeal, remove, setTarget, status, refresh };
+  return { templates, mealStatus, saveTemplate, removeTemplate, foods, goals, count, qualifies, streak, log, logMeal, remove, setTarget, status, refresh };
 }
 
 const Context = createContext<ReturnType<typeof useLog> | null>(null);
