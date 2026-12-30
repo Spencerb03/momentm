@@ -21,7 +21,7 @@
   font-size: .85rem;
   font-weight: 600;
 }
-.page button {
+.page button:where(:not(:global(.btn))) {
   cursor: pointer;
   color: var(--accent);
   border: none;
@@ -29,7 +29,7 @@
   border-radius: 10px;
   font: inherit;
 }
-.page button:hover { background: var(--soft); }
+.page button:where(:not(:global(.btn))):hover { background: var(--soft); }
 .calendar { padding: 6px 10px 10px; font-size: .9rem; }
 .calendar .row > button { font-size: 1.45rem; width: 38px; height: 38px; }
 .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }

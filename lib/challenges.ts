@@ -30,7 +30,7 @@ import type {
 /** `targets` suggests a goal by the linked habit's unit (lowercase), e.g. { oz: 128 }. */
 export type PresetRequirement = { label: string; category?: string; targets?: Record<string, number> };
 
-const GALLON = { oz: 128, "fl oz": 128, cups: 16, cup: 16, ml: 3785, l: 3.8, liters: 3.8, liter: 3.8, gallon: 1, gallons: 1 };
+const GALLON = { ounce: 128, ounces: 128, "fl. oz.": 128, gal: 1, litre: 3.8, litres: 3.8, milliliter: 3785, milliliters: 3785, oz: 128, "fl oz": 128, cups: 16, cup: 16, ml: 3785, l: 3.8, liters: 3.8, liter: 3.8, gallon: 1, gallons: 1 };
 const THREE_LITERS = { oz: 101, "fl oz": 101, cups: 13, cup: 13, ml: 3000, l: 3, liters: 3, liter: 3 };
 const PAGES_10 = { pages: 10, page: 10 };
 const minutes = (n: number) => ({ minutes: n, minute: n, min: n, mins: n });

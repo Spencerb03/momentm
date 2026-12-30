@@ -1,3 +1,4 @@
+import type { WaterSettings } from "./water";
 // General preferences: units (beyond distance/pool, which stay on the
 // profile), week start, workout defaults, pool length, motivational messages,
 // completion animations, and reduced motion. Pure functions (no DOM, no
@@ -14,6 +15,7 @@ export type HydrationUnit = "oz" | "ml" | "L" | "cups";
 export type WeekStart = 0 | 1; // 0 = Sunday, 1 = Monday
 
 export type Preferences = {
+  water?: WaterSettings;
   nutrition_metrics: string[];
   weight_unit: WeightUnit;
   height_unit: HeightUnit;
@@ -62,6 +64,7 @@ export function cleanPrefs(raw: unknown): Preferences {
   const pool = Number(x.pool_length);
   const duration = Number(x.default_duration);
   return {
+    water: cleanWater(x.water),
     nutrition_metrics: Array.isArray(x.nutrition_metrics) ? x.nutrition_metrics.filter(k=>typeof k==="string") : DEFAULT_PREFS.nutrition_metrics,
     weight_unit: oneOf(x.weight_unit, ["lb", "kg"] as const, "lb"),
     height_unit: oneOf(x.height_unit, ["ft_in", "cm"] as const, "ft_in"),
@@ -154,4 +157,11 @@ export function unitSystem(u: AllUnits): UnitSystem {
     if ((Object.keys(set) as (keyof AllUnits)[]).every((k) => u[k] === set[k])) return s;
   }
   return "custom";
+}
+
+function cleanWater(raw:unknown):WaterSettings | undefined {
+  const w=raw as Partial<WaterSettings> | null;
+  if (!w || typeof w.habitId!=="string" || !Array.isArray(w.presets)) return undefined;
+  return {habitId:w.habitId, separate:w.separate===true, reminders:w.reminders!==false,
+    presets:w.presets.filter(p=>typeof p?.name==="string" && Number.isFinite(p.ml) && p.ml>0)};
 }

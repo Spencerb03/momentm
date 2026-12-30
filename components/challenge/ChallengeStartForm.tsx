@@ -2,6 +2,9 @@
 // Start a challenge: pick a preset (or Custom), adjust the settings and the
 // daily checklist, and optionally link checklist items to daily habits.
 
+import Link from "next/link";
+import { usePrefs } from "@/lib/prefsStore";
+import { waterHabit } from "@/lib/water";
 import { useState } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import {
@@ -42,6 +45,7 @@ export default function ChallengeStartForm({
   // Only daily habits can be linked: challenge requirements are daily.
   const linkable = habits.filter((h) => !h.archived_at && h.frequency === "daily");
 
+  const water = waterHabit(linkable,usePrefs().water?.habitId);
   function choose(p: Preset) {
     setPreset(p);
     setName(p.key === "custom" ? "" : p.name);
@@ -50,7 +54,7 @@ export default function ChallengeStartForm({
     setCheat(String(p.cheat_days_allowed));
     setRows(
       p.requirements.map((r) => {
-        const habit_id = suggestHabit(r, linkable);
+        const habit_id = r.category === "hydration" && water ? water.id : suggestHabit(r, linkable);
         const target = suggestTarget(r, linkable.find((h) => h.id === habit_id));
         return { key: nextKey++, label: r.label, habit_id, target: target === null ? "" : String(target), source: r };
       }),
@@ -203,7 +207,7 @@ export default function ChallengeStartForm({
                     <option value="">Not linked</option>
                     {linkable.map((h) => (
                       <option key={h.id} value={h.id}>
-                        Linked: {h.name}
+                        Linked: {h.name}{water?.id===h.id ? " · Water tracker" : ""}
                       </option>
                     ))}
                   </select>
@@ -235,6 +239,8 @@ export default function ChallengeStartForm({
                 </li>
               ))}
             </ul>
+            <p className="small muted">{water ? `Link a requirement to ${water.name} for automatic water credit.` :
+              <>To sync water automatically, <Link className="link-button" href="/nutrition#water">set up water tracking</Link> before starting.</>}</p>
             <button
               type="button"
               className="link-button"

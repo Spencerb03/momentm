@@ -6,6 +6,9 @@
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import Card from "@/components/Card";
+import { QuickWater } from "@/components/water/WaterCard";
+import { waterHabit } from "@/lib/water";
+import { usePrefs } from "@/lib/prefsStore";
 import QuickMeal from "./QuickMeal";
 import DateSwitcher from "./DateSwitcher";
 import HabitLogRow from "./HabitLogRow";
@@ -90,6 +93,15 @@ export default function TodayHabits() {
   // challenge goals applied.
   // Each habit with the goal it had on this day, then any challenge goal on top.
   const goals = applyChallengeGoals((habits ?? []).map((h) => habitOn(h, date)), challenge, date);
+  const {water:waterSettings} = usePrefs();
+  const water = waterHabit(habits??[],waterSettings?.habitId);
+  const separate = waterSettings?.separate;
+  const challengeWater = water && goals.overridden.has(water.id)
+    ? goals.habits.find(h=>h.id===water.id)?.target : undefined;
+  if (water && separate && challengeWater!=null) {
+    goals.habits=goals.habits.map(h=>h.id===water.id?habitOn(water,date):h);
+    goals.overridden.delete(water.id);
+  }
   const visible = goals.habits.filter(
     (h) => !h.archived_at && toDateKey(new Date(h.created_at)) <= date,
   );
@@ -144,6 +156,14 @@ export default function TodayHabits() {
   }
 
   function renderSection(id: SectionId) {
+    if (id === "water") {
+      if (!habits) return null;
+      const linked = visible.find(h=>h.id===water?.id);
+      if (water && !linked) return null;
+      return <QuickWater date={date} habit={linked} goal={linked?.target} challenge={challengeWater}
+        value={linked ? logFor(linked.id)?.value : undefined}
+        save={async amount=>{if(linked)await change(linked.id,amount);}}/>;
+    }
     if (id === "nutrition") return <QuickMeal key={date} date={date} />;
     if (id === "habits")
       return (

@@ -11,7 +11,7 @@
 // - "Move to bottom" keeps the chosen order within the unfinished and the
 //   finished groups.
 
-export type SectionId = "nutrition" | "habits" | "workouts" | "challenge" | "journal";
+export type SectionId = "water" | "nutrition" | "habits" | "workouts" | "challenge" | "journal";
 export type Density = "comfortable" | "compact";
 export type CompletedPlacement = "stay" | "bottom";
 export type NavSide = "left" | "right"; // sidebar on tablets/computers
@@ -32,6 +32,7 @@ export type LayoutSettings = {
 
 export const SECTIONS: { id: SectionId; label: string; optional: boolean }[] = [
   { id: "nutrition", label: "Quick food log", optional: true },
+  { id: "water", label: "Water tracker", optional: true },
   { id: "habits", label: "Habits checklist", optional: false },
   { id: "workouts", label: "Scheduled workouts", optional: true },
   { id: "challenge", label: "Challenge progress", optional: true },
@@ -74,8 +75,9 @@ export function cleanLayout(raw: unknown): LayoutSettings {
   }
   // Put the meal shortcut near the date picker until the user moves it.
   if (!seen.has("nutrition")) sections.unshift({ id: "nutrition", visible: true });
+  if (!seen.has("water")) sections.splice(sections.findIndex(s=>s.id==="nutrition")+1,0,{id:"water",visible:true});
   for (const s of SECTIONS)
-    if (s.id !== "nutrition" && !seen.has(s.id)) sections.push({ id: s.id, visible: true });
+    if (s.id !== "water" && s.id !== "nutrition" && !seen.has(s.id)) sections.push({ id: s.id, visible: true });
 
   return {
     sections,

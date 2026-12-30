@@ -6,6 +6,7 @@ import { addDays, parseDateKey, todayKey, weekRange } from "@/lib/dates";
 import { usePrefs } from "@/lib/prefsStore";
 import { useNutrition } from "@/components/NutritionProvider";
 import { servingBasis, mealAt, macros, meals, totals, goalOn, extraFacts, extraTotal } from "@/lib/nutrition";
+import WaterCard from "@/components/water/WaterCard";
 import WeeklyChart, { CalendarPicker } from "./WeeklyChart";
 import SavedMeals from "./SavedMeals";
 
@@ -166,6 +167,7 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
       <p className="muted small" aria-live="polite">
         {qualifies(date) ? "Streak goal met." : "Log food in any two categories to count this day."} Check your streak progress in Today’s end-of-day review.
       </p>
+      <WaterCard date={date} select={setDate}/>
       <WeeklyChart date={date} select={setDate}/>
       <Card title="Recipes">
         <SavedMeals recipes choose={template => {setStart({template}); setEdit({meal:template.meal});}}
