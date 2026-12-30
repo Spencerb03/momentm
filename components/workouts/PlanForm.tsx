@@ -28,6 +28,7 @@ export default function PlanForm({
   onCancel: () => void;
   onDelete?: () => Promise<void>;
 }) {
+  const [setting, setSetting] = useState<"indoor" | "outdoor">(initial.setting ?? "indoor");
   const [activity, setActivity] = useState<Activity>(initial.activity);
   const [kind, setKind] = useState<Kind>(initial.plan_date ? "once" : "repeat");
   const [date, setDate] = useState(initial.plan_date ?? initial.start_date);
@@ -46,6 +47,7 @@ export default function PlanForm({
     const fav = favorites.find((f) => f.id === id);
     if (!fav) return;
     setActivity(fav.activity);
+    setSetting(fav.setting ?? "indoor");
     setDuration(String(fav.duration_minutes));
   }
 
@@ -67,6 +69,7 @@ export default function PlanForm({
     const onceDate = kind === "once" ? date : start;
     const input: PlannedWorkoutInput = {
       activity,
+      setting: activity === "cycle" ? setting : null,
       duration_minutes: duration.trim() === "" ? null : Number(duration),
       note: note.trim() || null,
       plan_date: once ? onceDate : null,
@@ -106,6 +109,11 @@ export default function PlanForm({
           onChange={setActivity}
           options={ACTIVITIES.map((a) => ({ value: a.key, label: a.label }))}
         />
+
+        {activity === "cycle" && <SegmentedControl<"indoor" | "outdoor">
+          name="plan-setting" label="Cycling location" value={setting} onChange={setSetting}
+          options={[{value:"indoor", label:"Indoor"}, {value:"outdoor", label:"Outdoor"}]}
+        />}
 
         <SegmentedControl<Kind>
           name="plan-kind"

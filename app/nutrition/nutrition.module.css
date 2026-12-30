@@ -301,3 +301,7 @@
 .templateRow button:last-child { color: var(--color-accent); min-width: 46px; font-size: 1.6rem; }
 .templateRow small { color: var(--color-text-muted); }
 .editorHeader h2 { overflow-wrap: anywhere; }
+.recipePhoto { width: 100%; height: auto; max-height: 240px; object-fit: contain; border-radius: var(--radius); }
+.meal .ingredients summary { margin-right: 0; font-size: .9rem; color: var(--accent); min-height: 44px; }
+.dialog input[type="file"] { width: 100%; padding: 10px; }
+.dialog textarea { resize: vertical; }

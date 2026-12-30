@@ -5,12 +5,12 @@ import { useSearchParams } from "next/navigation";
 import { addDays, parseDateKey, todayKey, weekRange } from "@/lib/dates";
 import { usePrefs } from "@/lib/prefsStore";
 import { useNutrition } from "@/components/NutritionProvider";
-import { mealAt, macros, meals, totals, goalOn, extraFacts, extraTotal } from "@/lib/nutrition";
+import { servingBasis, mealAt, macros, meals, totals, goalOn, extraFacts, extraTotal } from "@/lib/nutrition";
 import SavedMeals from "./SavedMeals";
-import type { SavedMeal } from "@/lib/foodLibrary";
+
 import Card from "@/components/Card";
 import Link from "next/link";
-import Editor, { type Edit } from "./Editor";
+import Editor, { type Edit, type Start } from "./Editor";
 import styles from "./nutrition.module.css";
 
 const pretty = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
@@ -30,7 +30,7 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
   const [date, setDate] = useState(initial);
   const [edit, setEdit] = useState<Edit | null>(openGoals ? "goals" : null);
   const { foods, goals, count, qualifies, streak, status, refresh } = useNutrition();
-  const [mealStart, setStart] = useState<{ template: SavedMeal } | { create: typeof foods }>();
+  const [mealStart, setStart] = useState<Start>();
   const selected = foods.filter(f => f.log_date === date);
   const sum = totals(selected);
   const eaten = sum.calories;
@@ -136,10 +136,15 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
             <details>
               <summary><strong>{meal}</strong><span>{pretty(totals(entries).calories)} cal</span></summary>
               {!entries.length && <p>Nothing logged yet.</p>}
-              {entries.map(food => <button key={food.id} className={styles.entry} onClick={() => setEdit({ meal, food })}>
+              {entries.map(food => <div key={food.id}><button className={styles.entry} onClick={() => setEdit({ meal, food })}>
                 {food.name} · {pretty(food.calories * food.servings)} cal
-                <small>{pretty(food.servings)} × {food.serving} · Edit</small>
-              </button>)}
+                <small>{food.ingredients && servingBasis(food.serving).unit === "g" && `${pretty(servingBasis(food.serving).size*food.servings)} g · `}{food.servings.toLocaleString("en-US",{maximumFractionDigits:2})} × {food.serving} · Edit</small>
+              </button>
+              {food.ingredients && <details className={styles.ingredients}>
+                <summary>Ingredients for this portion</summary>
+                {food.ingredients.map((item,i)=><p key={i}>{item.name} · {(item.servings*food.servings).toLocaleString("en-US",{maximumFractionDigits:3})} × {item.serving}</p>)}
+              </details>}
+              </div>)}
               {entries.length > 0 && <button className="link-button" onClick={() => {
                 setStart({create:entries}); setEdit({meal});
               }}>Save as meal</button>}
@@ -154,6 +159,10 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
         {qualifies(date) ? "Streak goal met." : "Log food in any two categories to count this day."} Check your streak progress in Today’s end-of-day review.
       </p>
       <Link href="/progress#nutrition" className="link-button">View nutrition progress →</Link>
+      <Card title="Recipes">
+        <SavedMeals recipes choose={template => {setStart({template}); setEdit({meal:template.meal});}}
+          create={() => {setStart({create:[],recipe:true}); setEdit({meal:mealAt(new Date())});}} />
+      </Card>
       <Card title="Saved meals">
         <SavedMeals choose={template => {setStart({template}); setEdit({meal:template.meal});}}
           create={() => {setStart({create:[]}); setEdit({meal:mealAt(new Date())});}} />

@@ -633,6 +633,8 @@ create policy "Users manage their own calendar feed"
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
+alter table public.planned_workouts add column if not exists setting text check (setting in ('indoor','outdoor'));
+
 create or replace function public.calendar_feed(feed_token uuid)
 returns jsonb
 language sql
@@ -643,7 +645,7 @@ as $$
   select case when f.user_id is null then null else jsonb_build_object(
     'plans', coalesce((
       select jsonb_agg(jsonb_build_object(
-        'id', p.id, 'activity', p.activity, 'duration_minutes', p.duration_minutes,
+        'id', p.id, 'activity', p.activity, 'setting', p.setting, 'duration_minutes', p.duration_minutes,
         'note', p.note, 'plan_date', p.plan_date, 'weekdays', p.weekdays,
         'start_date', p.start_date, 'start_time', p.start_time,
         'updated_at', p.updated_at) order by p.created_at)
@@ -772,3 +774,7 @@ do $$ begin
   end if;
 end $$;
 commit;
+
+-- Recipe definitions and immutable ingredient snapshots on individual log entries.
+alter table public.saved_meals add column if not exists recipe jsonb;
+alter table public.food_entries add column if not exists ingredients jsonb;

@@ -19,6 +19,15 @@ export const ACTIVITIES: ActivityInfo[] = [
 
 export const activityInfo = (a: Activity) => ACTIVITIES.find((x) => x.key === a)!;
 
+export function planLabel(plan: {activity: Activity; setting?: Workout["setting"]}) {
+  switch (plan.activity) {
+    case "swim": return "Swimming";
+    case "strength": return "Strength training";
+    case "cycle": return plan.setting === "outdoor" ? "Bike ride" : "Cycling";
+    default: return activityInfo(plan.activity)?.label ?? plan.activity;
+  }
+}
+
 export const RATING_LABELS: Record<"difficulty" | "enjoyment", string[]> = {
   difficulty: ["Very easy", "Easy", "Moderate", "Hard", "Very hard"],
   enjoyment: ["Didn't enjoy", "Meh", "Okay", "Good", "Loved it"],

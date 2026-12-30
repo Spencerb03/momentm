@@ -91,6 +91,7 @@ export function normalizePlan(p: PlannedWorkoutInput): PlannedWorkoutInput {
   const oneTime = p.plan_date !== null;
   return {
     activity: p.activity,
+    setting: p.activity === "cycle" ? p.setting ?? "indoor" : null,
     duration_minutes: p.duration_minutes,
     note: p.note?.trim() || null,
     plan_date: oneTime ? p.plan_date : null,

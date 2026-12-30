@@ -14,7 +14,8 @@ import styles from "./nutrition.module.css";
 
 export type Edit = { meal: Meal; food?: Food } | "goals";
 
-export default function FoodEditor({ edit, date, close, initial, scan, onDraft, catalog, product }: {
+export default function FoodEditor({ edit, date, close, initial, scan, onDraft, catalog, product, ingredient }: {
+  ingredient?: boolean;
   edit: Edit;
   date: string;
   close: () => void;
@@ -106,7 +107,7 @@ export default function FoodEditor({ edit, date, close, initial, scan, onDraft, 
       const raw = form.get(key);
       return [key, raw === "" || raw == null ? null : Number(raw)];
     }));
-    const item = { ...values, ...extras, name, serving, meal: edit.meal, log_date: date,
+    const item = { ...values, ...extras, ...(initial?.ingredients ? {ingredients:initial.ingredients} : {}), name, serving, meal: edit.meal, log_date: date,
       barcode: barcode || null, servings: Number(form.get("servings")) };
     if (onDraft) return onDraft(item);
     return run(() => log(item, food?.id));
@@ -123,7 +124,7 @@ export default function FoodEditor({ edit, date, close, initial, scan, onDraft, 
           </svg>
         </button>
       )}
-      <h2 id="editor-title">{isGoal ? "Daily nutrition goals" : food ? "Edit food" :
+      <h2 id="editor-title">{isGoal ? "Daily nutrition goals" : food ? "Edit food" : ingredient ? "Recipe ingredient" :
         !initial && !source && !showBarcode ? "Enter manually" : "Add to " + edit.meal}</h2>
       {(isGoal || food) && <button className="btn btn-icon" aria-label="Close" disabled={busy} onClick={close}>×</button>}
     </header>
@@ -172,7 +173,7 @@ export default function FoodEditor({ edit, date, close, initial, scan, onDraft, 
             </label>)}
           </div>
         ) : <Portion manual={!food && !initial && !source} facts={facts} count={quantity} setCount={setQuantity} barcode={matched} />}
-        <button className="btn btn-primary" type="submit">{busy ? "Working…" : isGoal ? "Save goals" : onDraft ? "Update meal draft" : food ? "Save changes" : "Log food"}</button>
+        <button className="btn btn-primary" type="submit">{busy ? "Working…" : isGoal ? "Save goals" : ingredient ? "Update recipe draft" : onDraft ? "Update meal draft" : food ? "Save changes" : "Log food"}</button>
         {!food && !initial && !isGoal && !showBarcode && <button type="button" className={styles.barcodeLink}
           onClick={() => {
             setShowBarcode(true);

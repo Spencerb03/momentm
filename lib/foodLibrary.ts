@@ -1,6 +1,6 @@
-import type { Facts, Food, FoodInput, Meal } from "./nutrition";
+import type { Ingredient, Recipe, Facts, Food, FoodInput, Meal } from "./nutrition";
 
-export type LibraryFood = Facts & { barcode: string | null };
+export type LibraryFood = Facts & { ingredients?: Ingredient[] | null; barcode: string | null };
 export type PastMeal = { date: string; meal: Meal; items: Food[] };
 
 function searchText(value: string) {
@@ -16,6 +16,7 @@ function foodKey(food: LibraryFood) {
 export function libraryFoods(foods: Food[], saved: LibraryFood[], search: string) {
   const result = new Map<string, LibraryFood>();
   for (const food of foods) {
+    if (food.ingredients) continue;
     const key = foodKey(food);
     result.delete(key);
     result.set(key, food);
@@ -49,12 +50,13 @@ export function pastMeals(foods: Food[], date: string, category: Meal | "All") {
 export function copyFood(food: LibraryFood, date: string, meal: Meal, servings = 1): FoodInput {
   const { name, barcode, serving, calories, protein, fat, carbs,
     sodium_mg, fiber, sugars, saturated_fat, added_sugars } = food;
-  return { name, barcode, serving, calories, protein, fat, carbs, log_date: date, meal, servings,
+  return { ...(food.ingredients ? { ingredients:food.ingredients } : {}), name, barcode, serving, calories, protein, fat, carbs, log_date: date, meal, servings,
     sodium_mg: sodium_mg ?? null, fiber: fiber ?? null, sugars: sugars ?? null,
     saturated_fat: saturated_fat ?? null, added_sugars: added_sugars ?? null };
 }
 
 export type SavedMeal = {
+  recipe?: Recipe | null;
   id: string;
   name: string;
   meal: Meal;
@@ -76,6 +78,6 @@ export function mealSnapshot(items: FoodInput[]): SavedMeal["items"] {
     const copy = copyFood(item, item.log_date, item.meal, item.servings);
     // Templates keep their own nutrition facts and never overwrite scanned labels.
     const { name, serving, servings, calories, protein, carbs, fat, sodium_mg, sugars, fiber, saturated_fat, added_sugars } = copy;
-    return { name, serving, servings, calories, protein, carbs, fat, sodium_mg, sugars, fiber, saturated_fat, added_sugars, barcode: null };
+    return { ...(copy.ingredients ? {ingredients:copy.ingredients} : {}), name, serving, servings, calories, protein, carbs, fat, sodium_mg, sugars, fiber, saturated_fat, added_sugars, barcode: null };
   });
 }

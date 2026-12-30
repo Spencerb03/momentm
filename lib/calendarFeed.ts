@@ -10,13 +10,14 @@
 //   a start time ("any time that day") stay in MOMENTM only and are left out.
 // - The event id (UID) is the plan id, so edits update the same event.
 
-import { activityInfo, formatDuration } from "./workouts";
+import { planLabel, formatDuration } from "./workouts";
 import { planTime } from "./schedule";
 import type { Activity } from "./types";
 
 export type FeedPlan = {
   id: string;
   activity: Activity;
+  setting?: "indoor" | "outdoor" | null;
   duration_minutes: number | null;
   note: string | null;
   plan_date: string | null;
@@ -79,9 +80,9 @@ export function firstOccurrence(start: string, weekdays: number[]): string | nul
   return null;
 }
 
-/** "Run (45 min)" / "Strength · Leg day (1 h)". */
-export function eventTitle(p: Pick<FeedPlan, "activity" | "duration_minutes" | "note">): string {
-  const name = activityInfo(p.activity)?.label ?? p.activity;
+/** "Run (45 min)" / "Strength training · Leg day (1 h)". */
+export function eventTitle(p: Pick<FeedPlan, "setting" | "activity" | "duration_minutes" | "note">): string {
+  const name = planLabel(p);
   const base = p.note ? `${name} · ${p.note}` : name;
   return p.duration_minutes ? `${base} (${formatDuration(p.duration_minutes)})` : base;
 }

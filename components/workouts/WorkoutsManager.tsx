@@ -51,7 +51,7 @@ export default function WorkoutsManager() {
   const logAgain = (w: Workout) =>
     openPrefill(w.id, `Log again: ${activityInfo(w.activity).label}`, copyWorkout(w, todayKey()));
   const logPlanned = (plan: PlannedWorkout, date: string) =>
-    openPrefill(`${plan.id}-${date}`, `Log planned ${activityInfo(plan.activity).label}`, plannedInput(plan.activity, plan.duration_minutes, plan.note, date));
+    openPrefill(`${plan.id}-${date}`, `Log planned ${activityInfo(plan.activity).label}`, plannedInput(plan.activity, plan.duration_minutes, plan.note, date, plan.setting));
 
   // Clear ?log=… from the address bar so a reload doesn't reopen the form.
   useEffect(() => {
@@ -250,9 +250,10 @@ function plannedInput(
   duration: number | null,
   note: string | null,
   date: string,
+  setting: Workout["setting"] = null,
 ): WorkoutInput {
   const defaults = workoutDefaults();
-  return { ...emptyWorkout(date, defaults), activity, duration_minutes: duration ?? defaults.duration, notes: note };
+  return { ...emptyWorkout(date, defaults), activity, setting, duration_minutes: duration ?? defaults.duration, notes: note };
 }
 
 /** Today's "Log it" links here as /workouts?log=run&date=…&duration=…&note=… */
@@ -266,6 +267,7 @@ function prefillFromUrl(): { key: string; title: string; input: WorkoutInput } |
   return {
     key: "url",
     title: `Log planned ${activityInfo(activity as Workout["activity"]).label}`,
-    input: plannedInput(activity as Workout["activity"], duration > 0 ? duration : null, q.get("note"), date),
+    input: plannedInput(activity as Workout["activity"], duration > 0 ? duration : null, q.get("note"), date,
+      q.get("setting") === "outdoor" ? "outdoor" : q.get("setting") === "indoor" ? "indoor" : null),
   };
 }

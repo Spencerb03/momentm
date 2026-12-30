@@ -33,6 +33,7 @@ export default function ScheduledWorkoutsCard({ date, workouts }: { date: string
         {items.map(({ plan, status }) => {
           const params = new URLSearchParams({ log: plan.activity, date });
           if (plan.duration_minutes) params.set("duration", String(plan.duration_minutes));
+          if (plan.setting) params.set("setting", plan.setting);
           if (plan.note) params.set("note", plan.note);
           return (
             <li key={plan.id} className="schedule-item">

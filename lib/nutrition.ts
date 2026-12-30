@@ -24,7 +24,7 @@ export const meals = ["Breakfast", "Lunch", "Dinner", "Snacks"] as const;
 export type Meal = typeof meals[number];
 export type Goal = NutritionTotals & { effective_date: string };
 export type Facts = NutritionTotals & ExtraFacts & { name: string; serving: string };
-export type FoodInput = Facts & { meal: Meal; log_date: string; barcode: string | null; servings: number };
+export type FoodInput = Facts & { ingredients?: Ingredient[] | null; meal: Meal; log_date: string; barcode: string | null; servings: number };
 export type Food = FoodInput & { id: string };
 
 export function totals(items: (NutritionTotals & { servings: number })[]): NutritionTotals {
@@ -87,4 +87,33 @@ export function servingBasis(label: string) {
 
 export function portionMultiplier(size: number, count: number, basis: number) {
   return size > 0 && count > 0 ? (size / basis) * count : 0;
+}
+
+export type Recipe = {
+  yieldCount: number;
+  batchGrams?: number | null;
+  grams: number | null; // weight of one serving
+  instructions?: string;
+  notes?: string;
+  prep?: number;
+  cook?: number;
+  photo?: string;
+};
+export type Ingredient = { name: string; serving: string; servings: number };
+
+export function recipeServing(items: FoodInput[], recipe: Recipe, name: string): Facts & { ingredients: Ingredient[] } {
+  const count = recipe.yieldCount;
+  if (!Number.isFinite(count) || count <= 0) throw new Error("Enter how many servings the recipe makes.");
+  const sum = totals(items);
+  const extras: ExtraFacts = {};
+  for (const {key} of extraFacts) {
+    const {total,partial} = extraTotal(items,key);
+    extras[key] = partial || total == null ? null : total/count;
+  }
+  return {
+    name, serving: recipe.grams ? `1 serving (${recipe.grams} g)` : "1 serving",
+    calories:sum.calories/count, protein:sum.protein/count, carbs:sum.carbs/count, fat:sum.fat/count,
+    ...extras,
+    ingredients: items.map(item => ({name:item.name, serving:item.serving, servings:item.servings/count})),
+  };
 }

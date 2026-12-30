@@ -87,16 +87,16 @@ export async function insertMeal(items: FoodInput[]): Promise<Food[]> {
 
 
 export async function fetchMeals(): Promise<SavedMeal[]> {
-  const {data,error} = await db().from("saved_meals").select("id,name,meal,items,pinned,last_used").order("last_used",{ascending:false});
+  const {data,error} = await db().from("saved_meals").select("id,name,meal,items,pinned,last_used,recipe").order("last_used",{ascending:false});
   if (error) throw new Error(error.message);
   return data;
 }
 
-export async function writeMeal(change: Pick<SavedMeal,"name"|"meal"|"items"> | {pinned:boolean} | {last_used:string}, id?:string): Promise<SavedMeal> {
+export async function writeMeal(change: Pick<SavedMeal,"name"|"meal"|"items"|"recipe"> | {pinned:boolean} | {last_used:string}, id?:string): Promise<SavedMeal> {
   if (!id && !("items" in change)) throw new Error("Choose a saved meal first.");
   const table = db().from("saved_meals");
   const {data,error} = await (id ? table.update(change).eq("id",id) : table.insert<Partial<SavedMeal>>(change))
-    .select("id,name,meal,items,pinned,last_used").single();
+    .select("id,name,meal,items,pinned,last_used,recipe").single();
   if (error) throw new Error(error.message);
   return data;
 }
