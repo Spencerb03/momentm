@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import PushTest from "./PushTest";
 import Card from "@/components/Card";
 
 function permission() {
@@ -9,7 +10,7 @@ function permission() {
   return Notification.permission;
 }
 
-export default function NotificationSettings() {
+export default function NotificationSettings({pushTest}: {pushTest:boolean}) {
   const [state, setState] = useState(permission);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -48,7 +49,9 @@ export default function NotificationSettings() {
 
   return <Card title="Notifications on this device" id="setting-notifications">
     <div className="stack">
-      <p>This test requests one alert on this device. It won’t start scheduled reminders.</p>
+      {pushTest && state === "granted" && <PushTest />}
+      <h3>Local test</h3>
+      <p>Show one alert immediately on this device. No scheduled reminders will be enabled.</p>
       {state === "unsupported" ? <p>On iPhone, open MOMENTM from your Home Screen on iOS 16.4 or later.</p>
         : state === "denied" ? <p>Notifications are blocked. On iPhone, open Settings → Notifications and allow alerts for this app.</p>
         : <button className="btn btn-primary" disabled={busy} onClick={test}>

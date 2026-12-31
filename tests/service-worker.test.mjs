@@ -48,3 +48,16 @@ test("test alert preserves an open draft or opens notification settings", async(
   await click();
   assert.equal(action,"/settings#notifications");
 });
+
+test("background push displays an alert without an open window and taps open settings", async()=>{
+  let shown, action;
+  self.registration={showNotification:async(title,options)=>{shown={title,...options};}};
+  self.clients={matchAll:async()=>[],openWindow:url=>{action=url;}};
+  await new Promise(resolve=>handlers.push({waitUntil:resolve}));
+  assert.equal(shown.title,"MOMENTM");
+  assert.equal(shown.tag,"momentm-background-test");
+  await new Promise(resolve=>handlers.notificationclick({
+    notification:{tag:shown.tag,close(){}},waitUntil:resolve,
+  }));
+  assert.equal(action,"/settings#notifications");
+});

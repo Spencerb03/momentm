@@ -21,7 +21,7 @@ import { usePrefs } from "@/lib/prefsStore";
 
 const isTab = (s: string): s is SettingsTab => SETTINGS_TABS.some((t) => t.id === s);
 
-export default function SettingsView() {
+export default function SettingsView({pushTest}: {pushTest:boolean}) {
   const [tab, setTab] = useState<SettingsTab>("customize");
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -151,7 +151,7 @@ export default function SettingsView() {
         <MotionSettings />
       </Panel>
       <Panel id="notifications" tab={tab}>
-        {tab === "notifications" && <NotificationSettings />}
+        {tab === "notifications" && <NotificationSettings pushTest={pushTest} />}
       </Panel>
       <Panel id="data" tab={tab}>
         <CalendarSyncCard />

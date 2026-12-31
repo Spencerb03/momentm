@@ -28,7 +28,7 @@ self.addEventListener("fetch", event => {
 });
 
 self.addEventListener("notificationclick", event => {
-  if (event.notification.tag !== "momentm-device-test") return;
+  if (!["momentm-device-test", "momentm-background-test"].includes(event.notification.tag)) return;
   event.notification.close();
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({type:"window"});
@@ -36,4 +36,17 @@ self.addEventListener("notificationclick", event => {
     if (app) return app.focus();
     return self.clients.openWindow("/settings#notifications");
   })());
+});
+
+// The settings page verifies the active worker before issuing a test.
+self.addEventListener("message", event => {
+  if (event.data === "momentm:push-ready") event.ports[0]?.postMessage("ready");
+});
+
+self.addEventListener("push", event => {
+  event.waitUntil(self.registration.showNotification("MOMENTM", {
+    body: "Your background push arrived! Tap to open MOMENTM.",
+    icon: "/pwa/icon-192.png",
+    tag: "momentm-background-test",
+  }));
 });
