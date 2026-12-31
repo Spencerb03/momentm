@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { DraftLink } from "../drafts/Drafts";
 import AppearanceSettings from "./AppearanceSettings";
 import LayoutSettings from "./LayoutSettings";
 import UnitsSettings from "./UnitsSettings";
@@ -154,6 +155,7 @@ export default function SettingsView({pushTest}: {pushTest:boolean}) {
         <NotificationSettings active={tab === "notifications"} pushTest={pushTest} />
       </Panel>
       <Panel id="data" tab={tab}>
+        <div id="setting-drafts" className="card"><DraftLink /></div>
         <CalendarSyncCard />
         <ImportExportCard />
         <ResetDataCard />

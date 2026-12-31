@@ -1,4 +1,5 @@
 "use client";
+import { DraftProvider } from "./drafts/Drafts";
 import BrandMark from "@/components/BrandMark";
 // The frame around every page: top header (brand + profile button),
 // main navigation (sidebar on desktop, tab bar on mobile; which side/edge is a
@@ -62,7 +63,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <MainNav collapsed={collapsed} onToggle={toggle} />
 
         <main className="app-content">
-          <NutritionProvider>{children}</NutritionProvider>
+          <DraftProvider><NutritionProvider>{children}</NutritionProvider></DraftProvider>
         </main>
       </div>
     </ProfileProvider>

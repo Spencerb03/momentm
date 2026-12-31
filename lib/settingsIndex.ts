@@ -52,6 +52,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { label: "Completion animations", tab: "preferences", target: "setting-animations", keywords: "celebrate effects" },
   { label: "Reduce motion", tab: "preferences", target: "setting-reduce-motion", keywords: "accessibility animation" },
   // Data
+  { label: "Drafts", tab: "data", target: "setting-drafts", keywords: "autosave unfinished resume restore" },
   { label: "Import CSV", tab: "data", target: "setting-import-export", keywords: "upload backlog spreadsheet excel sheets habits workouts weigh-ins weight journal mood past" },
   { label: "Export CSV", tab: "data", target: "setting-import-export", keywords: "download backup spreadsheet" },
   { label: "Calendar sync", tab: "data", target: "setting-calendar", keywords: "phone iphone google apple ical ics subscribe schedule planned workouts link" },

@@ -1,0 +1,93 @@
+"use client";
+
+import { createContext, useContext, useEffect, useState } from "react";
+import Link from "next/link";
+import { useAuth } from "@/components/auth/AuthProvider";
+import Card from "@/components/Card";
+import ConfirmButton from "@/components/ui/ConfirmButton";
+import { categories, DraftStore, type Entry, type Row } from "@/lib/drafts";
+import styles from "./drafts.module.css";
+
+type Snapshot = { store: DraftStore | null; entries: Entry[]; status: string };
+const empty: Snapshot = {store:null, entries:[], status:"Checking account…"};
+const Context = createContext(empty);
+export const useDrafts = () => useContext(Context);
+
+export function DraftProvider({children}: {children: React.ReactNode}) {
+  const user = useAuth().session?.user.id;
+  const [snapshot, set] = useState<Snapshot>(empty);
+  useEffect(() => {
+    if (!user) return;
+    const store = new DraftStore(user, () => {
+      const entries = [...store.entries.values()].filter(e => e.content || e.conflict || e.base !== e.revision);
+      entries.sort((a,b) => (b.content?.updated ?? "").localeCompare(a.content?.updated ?? ""));
+      set({store, entries, status:store.status});
+    });
+    store.start();
+    const events = ["online","pageshow","pagehide","focus"];
+    events.forEach(name => window.addEventListener(name,store.sync));
+    document.addEventListener("visibilitychange",store.sync);
+    return () => {
+      store.stop();
+      events.forEach(name => window.removeEventListener(name,store.sync));
+      document.removeEventListener("visibilitychange",store.sync);
+    };
+  },[user]);
+  return <Context.Provider value={snapshot.store?.user === user ? snapshot : empty}>{children}</Context.Provider>;
+}
+
+export function DraftLink() {
+  const {entries} = useDrafts();
+  const count = entries.filter(e => e.content || e.conflict).length;
+  return <Link className={styles.link} href="/drafts">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+      <path d="M14 4H4v16h16V10M10 11l9-9 3 3-9 9-4 1z"/>
+    </svg>
+    Drafts{count > 0 && <span>{count}</span>} <span aria-hidden="true">›</span>
+  </Link>;
+}
+
+function Version({row}: {row: Row}) {
+  return row.content ? <details>
+    <summary>{row.content.title} · {new Date(row.content.updated).toLocaleString()}</summary>
+    <pre className={styles.fields}>{JSON.stringify(row.content.fields,null,2)}</pre>
+  </details> : <p>Removed</p>;
+}
+
+export default function Drafts() {
+  const {store,entries,status} = useDrafts();
+  const pending = entries.some(e => e.base !== e.revision && !e.conflict);
+  const active = entries.filter(e => e.content || e.conflict);
+  return <>
+    <Card title="Unfinished entries">
+      {!active.length && <div className={styles.empty}>
+        <strong>No drafts yet</strong>
+        <p>As each form gets autosave, unfinished entries will appear here until you submit or discard them.</p>
+      </div>}
+      {active.map(e => <div key={e.id} className={styles.item}>
+        {e.conflict ? <>
+          <strong>Choose which version to keep</strong>
+          {(["device","account"] as const).map(choice => <div key={choice}>
+            <Version row={choice === "device" ? e : e.conflict!}/>
+            <ConfirmButton small label={choice === "device" ? "Keep device version" : "Keep account version"}
+              question="Replace the other version?" onConfirm={() => store?.resolve(e,choice)}/>
+          </div>)}
+        </> : e.content && <>
+          <strong>{categories[e.content.category]}</strong>
+          <Version row={e}/>
+          <ConfirmButton danger small label="Discard" question="Permanently discard this draft?"
+            confirmLabel="Discard" onConfirm={() => {store?.save(e.id,null,e.revision);}}/>
+        </>}
+      </div>)}
+      <div className={styles.row}>
+        <span role="status" className="small muted">{status}{pending && " · Changes pending"}</span>
+        <button className="btn btn-small" onClick={store?.sync} disabled={!store}>Sync now</button>
+      </div>
+    </Card>
+    <Card title="Autosave by category">
+      <p className="small muted">Autosave isn’t active in these forms yet. Keep saving your entries as usual.</p>
+      {Object.entries(categories).map(([id,label]) =>
+        <div key={id} className={styles.row}><span>{label}</span><span className="badge">Coming soon</span></div>)}
+    </Card>
+  </>;
+}
