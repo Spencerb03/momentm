@@ -14,6 +14,7 @@ export default function SettingsPage() {
       <PageHeader title="Settings" description="Personalize how MOMENTM looks and works." />
       <SettingsView />
       <footer className="muted small">
+        {process.env.VERCEL_ENV === "preview" && <strong>Preview · </strong>}
         App Version · <code>{process.env.NEXT_PUBLIC_APP_BUILD?.slice(0, 7) || "local"}</code>
       </footer>
     </div>
