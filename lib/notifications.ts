@@ -33,6 +33,7 @@ export function timing(raw:unknown):Timing|null {
  return {leads:selected,late:selected.length?pick(t.late,[0,15,30,60,90,120],0):0};
 }
 export type Alerts = {
+  habitExtras:string[];
   zone:string; late:number; overview:string; challengeWorkout:string;
   byActivity:Record<string,Timing|null>; eventTiming:Timing|null;
   setup:boolean; enabled:boolean; tone:Tone; snooze:number; badge:typeof badges[number];
@@ -60,7 +61,7 @@ export function cleanAlerts(raw:unknown): Alerts {
   }
   const selected=leads.filter(n=>Array.isArray(x.leads)&&x.leads.includes(n));
   const clock=(t?:string)=>t&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t)?t:"";
-  return {zone:typeof x.zone==="string"?x.zone:"",late:pick(x.late,[0,15,30,60,90,120],0),
+  return {habitExtras:Array.isArray(x.habitExtras)?Array.from(new Set(x.habitExtras.filter(t=>clock(t)))):[],zone:typeof x.zone==="string"?x.zone:"",late:pick(x.late,[0,15,30,60,90,120],0),
     overview:clock(x.overview),challengeWorkout:clock(x.challengeWorkout),
     byActivity:Object.fromEntries(["swim","walk","run","cycle","strength"].map(k=>[k,timing(x.byActivity?.[k])])),
     eventTiming:timing(x.eventTiming),setup:x.setup===true,enabled:x.enabled!==false,rules,

@@ -36,3 +36,11 @@ Build one category at a time after the background test, starting with workout pr
 ## Settings preview
 
 Settings → Notifications saves preferences by account in profiles.preferences.notifications. The master switch pauses reminders while preserving category choices. The setup flow is opt-in. Support daily, split weekday/weekend and custom weekday schedules, plus category tone overrides including personalized encouragement. Manage devices remains separate. Use iPhone Focus without extra quiet hours. Defaults are eight grouped alerts per day, ten-minute grouping, workout alerts exempt, 15-minute snooze, unread badge and encouraging tone. The bell currently offers an interactive sample. Actual 30-day history, badge updates, snoozes, individual habit overrides, delivery limits and non-workout category scheduling remain to be connected. Manual device tests are independent of reminder preferences.
+
+## Habit delivery on Dev
+
+Apply habit-reminders-dev.sql after workout-reminders-dev.sql. The existing minute job calls the combined scheduler, and claim rechecks eligibility. No extra worker, cron job or push key is needed. The shared schedule uses the saved account time zone. Habits default to summary inclusion at 18:00, with individual times off. Active minimum goals use manual entries plus workout credit and applicable challenge targets. Weekly pace compares progress with the share of the week through today. Grouping uses fixed time windows and waits for the last due time in each window. Separate alerts, snooze and quick tests bypass grouping.
+
+In the preview enable Habits with Individual and summary. Edit an unfinished habit, expand Reminders and Quick reminder test, check Test after saving and save. Alerts are due two and five minutes after saving, with up to one additional minute for polling. Complete the habit through the first notification to cancel the second. Snooze is inside Today and must end before local midnight. Only synced logs affect server decisions. Water and meal category delivery and cross-category daily caps remain pending.
+
+Run node --test tests/*.mjs for the app tests. For database checks, install @electric-sql/pglite in a temporary directory, copy both test-*-reminders.mjs scripts there, then run the copied test-habit-reminders.mjs from the repository root. It uses synthetic data only.

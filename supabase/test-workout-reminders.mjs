@@ -84,3 +84,4 @@ await sql("update schedule_events set reminder='{\"leads\":[0]}'");
 assert.equal((await claim())[0].payload.title, "Study");
 assert.equal((await claim()).length, 0);
 console.log("Claim, cancellation and deduplication passed");
+export {db,sql,read,check};

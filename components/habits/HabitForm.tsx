@@ -2,6 +2,7 @@
 // Create / edit form for a single habit. It only collects and checks input;
 // the parent decides what to do on save (create or update).
 
+import HabitReminderEditor from "./HabitReminderEditor";
 import { useState } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import ConfirmButton from "@/components/ui/ConfirmButton";
@@ -34,6 +35,7 @@ export default function HabitForm({
   onCancel: () => void;
   onDelete?: () => Promise<void>;
 }) {
+  const [test,setTest]=useState(false);
   const [habit, setHabit] = useState<HabitInput>(initial);
   const hydrationUnit = usePrefs().hydration_unit;
   const [categoryChoice, setCategoryChoice] = useState(
@@ -72,7 +74,7 @@ export default function HabitForm({
     setError("");
     setBusy(true);
     try {
-      await onSubmit(current);
+      await onSubmit({...current,reminder_test:test&&current.goal_direction==="at_least"?new Date().toISOString():undefined});
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
       setBusy(false);
@@ -267,6 +269,7 @@ export default function HabitForm({
           )
         )}
 
+        <HabitReminderEditor habit={habit} update={update} test={test} setTest={setTest}/>
         {error && (
           <p className="form-message" role="alert">
             {error}

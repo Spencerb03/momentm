@@ -6,6 +6,7 @@ import DeviceSettings from "./DeviceSettings";
 import {getPreferences,savePreferences} from "@/lib/data/preferences";
 import {applyPrefs} from "@/lib/prefsStore";
 import {DEFAULT_PREFS} from "@/lib/preferences";
+import {ClockList} from "../habits/HabitReminderEditor";
 import {WorkoutTiming} from "./WorkoutTiming";
 import {ACTIVITIES} from "@/lib/workouts";
 import {categories,tones,modes,days,badges,snoozes,waterModes,habitModes,cleanAlerts,previewText,
@@ -153,7 +154,9 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
         {a.water!=="Behind pace" && <Choice title="Interval" options={[1,2,3,4]} value={a.interval} format={n=>n===1?"Hourly":"Every "+n+" hours"} change={interval=>change({interval})}/>}
       </>}
       {c.id==="meals" && <Choice title="Before each meal window ends" options={[5,10,15,30,60]} value={a.mealLead} format={n=>n+" minutes"} change={mealLead=>change({mealLead})}/>}
-      <Schedule category={c} rule={r} edit={edit}/>
+      {c.id==="habits"&&<small>Open a habit in Habits to set individual times. Maximum-limit habits are excluded.</small>}
+      {(c.id!=="habits"||a.habits!=="Individual only")&&<Schedule category={c} rule={r} edit={edit}/>}
+      {c.id==="habits"&&a.habits!=="Individual only"&&<ClockList title="Additional summaries on selected days" values={a.habitExtras} change={habitExtras=>change({habitExtras})}/>}
       {row("Important","Bypass the limit and grouping",<Toggle label="Important" checked={r.important} change={important=>edit({important})}/>)}
       <Choice title="Notification tone" value={r.tone} options={["",...tones] as const} format={v=>v||"Default · "+a.tone} change={tone=>edit({tone})}/>
       {preview}
@@ -177,7 +180,7 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
             <details><summary>Calendar event reminders</summary>
             <small>Separate from workouts. Follows Allow reminders.</small>
             <WorkoutTiming event inherit="No default reminder" value={a.eventTiming} change={eventTiming=>change({eventTiming})}/></details>
-            <p className="small">Your choices sync across your account. Workout and calendar event alerts use your saved time zone. Other categories are previews.</p>
+            <p className="small">Your choices sync across your account. Habit, workout and calendar event alerts use your saved time zone. Other categories are previews.</p>
             <button className="btn btn-primary" onClick={()=>{setBeforeSetup(draft);go("setup");}}>{a.setup?"Review setup":"Start setup"}</button>
           </div>
           <div className={css.group}>{link("Delivery & style",a.tone+" · "+a.snooze+" min snooze","defaults")}</div>
@@ -188,16 +191,16 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
           <small>Step {view==="setup"?1:view==="tone"?2:3} of 3</small>
           <h2>{view==="setup"?"Choose your categories":view==="tone"?"Pick a tone":"Set your limits"}</h2>
           {view==="setup"?list:view==="tone"?<>{tone}{preview}</>:<>{limits}<strong>{count} categories selected · {a.enabled?"Enabled":"Paused"}</strong>
-            <p className="small">Your settings will be saved for upcoming reminders. Enabled workout and event reminders will start on registered devices.</p></>}
+            <p className="small">Your settings will be saved for upcoming reminders. Enabled habit, workout and event reminders will start on registered devices.</p></>}
           <button className="btn btn-primary" onClick={()=>view==="finish"?save():go(view==="setup"?"tone":"finish")}>{view==="finish"?"Finish & save":"Continue"}</button>
         </> : view==="defaults" ? <>
           <h2>Delivery & style</h2>{tone}{preview}
           <Choice title="App icon badge" options={badges} value={a.badge} change={badge=>change({badge})}/>
           <Choice title="Default snooze" options={snoozes} value={a.snooze} format={n=>n+" minutes"} change={snooze=>change({snooze})}/>
-          <small>Other snooze lengths will be available when you open a reminder.</small>{limits}
+          <small>Open a habit reminder to choose another snooze length.</small>{limits}
         </> : category && detail(category)}
       </fieldset>
-      {!wizard && (draft || ((!a.zone || a.zone!==Intl.DateTimeFormat().resolvedOptions().timeZone) && (view==="workouts"||view==="home"))) && <div className="card-actions save-bar">
+      {!wizard && (draft || ((!a.zone || a.zone!==Intl.DateTimeFormat().resolvedOptions().timeZone) && (view==="workouts"||view==="habits"||view==="home"))) && <div className="card-actions save-bar">
         <button className="btn btn-primary" disabled={busy} onClick={()=>save()}>{busy?"Saving…":draft?"Save changes":"Use "+Intl.DateTimeFormat().resolvedOptions().timeZone}</button>
         {draft&&<button className="btn" disabled={busy} onClick={()=>{setDraft(undefined);setError("");}}>Discard</button>}
       </div>}

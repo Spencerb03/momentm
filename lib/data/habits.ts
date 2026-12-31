@@ -80,3 +80,8 @@ async function patchHabit(id: string, changes: Partial<Habit>): Promise<Habit> {
   if (error) throw new Error(error.message);
   return toHabit(data as Habit);
 }
+
+export async function snoozeHabit(id:string,minutes:number){
+  const {error}=await db().rpc("snooze_habit",{habit:id,minutes});
+  if(error) throw new Error(error.message);
+}

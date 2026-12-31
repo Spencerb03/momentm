@@ -31,7 +31,7 @@ self.addEventListener("notificationclick", event => {
   if (event.notification.tag.startsWith("schedule-")) {
     event.notification.close();
     const path=event.notification.data?.path;
-    if (typeof path==="string" && /^\/(workouts|challenge)(\?|$)/.test(path)) event.waitUntil(self.clients.openWindow(path));
+    if (typeof path==="string" && /^\/(workouts|challenge|today)(\?|$)/.test(path)) event.waitUntil(self.clients.openWindow(path));
     return;
   }
   if (!["momentm-device-test", "momentm-background-test"].includes(event.notification.tag)) return;

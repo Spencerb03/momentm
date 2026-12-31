@@ -10,6 +10,8 @@ export type GoalChange = { until: string; target: number; goal_direction: GoalDi
 
 /** A habit row as stored in the database. */
 export type Habit = {
+  reminders?:import("./habitReminders").HabitReminder|null;
+  reminder_test?:string|null;
   id: string;
   user_id: string;
   name: string;
@@ -42,6 +44,7 @@ export type HabitLog = {
 /** The fields a user fills in when creating or editing a habit. */
 export type HabitInput = Pick<
   Habit,
+  | "reminders" | "reminder_test"
   | "name"
   | "category"
   | "tracking_type"

@@ -1,5 +1,6 @@
 // Habit presets and display helpers (no database code here).
 
+import {habitReminder} from "./habitReminders";
 import { workoutMeasure } from "./workoutCredit";
 import { addDays, toDateKey } from "./dates";
 import type { GoalChange, Habit, HabitInput } from "./types";
@@ -74,6 +75,8 @@ export function normalizeHabit(h: HabitInput): HabitInput {
   // Build the object field by field so extra properties (id, created_at, ...)
   // from an existing habit are never sent back to the database.
   return {
+    ...(h.reminders?{reminders:habitReminder(h.reminders)}:{}),
+    ...(h.reminder_test?{reminder_test:h.reminder_test}:{}),
     name: h.name.trim(),
     category: h.category.trim(),
     tracking_type: h.tracking_type,

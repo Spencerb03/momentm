@@ -13,6 +13,7 @@ import { waterHabit } from "@/lib/water";
 import { usePrefs } from "@/lib/prefsStore";
 import QuickMeal from "./QuickMeal";
 import DateSwitcher from "./DateSwitcher";
+import HabitSnooze from "./HabitSnooze";
 import HabitLogRow from "./HabitLogRow";
 import ActiveChallengeCard from "./ActiveChallengeCard";
 import JournalCard from "./JournalCard";
@@ -48,6 +49,7 @@ export default function TodayHabits() {
       ? param
       : todayKey();
   });
+  const [focus]=useState(()=>typeof window==="undefined"?"":new URLSearchParams(window.location.search).get("reminders")??"");
   const [habits, setHabits] = useState<Habit[] | null>(null);
   const user = useAuth().session!.user.id;
   const [loadedWeek,setLoadedWeek] = useState("");
@@ -205,16 +207,16 @@ export default function TodayHabits() {
               </p>
             </Card>
           )}
-          {daily.length > 0 && (
+          {daily.some(h=>!focused.includes(h)) && (
             <div>
               <h2 className="group-title">Daily</h2>
-              {renderRows(daily)}
+              {renderRows(daily.filter(h=>!focused.includes(h)))}
             </div>
           )}
-          {weekly.length > 0 && (
+          {weekly.some(h=>!focused.includes(h)) && (
             <div>
               <h2 className="group-title">This week</h2>
-              {renderRows(weekly)}
+              {renderRows(weekly.filter(h=>!focused.includes(h)))}
             </div>
           )}
         </>
@@ -240,6 +242,7 @@ export default function TodayHabits() {
     return <JournalCard key={`journal-${date}`} date={date} />;
   }
 
+  const focused=focus&&date===todayKey()?visible.filter(h=>focus==="all"||focus.split(",").includes(h.id)):[];
   const renderRows = (list: Habit[]) => (
     <ul className="log-list">
       {list.map((h) => (
@@ -251,6 +254,7 @@ export default function TodayHabits() {
           challengeGoal={goals.overridden.has(h.id)}
           fromWorkouts={credit(h.id, date)}
           onChange={(value) => change(h.id, value)}
+          footer={focused.includes(h)&&!isDone(h)&&h.goal_direction==="at_least"?<HabitSnooze id={h.id}/>:undefined}
           anchorId={`habit-${h.id}`}
         />
       ))}
@@ -259,6 +263,7 @@ export default function TodayHabits() {
 
   return (
     <section className="stack">
+      {focus&&focused.length>0&&<Card title="Habit reminders">{renderRows(focused)}{focused.every(isDone)&&<p>All caught up!</p>}</Card>}
       {/* Top row: greeting + day picker, with the end-of-day review beside them. */}
       <div className="today-top">
         <div className="today-top-left">
