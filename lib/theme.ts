@@ -44,6 +44,7 @@ export function cachedSettings(): ThemeSettings {
 /** Applies settings to the page now and caches them on this device. */
 export function applySettings(s: ThemeSettings) {
   applyTheme(s.mode);
+  document.documentElement.toggleAttribute("data-match-logo", !!s.matchLogo);
   const css = themeCss(s);
   let style = document.getElementById(STYLE_ID);
   if (!style) {
@@ -58,4 +59,4 @@ export function applySettings(s: ThemeSettings) {
 }
 
 /** Runs in <head> before the page paints, so there's no flash of the wrong theme. */
-export const THEME_SCRIPT = `try{var d=document,t=localStorage.getItem("${THEME_KEY}");if(t==="light"||t==="dark")d.documentElement.setAttribute("data-theme",t);var c=localStorage.getItem("${CSS_KEY}");if(c){var s=d.createElement("style");s.id="${STYLE_ID}";s.textContent=c;d.head.appendChild(s)}}catch(e){}`;
+export const THEME_SCRIPT = `try{var d=document,t=localStorage.getItem("${THEME_KEY}");if(t==="light"||t==="dark")d.documentElement.setAttribute("data-theme",t);if(JSON.parse(localStorage.getItem("${SETTINGS_KEY}")||"null")?.matchLogo===true)d.documentElement.setAttribute("data-match-logo","");var c=localStorage.getItem("${CSS_KEY}");if(c){var s=d.createElement("style");s.id="${STYLE_ID}";s.textContent=c;d.head.appendChild(s)}}catch(e){}`;

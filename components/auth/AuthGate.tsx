@@ -1,4 +1,5 @@
 "use client";
+import BrandMark from "@/components/BrandMark";
 // Decides what frame a page gets:
 // - /login is shown on its own (no navigation).
 // - Every other page requires a signed-in user and is wrapped in the AppShell.
@@ -26,7 +27,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
 
   if (!supabaseConfigured) return <SetupNotice />;
   if (isPublic) return <>{children}</>;
-  if (loading || !session) return <div className="launch" role="status"><span className="visually-hidden">Opening MOMENTM…</span></div>;
+  if (loading || !session) return <div className="launch" role="status"><BrandMark match={false} /><span className="visually-hidden">Opening MOMENTM…</span></div>;
   return <AppShell key={session.user.id}>{children}</AppShell>;
 }
 

@@ -1,6 +1,6 @@
 // Only a public fallback is persisted. Next handles versioned chunks, RSC
 // requests and navigations. Never intercept auth, database or mutation calls.
-const CACHE = "momentm-offline-v1";
+const CACHE = "momentm-offline-v2";
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const response = await fetch("/offline.html", {cache: "no-store"});
@@ -61,13 +61,13 @@ self.addEventListener("push", event => {
     const badge=Number(payload.badge);
     if(Number.isFinite(badge)&&navigator.setAppBadge)event.waitUntil((badge>0?navigator.setAppBadge(badge):navigator.clearAppBadge()).catch(()=>{}));
     event.waitUntil(self.registration.showNotification(payload.title,{
-      body:payload.body,tag:"schedule-"+payload.slot,icon:"/pwa/icon-192.png",data:{path:payload.path}
+      body:payload.body,tag:"schedule-"+payload.slot,icon:"/pwa/icon-192.png?v=b3",data:{path:payload.path}
     }));
     return;
   }
   event.waitUntil(self.registration.showNotification("MOMENTM", {
     body: "Your background push arrived! Tap to open MOMENTM.",
-    icon: "/pwa/icon-192.png",
+    icon: "/pwa/icon-192.png?v=b3",
     tag: "momentm-background-test",
   }));
 });

@@ -1,4 +1,5 @@
 "use client";
+import BrandMark from "@/components/BrandMark";
 // Email + password sign in / create account, handled entirely by Supabase Auth.
 
 import { useRouter } from "next/navigation";
@@ -32,7 +33,7 @@ export default function LoginForm() {
     setMessage("");
     setBusy(true);
     if (isSignUp) {
-      const { data, error } = await client.auth.signUp({ email, password });
+      const { data, error } = await client.auth.signUp({ email, password, options: { data: { initial_theme: "eucalyptus" } } });
       if (error) setMessage(error.message);
       else if (!data.session) {
         // Supabase returns no session while "Confirm email" is turned on.
@@ -51,7 +52,7 @@ export default function LoginForm() {
   return (
     <div className="auth-page">
       <div className="auth-brand">
-        <span className="brand-name">{APP_NAME}</span>
+        <span className="brand-name"><BrandMark />{APP_NAME}</span>
         <span className="brand-tagline">{APP_TAGLINE}</span>
       </div>
 

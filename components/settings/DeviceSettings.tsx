@@ -36,7 +36,7 @@ export default function DeviceSettings({pushTest}: {pushTest:boolean}) {
       await registration.showNotification("MOMENTM", {
         body: "You’re all set for this device test. Have a great day!",
         tag: "momentm-device-test",
-        icon: "/pwa/icon-192.png",
+        icon: "/pwa/icon-192.png?v=b3",
       });
       setMessage("Test requested. Check Notification Center if Focus silences the banner.");
     } catch {

@@ -1,7 +1,7 @@
 // Database reads/writes for appearance settings (profiles.theme).
 
 import { supabase } from "@/lib/supabase";
-import { cleanSettings, type ThemeSettings } from "@/lib/themeColors";
+import { DEFAULT_SETTINGS, cleanSettings, type ThemeSettings } from "@/lib/themeColors";
 
 function db() {
   if (!supabase) throw new Error("Supabase is not configured.");
@@ -12,7 +12,10 @@ function db() {
 export async function getThemeSettings(): Promise<ThemeSettings | null> {
   const { data, error } = await db().from("profiles").select("theme").maybeSingle();
   if (error) throw new Error(themeError(error.message));
-  return data?.theme ? cleanSettings(data.theme) : null;
+  if (data?.theme) return cleanSettings(data.theme);
+  // Only new signups opt into Eucalyptus. Preserve legacy accounts without a saved theme.
+  const { data: { session } } = await db().auth.getSession();
+  return session?.user.user_metadata.initial_theme === "eucalyptus" ? DEFAULT_SETTINGS : null;
 }
 
 /** Saves only the theme column (the rest of the profile is untouched). */

@@ -1,4 +1,5 @@
 "use client";
+import BrandMark from "@/components/BrandMark";
 // The frame around every page: top header (brand + profile button),
 // main navigation (sidebar on desktop, tab bar on mobile; which side/edge is a
 // layout setting), and content area.
@@ -44,7 +45,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <div className={collapsed ? "app-shell nav-collapsed" : "app-shell"}>
         <header className="app-header">
           <Link href="/" className="brand">
-            <span className="brand-name">{APP_NAME}</span>
+            <span className="brand-name"><BrandMark />{APP_NAME}</span>
             <span className="brand-tagline">{APP_TAGLINE}</span>
           </Link>
           <AppStatus />

@@ -32,6 +32,7 @@ export type ThemeColors = {
 export type SavedTheme = { id: string; name: string; colors: ThemeColors };
 
 export type ThemeSettings = {
+  matchLogo?: boolean;
   mode: ThemeMode;
   theme: string; // preset id, a saved theme's id, or "custom"
   colors: ThemeColors;
@@ -43,11 +44,20 @@ export type Preset = { id: string; name: string; colors: ThemeColors };
 export const PRESETS: Preset[] = [
   {
     id: "default",
-    name: "Default",
+    name: "Classic",
     colors: { primary: "#2563eb", secondary: "#2563eb" },
   },
   // Every other preset sets its own background and card colors in both modes,
   // so picking one changes the whole look, not just buttons and badges.
+  {
+    id: "eucalyptus",
+    name: "Eucalyptus",
+    colors: {
+      primary: "#24443b", secondary: "#bfe6b7", selection: "#497762",
+      light: { bg: "#fbf4de", surface: "#fffdf6" },
+      dark: { bg: "#10231e", surface: "#19342c" },
+    },
+  },
   {
     id: "evergreen",
     name: "Evergreen",
@@ -133,8 +143,8 @@ export const SWATCHES = [
 
 export const DEFAULT_SETTINGS: ThemeSettings = {
   mode: "system",
-  theme: "default",
-  colors: PRESETS[0].colors,
+  theme: "eucalyptus",
+  colors: PRESETS[1].colors,
   saved: [],
 };
 
@@ -394,10 +404,10 @@ function cleanSurfaces(s: unknown): Surfaces | undefined {
 export function cleanColors(c: unknown): ThemeColors {
   const x = (c ?? {}) as Partial<ThemeColors>;
   return {
-    primary: isHex(x.primary) ? x.primary : DEFAULT_SETTINGS.colors.primary,
+    primary: isHex(x.primary) ? x.primary : PRESETS[0].colors.primary,
     secondary: isHex(x.secondary)
       ? x.secondary
-      : DEFAULT_SETTINGS.colors.secondary,
+      : PRESETS[0].colors.secondary,
     ...(isHex(x.selection) && { selection: x.selection }),
     ...(cleanSurfaces(x.light) && { light: cleanSurfaces(x.light) }),
     ...(cleanSurfaces(x.dark) && { dark: cleanSurfaces(x.dark) }),
@@ -431,6 +441,7 @@ export function cleanSettings(raw: unknown): ThemeSettings {
       : undefined;
   return {
     mode,
+    ...(x.matchLogo === true && { matchLogo: true }),
     theme,
     colors: preset ? preset.colors : cleanColors(x.colors),
     saved,

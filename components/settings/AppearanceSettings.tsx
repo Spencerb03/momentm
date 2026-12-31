@@ -1,4 +1,5 @@
 "use client";
+import BrandMark from "@/components/BrandMark";
 // Settings → Appearance: light/dark mode, preset themes, primary and
 // secondary colors, optional background/card colors, a live preview, saved
 // custom themes, and reset. Changes are a draft shown in the preview until
@@ -338,6 +339,12 @@ export default function AppearanceSettings() {
         </div>
 
         <div className="preview-column">
+          <label className="logo-option" style={vars as React.CSSProperties}>
+            <BrandMark match={!!draft.matchLogo} />
+            <span>Match logo to theme<small>Only inside the app. Your Home Screen icon stays green.</small></span>
+            <input type="checkbox" checked={!!draft.matchLogo}
+              onChange={(e) => update({ matchLogo: e.target.checked })} />
+          </label>
           <div className="preview-head">
             <strong className="small">Preview</strong>
             <SegmentedControl<PreviewMode>
@@ -393,7 +400,7 @@ export default function AppearanceSettings() {
         <div className="card-actions">
           <ConfirmButton
             label="Reset to default"
-            question="Reset appearance to the Default theme and System mode? Saved themes are kept."
+            question="Reset appearance to the Eucalyptus theme and System mode? Saved themes are kept."
             confirmLabel="Reset"
             disabled={busy}
             onConfirm={() =>

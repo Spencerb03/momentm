@@ -2421,18 +2421,32 @@ textarea.input {
 }
 
 /* Installed app shell. Keep the status area and the tab targets independent. */
-.launch {
-  min-height: 100dvh;
-  background: var(--color-bg) url(/pwa/icon-180.png) center / 88px no-repeat;
-  display: grid;
-  place-items: center;
+.brand-name, .logo-option { display:flex; align-items:center; gap:0.48em; }
+.brand-mark { width:1.65em; flex:none; aspect-ratio:1; border-radius:23%; background:#24443b; }
+.brand-mark[data-match="true"],
+[data-match-logo] .brand-mark:not([data-match]) {
+  background:var(--color-accent-fill);
+  --mark-ink:var(--color-on-accent);
+  --mark-detail:color-mix(in srgb, var(--color-secondary-fill) 55%, var(--color-on-accent));
 }
-.launch::before {
-  content: "";
-  width: 88px;
-  height: 88px;
-  border-radius: 22%;
-  box-shadow: 0 0 0 20px var(--color-bg);
+.logo-option { padding:12px; background:var(--color-surface); color:var(--color-text); border-radius:14px; cursor:pointer; }
+.logo-option small { display:block; margin-top:4px; color:var(--color-text-muted); }
+.logo-option input { margin-left:auto; width:20px; height:20px; flex:none; accent-color:var(--color-accent-fill); }
+.logo-option .brand-mark { width:44px; }
+.launch {
+  min-height:100dvh;
+  background:#24443b;
+  display:grid;
+  place-items:center;
+}
+.launch .brand-mark { width:160px; }
+@media (prefers-reduced-motion:no-preference) {
+  .launch .mark-bar { transform-box:fill-box; transform-origin:left; animation:launch-bar 1.35s ease-in-out infinite alternate; }
+}
+@keyframes launch-bar { 0% { transform:scaleX(1); } 50% { transform:scaleX(.48); } 100% { transform:scaleX(1.42); } }
+@media (max-width:430px) {
+  .app-header:has(.app-status) .brand .brand-name { font-size:0; }
+  .app-header:has(.app-status) .brand-mark { width:32px; }
 }
 .app-status {
   margin-left: auto;

@@ -19,11 +19,11 @@ export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: APP_TAGLINE,
   other: { "apple-mobile-web-app-capable": "yes" },
-  icons: { apple: "/pwa/icon-180.png" },
+  icons: { apple: "/pwa/icon-180.png?v=b3" },
   appleWebApp: {
     capable: true, title: APP_NAME, statusBarStyle: "default",
     startupImage: launchSizes.map(([w,h,d]) => ({
-      url: `/pwa/start-${w}-${h}-${d}.png`,
+      url: `/pwa/start-${w}-${h}-${d}.png?v=b3`,
       media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${d}) and (orientation: portrait)`,
     })),
   },
