@@ -50,7 +50,7 @@ export default function NotificationCenter(){
  <strong>{i.title}</strong><span>{i.body}</span>
  {i.detail&&<p style={{whiteSpace:"pre-line"}}>{i.detail}</p>}
  <div className="row-actions">
- <button className="btn btn-small" onClick={async()=>{await sync("read",i.id);dialog.current?.close();if(/^\/(today|nutrition|challenge|progress|workouts|profile)(\?|$)/.test(i.path))window.location.assign(i.path)}}>Open</button>
+ <button className="btn btn-small" onClick={async()=>{await sync("read",i.id);dialog.current?.close();if(/^\/(today|nutrition|challenge|progress|workouts|profile)(\?|$)/.test(i.path))window.location.assign(i.category==="milestones"&&i.title==="Test · Milestones"?"/progress":i.path)}}>Open</button>
  {!i.seen&&<button className="link-button small" onClick={()=>sync("read",i.id)}>Mark read</button>}
  <button className="link-button small" onClick={()=>sync("delete",i.id)}>Delete</button></div>
  {i.actionable&&<div className="row-actions"><select aria-label="Snooze duration" className="input" style={{maxWidth:115}} value={delay} onChange={e=>change(Number(e.target.value))}>{snoozes.map(n=><option key={n} value={n}>{n} min</option>)}</select>

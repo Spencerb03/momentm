@@ -30,7 +30,11 @@ self.addEventListener("fetch", event => {
 self.addEventListener("notificationclick", event => {
   if (event.notification.tag.startsWith("schedule-")) {
     event.notification.close();
-    const path=event.notification.data?.path;
+    let path=event.notification.data?.path;
+    // Older Dev samples use the default Today route. Preserve the read receipt.
+    if (event.notification.title === "Test · Milestones" && typeof path === "string") {
+      path = path.replace(/^\/today(?=\?|$)/, "/progress");
+    }
     if (typeof path==="string" && /^\/(workouts|challenge|today|nutrition|progress|profile)(\?|$)/.test(path)) event.waitUntil(self.clients.openWindow(path));
     return;
   }

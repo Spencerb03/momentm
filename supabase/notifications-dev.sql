@@ -104,7 +104,7 @@ begin
  perform pg_advisory_xact_lock(hashtext(u::text));
  if sample is null or not exists(select from momentm_push.devices where owner=u) or exists(select from momentm_push.inbox where owner=u and slot like 'test:%' and created>now()-interval '1 minute') then raise exception 'Test unavailable'; end if;
  insert into momentm_push.inbox(owner,slot,category,title,body,path,priority,actionable)
- values(u,'test:'||gen_random_uuid(),item,'Test · '||initcap(item),sample,case item when 'review' then '/today?review=1' when 'challenge' then '/challenge' when 'workouts' then '/workouts' when 'meals' then '/nutrition' when 'weekly' then '/progress' when 'weight' then '/progress?weight=1' else '/today' end,true,false);
+ values(u,'test:'||gen_random_uuid(),item,'Test · '||initcap(item),sample,case item when 'review' then '/today?review=1' when 'challenge' then '/challenge' when 'workouts' then '/workouts' when 'meals' then '/nutrition' when 'weekly' then '/progress' when 'milestones' then '/progress' when 'weight' then '/progress?weight=1' else '/today' end,true,false);
  elsif cmd='snooze' and delay in (5,10,15,30,60) then
  insert into momentm_push.inbox(owner,slot,category,title,body,path,priority,due)
  select u,'snooze:'||id,category,title,body,path,true,now()+delay*interval '1 minute' from momentm_push.inbox where owner=u and id=item::uuid and sent is not null and actionable and not hidden

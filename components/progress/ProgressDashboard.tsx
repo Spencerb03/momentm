@@ -43,6 +43,10 @@ const pct = (r: number | null) =>
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export default function ProgressDashboard() {
+  // Keep the form in view even when nutrition charts finish loading later.
+  const [weightFirst] = useState(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("weight")
+  );
   const [period, setPeriod] = useState<Period>("7d");
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
@@ -101,8 +105,17 @@ export default function ProgressDashboard() {
     null,
   );
 
+  const weightCard = (
+      <WeightCard
+        weighIns={data.weighIns}
+        unit={weightUnit}
+        onChange={(weighIns) => setData((d) => d && { ...d, weighIns })}
+      />
+  );
+
   return (
     <div className="stack">
+      {weightFirst && weightCard}
       <SegmentedControl<Period>
         name="period"
         label="Period"
@@ -156,11 +169,7 @@ export default function ProgressDashboard() {
 
       <NutritionCard period={period} />
 
-      <WeightCard
-        weighIns={data.weighIns}
-        unit={weightUnit}
-        onChange={(weighIns) => setData((d) => d && { ...d, weighIns })}
-      />
+      {!weightFirst && weightCard}
 
       <section>
         <h2 className="group-title">Habits</h2>
