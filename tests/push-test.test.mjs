@@ -19,3 +19,12 @@ test("test server rejects unrelated targets and incomplete subscription keys",()
     assert.equal(appleSubscription({...sub,endpoint}),null);
   assert.equal(appleSubscription({...sub,keys:{}}),null);
 });
+
+test("device registration distinguishes an older signing identity", async()=>{
+  const {sameKey} = await import("../lib/pushDevices.ts");
+  const key = Uint8Array.of(1,2,3);
+  const device = {options:{applicationServerKey:key.buffer}};
+  assert.ok(sameKey(device, key));
+  assert.equal(sameKey(device, Uint8Array.of(1,2,4)),false);
+  assert.equal(sameKey({options:{}},key),false);
+});

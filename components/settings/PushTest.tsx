@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
+
+import { devices, deviceKey, removeDevice, sameKey, type DeviceList } from "@/lib/pushDevices";
+import ConfirmButton from "../ui/ConfirmButton";
 
 function handlesPush(worker: ServiceWorker) {
   return new Promise<boolean>(resolve => {
@@ -17,92 +20,117 @@ function handlesPush(worker: ServiceWorker) {
   });
 }
 
-export default function PushTest() {
+const labels = {
+  queued:"Scheduled", sending:"Sending", accepted:"Accepted by Apple",
+  failed:"Delivery failed", expired:"Test expired",
+};
+
+export default function PushTest({allowed}:{allowed:boolean}) {
   const {session} = useAuth();
-  const [busy,setBusy] = useState(false);
-  const [message,setMessage] = useState("");
-  const [queued,setQueued] = useState(false);
+  const token=session!.access_token;
+  const user=session!.user.id;
+  const [data,setData]=useState<DeviceList>();
+  const [current,setCurrent]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState("");
+  const [ready,setReady]=useState<{manager:PushManager;key:Uint8Array<ArrayBuffer>}>();
+  const [revision,setRevision]=useState(0);
+  const pending = data?.devices.some(d=>d.status==="queued" || d.status==="sending");
 
-  const [ready,setReady] = useState<{
-    manager:PushManager; publicKey:string; key:Uint8Array<ArrayBuffer>;
-  } | null>(null);
-
-  async function post(body:object) {
-    const response = await fetch("/api/push-test", {
-      method:"POST", headers:{"Content-Type":"application/json",Authorization:"Bearer "+session?.access_token},
-      body:JSON.stringify(body),
-    });
-    if (!response.ok) {
-      const errors:Record<number,string> = {
-        400:"Use the installed iPhone preview for this test.",
-        401:"Sign in again to run the test.",
-        409:"The preview changed. Reopen the app and try again.",
-        429:"Wait one minute before sending another test.",
-      };
-      setMessage(errors[response.status] ?? "The preview server couldn’t start the test. Reopen the app and retry.");
-      return null;
+  useEffect(()=>{
+    if (busy) return;
+    let active=true;
+    let sequence=0;
+    async function refresh() {
+      if(document.hidden) return;
+      const request=++sequence;
+      try {
+        const list=await devices(token,"list");
+        const id=localStorage.getItem(deviceKey(user));
+        const reg=await navigator.serviceWorker?.getRegistration();
+        const sub=allowed && reg?.pushManager ? await reg.pushManager.getSubscription() : null;
+        if(!active || request!==sequence) return;
+        setData(list);
+        if (!list.devices.some(d=>d.status==="queued" || d.status==="sending"))
+          setMessage(old=>old.startsWith("Test scheduled.") ? "" : old);
+        setCurrent(id && sub && list.devices.some(d=>d.id===id) ? id : "");
+      } catch {
+        if(active) setMessage("Couldn’t refresh devices. Check your connection and retry.");
+      }
     }
-    return response.json();
+    void refresh();
+    const timer=pending ? setInterval(refresh,10000) : undefined;
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{
+      active=false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange",refresh);
+    };
+  },[token,user,busy,allowed,pending,revision]);
+
+  async function act(task:()=>Promise<void>) {
+    setBusy(true);
+    setMessage("");
+    try { await task(); }
+    catch (e) { setMessage(e instanceof Error ? e.message : "Unable to update notifications."); }
+    finally { setBusy(false); }
   }
 
   async function prepare() {
-    setBusy(true);
-    setQueued(false);
-    setMessage("Checking this device…");
-    try {
-      const registration = await navigator.serviceWorker.getRegistration();
-      if (!registration?.active || !await handlesPush(registration.active)) {
-        setMessage("Close all MOMENTM Preview windows, reopen the Home Screen app and try again to activate the new version.");
-        return;
-      }
-      const setup = await post({action:"prepare"});
-      if (!setup?.publicKey) return;
-      const publicKey:string = setup.publicKey;
-      const key = Uint8Array.from(atob(publicKey.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
-      const manager = registration.pushManager;
-      const subscription = await manager.getSubscription();
-      if (subscription) {
-        const old = new Uint8Array(subscription.options.applicationServerKey ?? new ArrayBuffer(0));
-        if (old.length !== key.length || old.some((b,i)=>b!==key[i])) {
-          await subscription.unsubscribe();
-          if (await manager.getSubscription()) throw Error("Subscription still active");
-        }
-      }
-      setReady({manager,publicKey,key});
-      setMessage("Ready. Tap below and wait for confirmation before closing the app.");
-    } catch {
-      setMessage("Couldn’t prepare this device. Open MOMENTM Preview from your iPhone Home Screen and retry.");
-    } finally {
-      setBusy(false);
+    const reg=await navigator.serviceWorker.getRegistration();
+    if (!reg?.active || !reg.pushManager || !await handlesPush(reg.active)) {
+      throw Error("Close all preview windows and reopen MOMENTM from your iPhone Home Screen.");
     }
+    const publicKey=data!.publicKey;
+    const key=Uint8Array.from(atob(publicKey.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+    const manager=reg.pushManager;
+    const old=await manager.getSubscription();
+    if(old && (!sameKey(old,key) || !localStorage.getItem(deviceKey(user)))) {
+      await old.unsubscribe();
+      if(await manager.getSubscription()) throw Error("Reopen the preview and try again.");
+    }
+    setReady({manager,key});
+    setMessage("Ready. Register this iPhone once to keep it connected across app updates.");
   }
 
-  async function send() {
-    if (!ready) return;
-    setBusy(true);
-    setMessage("Requesting your test…");
-    const {manager,key,publicKey} = ready;
-    try {
-      const subscription = await manager.subscribe({userVisibleOnly:true,applicationServerKey:key});
-      const response = await post({action:"test",subscription,publicKey});
-      if (response?.accepted) {
-        setQueued(true);
-        setMessage("Test scheduled. Swipe MOMENTM Preview away now. Look for a notification in about 30 seconds.");
-      }
-    } catch {
-      setMessage("Couldn’t confirm the test. Check your connection and notification permissions, then retry in a minute.");
-    } finally {
-      setReady(null);
-      setBusy(false);
-    }
+  async function register() {
+    const subscription=await ready!.manager.subscribe({userVisibleOnly:true,applicationServerKey:ready!.key});
+    const result=await devices(token,"register",{subscription,publicKey:data!.publicKey});
+    if(!result.registered) throw Error("Registration failed. Try again.");
+    localStorage.setItem(deviceKey(user),result.registered);
+    setCurrent(result.registered);
+    setReady(undefined);
+    setData(result);
+    setMessage("Registered. No recurring reminders are enabled.");
+  }
+
+  async function test() {
+    const result=await devices(token,"test",{id:current,occurrence:crypto.randomUUID()});
+    setData(result);
+    setMessage("Test scheduled. Close MOMENTM now. Allow 30–45 seconds for delivery.");
   }
 
   return <div className="stack">
-    <h3>Closed-app test</h3>
-    <p>Request one alert from the preview server. Keep this screen open until the test is scheduled.</p>
-    <button className="btn btn-primary" disabled={busy} onClick={ready ? send : prepare}>
-      {busy ? "Please wait…" : ready ? "Send push in 30 seconds" : queued ? "Prepare another test" : "Prepare iPhone test"}
-    </button>
+    <h3>Background notifications</h3>
+    <p>Register this iPhone to receive alerts while MOMENTM is closed. Removing a device cancels its queued tests.</p>
+    {allowed && data?.publicKey && <button className="btn btn-primary" disabled={busy || !!data.devices.find(d=>d.id===current && (d.status==="queued" || d.status==="sending"))}
+      onClick={()=>act(current ? test : ready ? register : prepare)}>
+      {busy ? "Please wait…" : current ? "Send push in 30 seconds" : ready ? "Register this iPhone" : "Prepare iPhone"}
+    </button>}
     {message && <p role="status">{message}</p>}
+    <h3>Registered devices</h3>
+    {!data ? <p>Checking devices…</p> : !data.devices.length && <p>No devices registered.</p>}
+    {data?.devices.map(d=><div key={d.id} className="stack-tight">
+      <strong>{d.id===current ? "This iPhone" : d.label} · {d.id.slice(0,6)}</strong>
+      <p className="muted small">Added {new Date(d.enrolled).toLocaleString()}</p>
+      {d.status && <p>Last test · {labels[d.status]}</p>}
+      <ConfirmButton small disabled={busy} label="Remove device" question="Stop notifications for this device?" confirmLabel="Remove"
+        onConfirm={()=>act(async()=>{
+          setData(await removeDevice(token,user,d.id));
+          if(d.id===current) {setCurrent("");setReady(undefined);}
+          setMessage("Device removed.");
+        })}/>
+    </div>)}
+    <button className="link-button" disabled={busy} onClick={()=>{setMessage("");setRevision(n=>n+1);}}>Refresh devices</button>
   </div>;
 }

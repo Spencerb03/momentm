@@ -1,5 +1,12 @@
 -- MOMENTM Dev only. Apply once in the Dev SQL editor after deploying momentm-push.
+-- First store the Dev public anon JWT as momentm_anon_gateway in Vault.
+-- Keep the Edge gateway's JWT check on. Never use a service key here.
 begin;
+do $$ begin
+  if not exists (select from vault.secrets where name='momentm_anon_gateway') then
+    raise exception 'Missing Dev gateway credential';
+  end if;
+end $$;
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 create schema momentm_push;
@@ -94,7 +101,7 @@ begin
     if exists(select from momentm_push.sender where public_key is not null) then raise exception 'Missing signing identity'; end if;
     perform vault.create_secret(candidate::text,'momentm_vapid_v1');
     identity_pair:=candidate;
-    update momentm_push.sender set public_key=identity_pair->>'publicKey';
+    update momentm_push.sender set public_key=identity_pair->>'publicKey' where singleton;
   end if;
   with due as (
     select id from momentm_push.jobs where status='queued' and due<=now()
@@ -126,6 +133,7 @@ begin
       and (ticket is null or requested<now()-interval '45 seconds') returning ticket into token;
   if token is not null then
     perform net.http_post(url:='https://nnyjgksukpklobtmcqwt.supabase.co/functions/v1/momentm-push',
+      headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer '||(select decrypted_secret from vault.decrypted_secrets where name='momentm_anon_gateway')),
       body:=jsonb_build_object('ticket',token),timeout_milliseconds:=30000);
   end if;
 end $$;

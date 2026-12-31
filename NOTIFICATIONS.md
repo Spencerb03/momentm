@@ -1,14 +1,18 @@
-# MOMENTM notification decisions
+# MOMENTM notifications
 
-Preview only. Settings → Notifications is the central control. The local test checks permission and presentation. The closed-app test uses a separate Apple Web Push subscription on the installed preview. Prepare the iPhone, then tap Send push in 30 seconds. After confirmation, swipe the app away. Check Notification Center and tap the alert. If an older worker is active, close all open copies of the preview and relaunch first.
+## Dev deployment
 
-The authenticated Dev route uses Next after() for a one-off delay. Signing keys rotate on each preview build. The next test replaces a stale browser subscription. No subscriptions are stored in the database. Rate limiting is per warm instance. This best-effort test is not a durable scheduler. Server acceptance of the test is distinct from Apple accepting delivery. Check the preview function logs for the latter.
+The iPhone preview uses the Dev project only. Settings → Notifications → Prepare iPhone → Register this iPhone replaces the old disposable subscription. Send push in 30 seconds creates a durable job. Close the app after confirmation. Reopen Settings to check Apple acceptance. A successful send does not prove the operating system presented a banner. Remove device revokes a subscription and deletes its queued jobs. Signing out attempts to revoke this device.
+
+The Next route forwards the signed-in user’s JWT to the Dev RPC. No service key is needed on Vercel. Internal tables are inaccessible to client roles. The RPC uses auth.uid() for ownership. Registration is idempotent by endpoint. Tests use a unique occurrence ID, an account-owned device and a one-minute cooldown. The client never receives another device’s endpoint or encryption keys. User-supplied text cannot become a notification.
+
+The deployed Dev Edge Function source is supabase/functions/momentm-push/index.ts. JWT verification stays enabled. Dev Vault holds the legacy public anon JWT as momentm_anon_gateway and the automatically generated permanent VAPID pair as momentm_vapid_v1. Do not rotate the latter during app upgrades. Never log Vault values. The Dev-only supabase/push-dev.sql was applied once in the dashboard. Do not rerun on existing installations or production. Configure the gateway credential in Vault before a new install.
+
+Cron checks every ten seconds, with an HTTP call only for initialization or due jobs. A one-use ticket expires in 45 seconds. The service-role-only claim RPC atomically moves at most 20 due jobs to sending. Delivery uses a fixed test payload, Apple HTTPS endpoint validation, no redirects, and a per-job Web Push topic. Unclaimed jobs expire after two minutes. Ambiguous sends are not retried to avoid duplicates. Apple 404/410 removes the device. Jobs are retained seven days and frequent Cron history one day. Pause the momentm-push job in Dev Cron to stop dispatch.
 
 ## Next milestone
 
-Confirm real iPhone delivery before adding categories. Keep VAPID private keys server-side, store one subscription per account/device with RLS, support revocation and expiry, and restrict sends to authorized subscriptions. Verify delivery with the app closed and tap through to the relevant action. Preserve unsaved work. Stay within free quotas and stop before any paid change.
-
-Use Supabase Cron and a scheduled Edge Function if project quotas permit. One dispatcher per minute for all users is at most 44,640 scheduled calls in a 31-day month before retries. Deduplicate each scheduled occurrence per device, handle time zones and daylight saving, suppress completed tasks before sending, skip stale alerts and respect OS Focus. Vercel Hobby cron cannot provide this cadence.
+Confirm delivery on the registered iPhone after an app update. Then add category preferences and due-time generation, beginning with pre-workout reminders. Keep Focus decisions with iOS, save the chosen timezone, deduplicate reminder slots and check completion before delivery. No recurring reminders are enabled yet.
 
 ## Preferences
 

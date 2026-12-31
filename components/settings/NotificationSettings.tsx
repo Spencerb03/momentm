@@ -49,7 +49,7 @@ export default function NotificationSettings({pushTest}: {pushTest:boolean}) {
 
   return <Card title="Notifications on this device" id="setting-notifications">
     <div className="stack">
-      {pushTest && state === "granted" && <PushTest />}
+      {pushTest && <PushTest allowed={state === "granted"} />}
       <h3>Local test</h3>
       <p>Show one alert immediately on this device. No scheduled reminders will be enabled.</p>
       {state === "unsupported" ? <p>On iPhone, open MOMENTM from your Home Screen on iOS 16.4 or later.</p>

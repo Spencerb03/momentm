@@ -4,7 +4,6 @@ const nextConfig: NextConfig = {
   // Hide the dev-only "N" badge: it covers the mobile bottom nav.
   // Build/runtime errors are still shown during development.
   devIndicators: false,
-  outputFileTracingIncludes: { "/api/push-test": ["./.preview-vapid.json"] },
   env: { NEXT_PUBLIC_APP_BUILD: process.env.VERCEL_GIT_COMMIT_SHA || "local" },
   async headers() {
     return [{

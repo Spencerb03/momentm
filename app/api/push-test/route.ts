@@ -1,47 +1,33 @@
-import { after } from "next/server";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import { createClient } from "@supabase/supabase-js";
-import * as webpush from "web-push";
 import { appleSubscription } from "@/lib/pushTest";
 
 const dev = "https://nnyjgksukpklobtmcqwt.supabase.co";
-const recent = new Map<string,number>();
 
+// Use the caller's Dev JWT so Postgres performs the ownership checks.
+// No signing keys or elevated database credentials belong in Vercel.
 export async function POST(request: Request) {
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (process.env.VERCEL_ENV !== "preview" || process.env.VERCEL_GIT_COMMIT_REF !== "feat/iphone-pwa" ||
       process.env.NEXT_PUBLIC_SUPABASE_URL !== dev || !key) return new Response(null,{status:404});
-  const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
-  if (!token) return new Response(null,{status:401});
-  const client = createClient(dev,key,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data:{user},error} = await client.auth.getUser(token);
-  if (error || !user) return new Response(null,{status:401});
+  const authorization = request.headers.get("authorization");
+  if (!authorization?.match(/^Bearer \S+$/i)) return new Response(null,{status:401});
+  const client = createClient(dev,key,{
+    global:{headers:{Authorization:authorization}},
+    auth:{persistSession:false,autoRefreshToken:false},
+  });
   if (Number(request.headers.get("content-length")) > 4096) return new Response(null,{status:413});
   const input = await request.json().catch(()=>null);
-  const vapid = JSON.parse(await readFile(join(process.cwd(), ".preview-vapid.json"),"utf8"));
-  if (input?.action === "prepare") return Response.json({publicKey:vapid.publicKey});
-  if (input?.action !== "test" || input.publicKey !== vapid.publicKey)
-    return new Response(null,{status:409});
-  const sub = appleSubscription(input.subscription);
-  if (!sub) return new Response(null,{status:400});
-  const now = Date.now();
-  for (const [id,expires] of recent) if (expires <= now) recent.delete(id);
-  if (recent.has(user.id)) return new Response(null,{status:429});
-  recent.set(user.id,now+60000);
-  after(async()=>{
-    await delay(30000);
-    try {
-      await webpush.sendNotification(sub, JSON.stringify({type:"closed-app-test"}), {
-        TTL:120, urgency:"high", timeout:10000,
-        vapidDetails:{...vapid,subject:"https://momentm-git-feat-iphone-pwa-momentm1.vercel.app"},
-      });
-      console.info("Apple accepted the MOMENTM test push");
-    } catch (err) {
-      // Never log endpoint URLs, authorization headers or subscription keys.
-      console.error("Test push failed",err instanceof webpush.WebPushError ? err.statusCode : "transport");
-    }
-  });
-  return Response.json({accepted:true},{status:202});
+  const cmd = input?.action;
+  let args = {};
+  if (cmd === "register") {
+    const sub = appleSubscription(input.subscription);
+    if (!sub) return new Response(null,{status:400});
+    args = {...sub,publicKey:input.publicKey,label:"iPhone"};
+  } else if (cmd === "remove" || cmd === "test") {
+    args = {id:input.id,occurrence:input.occurrence};
+  } else if (cmd !== "list") return new Response(null,{status:400});
+  const {data,error,status} = await client.rpc("momentm_devices",{cmd,args});
+  if (error) return new Response(null,{status:status===401?401:409});
+  if (data?.limited) return new Response(null,{status:429});
+  return Response.json(data,{headers:{"Cache-Control":"no-store"}});
 }
