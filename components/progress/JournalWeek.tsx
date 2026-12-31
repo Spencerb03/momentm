@@ -3,6 +3,8 @@
 // ‹ › step between weeks; the calendar button jumps to the week of any date.
 
 import { useEffect, useRef, useState } from "react";
+import { useDrafts } from "@/components/drafts/Drafts";
+import { journalUrl } from "@/lib/journalDraft";
 import Link from "next/link";
 import Card from "@/components/Card";
 import Icon from "@/components/Icon";
@@ -27,6 +29,8 @@ export default function JournalWeek() {
   const picker = useRef<HTMLInputElement>(null);
 
   const end = addDays(week, 6);
+  const drafts = useDrafts().entries.filter(e => e.id.startsWith("journal:") && (e.content || e.conflict)
+    && e.id.slice(8) >= week && e.id.slice(8) <= end);
 
   useEffect(() => {
     let cancelled = false;
@@ -139,13 +143,24 @@ export default function JournalWeek() {
         )}
       </div>
 
+      {drafts.length > 0 && <ul className="habit-list">
+        {drafts.map(d => <li key={d.id} className="habit-row">
+          <div className="habit-summary">
+            <strong>{formatDayLabel(d.id.slice(8))}</strong>
+            <span className="badge">Draft</span>
+          </div>
+          <Link className="btn btn-small" href={d.conflict ? "/drafts" : journalUrl(d.id.slice(8))}>
+            {d.conflict ? "Review" : "Resume"}
+          </Link>
+        </li>)}
+      </ul>}
       {error ? (
         <p className="muted small">{error}</p>
       ) : entries === null ? (
         <p className="muted small">Loading…</p>
       ) : entries.length === 0 ? (
         <Card>
-          <p>No journal entries this week.</p>
+          <p>No completed journal entries this week.</p>
         </Card>
       ) : (
         <>
@@ -173,7 +188,7 @@ export default function JournalWeek() {
                   </div>
                   <div className="row-actions">
                     <Link
-                      href={`/today?date=${e.entry_date}`}
+                      href={journalUrl(e.entry_date)}
                       className="btn btn-small"
                     >
                       Open

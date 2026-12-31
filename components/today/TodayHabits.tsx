@@ -49,6 +49,7 @@ export default function TodayHabits() {
       ? param
       : todayKey();
   });
+  const [journalLink, setJournalLink] = useState(() => typeof window !== "undefined" && location.hash === "#journal");
   const [reviewLink]=useState(()=>typeof window!=="undefined"&&new URLSearchParams(window.location.search).has("review"));
   const [focus]=useState(()=>typeof window==="undefined"?"":new URLSearchParams(window.location.search).get("reminders")??"");
   const [habits, setHabits] = useState<Habit[] | null>(null);
@@ -240,7 +241,10 @@ export default function TodayHabits() {
           )}
         </>
       );
-    return <JournalCard key={`journal-${date}`} date={date} />;
+    return <JournalCard key={`journal-${date}`} date={date} resume={journalLink} onResume={(day) => {
+      setJournalLink(true);
+      setDate(day);
+    }} />;
   }
 
   const focused=focus&&date===todayKey()?visible.filter(h=>focus==="all"||focus.split(",").includes(h.id)):[];
@@ -296,7 +300,7 @@ export default function TodayHabits() {
 
       {/* Sections in the order chosen in Settings; hidden ones are skipped. */}
       {layout.sections
-        .filter((sec) => sec.visible)
+        .filter((sec) => sec.visible || (journalLink && sec.id === "journal"))
         .map((sec) => (
           <Fragment key={sec.id}>{renderSection(sec.id)}</Fragment>
         ))}

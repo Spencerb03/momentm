@@ -58,8 +58,32 @@ export class DraftStore {
     this.status = "Device storage unavailable. Keep this page open and retry.";
     this.changed();
   }
+  // Adopt edits persisted by another tab before the next cloud comparison.
+  refreshTab = (event: StorageEvent) => {
+    if (!event.key?.startsWith(this.prefix) || this.stopped) return;
+    try {
+      const id = event.key.slice(this.prefix.length);
+      const value = localStorage.getItem(event.key);
+      if (!value) {
+        this.entries.delete(id);
+        void this.sync();
+      } else {
+        const row: Entry = JSON.parse(value);
+        if (row.id !== id) return;
+        this.entries.set(id,row);
+        if (row.base !== row.revision && !row.conflict) this.schedule();
+      }
+      this.changed();
+    } catch { this.fail(); }
+  };
   private put(row: Entry) {
     const key = this.prefix + row.id;
+    const stored = localStorage.getItem(key);
+    const prev = this.entries.get(row.id);
+    if (stored && JSON.parse(stored).revision !== prev?.revision)
+      throw new Error("Draft changed in another tab");
+    if (!stored && prev?.content)
+      throw new Error("Draft removed in another tab");
     if (!row.content && row.base === row.revision) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(row));
     this.entries.set(row.id, row);
@@ -118,7 +142,8 @@ export class DraftStore {
         if (error && error.code !== "23505") throw error;
         if (!data) { this.again = true; continue; }
         const latest = this.entries.get(id)!;
-        if (!this.stopped) this.put({...latest,base:revision});
+        if (!this.stopped && latest && latest.base===base && !latest.conflict)
+          this.put({...latest,base:revision});
       }
       this.status = "Account connected";
     } catch (error) {

@@ -27,19 +27,22 @@ export async function listEntriesBetween(start: string, end: string): Promise<Jo
 }
 
 /** Creates or updates the day's entry. */
-export async function saveEntry(date: string, body: string, mood: number | null): Promise<JournalEntry> {
-  const { data, error } = await db()
-    .from("journal_entries")
-    .upsert({ entry_date: date, body, mood }, { onConflict: "user_id,entry_date" })
-    .select()
-    .single();
-  if (error) throw new Error(error.message);
+export async function saveEntry(date: string, body: string, mood: number | null, original: JournalEntry | null): Promise<JournalEntry> {
+  const table = db().from("journal_entries");
+  const write = original
+    ? table.update({body,mood}).eq("id",original.id).eq("updated_at",original.updated_at)
+    : table.insert({entry_date:date,body,mood});
+  const {data,error} = await write.select().maybeSingle();
+  if (error && error.code !== "23505") throw new Error(error.message);
+  if (!data) throw new Error("This entry changed elsewhere. Reopen the day to review it. Your draft is still saved.");
   return data as JournalEntry;
 }
 
-export async function deleteEntry(date: string): Promise<void> {
-  const { error } = await db().from("journal_entries").delete().eq("entry_date", date);
+export async function deleteEntry(original: JournalEntry): Promise<void> {
+  const { data,error } = await db().from("journal_entries").delete()
+    .eq("id",original.id).eq("updated_at",original.updated_at).select("id").maybeSingle();
   if (error) throw new Error(error.message);
+  if (!data) throw new Error("This entry changed elsewhere. Reopen the day before deleting.");
 }
 
 export function journalError(err: Error): string {

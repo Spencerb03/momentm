@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { journalSummary, journalUrl, legacyDraft, legacyKey } from "@/lib/journalDraft";
+import { formatLongDate, todayKey } from "@/lib/dates";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
 import Card from "@/components/Card";
@@ -24,11 +26,13 @@ export function DraftProvider({children}: {children: React.ReactNode}) {
       set({store, entries, status:store.status});
     });
     store.start();
+    window.addEventListener("storage",store.refreshTab);
     const events = ["online","pageshow","pagehide","focus"];
     events.forEach(name => window.addEventListener(name,store.sync));
     document.addEventListener("visibilitychange",store.sync);
     return () => {
       store.stop();
+      window.removeEventListener("storage",store.refreshTab);
       events.forEach(name => window.removeEventListener(name,store.sync));
       document.removeEventListener("visibilitychange",store.sync);
     };
@@ -47,7 +51,16 @@ export function DraftLink() {
   </Link>;
 }
 
-function Version({row}: {row: Row}) {
+function Version({row, compare = false}: {row: Row; compare?: boolean}) {
+  if (row.id.startsWith("journal:") && row.content) {
+    const date = row.id.slice(8);
+    return <>
+      <span className="small muted">{formatLongDate(date)} · {journalSummary(row.content)}</span>
+      {compare ? <details><summary>Review journal text</summary>
+        <pre className={styles.fields}>{String(row.content.fields.body ?? "")}</pre>
+      </details> : <Link className="btn btn-primary" href={journalUrl(date)}>Resume</Link>}
+    </>;
+  }
   return row.content ? <details>
     <summary>{row.content.title} · {new Date(row.content.updated).toLocaleString()}</summary>
     <pre className={styles.fields}>{JSON.stringify(row.content.fields,null,2)}</pre>
@@ -56,6 +69,12 @@ function Version({row}: {row: Row}) {
 
 export default function Drafts() {
   const {store,entries,status} = useDrafts();
+  const [legacy] = useState(() => {
+    try {
+      return Object.keys(localStorage).filter(k => /^momentm\.journalDraft\.\d{4}-\d{2}-\d{2}$/.test(k))
+        .map(k => k.slice(legacyKey("").length)).filter(d => d <= todayKey() && legacyDraft(d));
+    } catch { return []; }
+  });
   const pending = entries.some(e => e.base !== e.revision && !e.conflict);
   const active = entries.filter(e => e.content || e.conflict);
   return <>
@@ -68,7 +87,7 @@ export default function Drafts() {
         {e.conflict ? <>
           <strong>Choose which version to keep</strong>
           {(["device","account"] as const).map(choice => <div key={choice}>
-            <Version row={choice === "device" ? e : e.conflict!}/>
+            <Version compare row={choice === "device" ? e : e.conflict!}/>
             <ConfirmButton small label={choice === "device" ? "Keep device version" : "Keep account version"}
               question="Replace the other version?" onConfirm={() => store?.resolve(e,choice)}/>
           </div>)}
@@ -84,10 +103,15 @@ export default function Drafts() {
         <button className="btn btn-small" onClick={store?.sync} disabled={!store}>Sync now</button>
       </div>
     </Card>
+    {!!legacy.length && <Card title="Older drafts on this device">
+      <p className="small muted">These predate account sync. Only import drafts you wrote.</p>
+      {legacy.map(d => <div className={styles.row} key={d}>{formatLongDate(d)}
+        <Link href={journalUrl(d)} className="btn btn-small">Review import</Link></div>)}
+    </Card>}
     <Card title="Autosave by category">
-      <p className="small muted">Autosave isn’t active in these forms yet. Keep saving your entries as usual.</p>
+      <p className="small muted">Journal drafts save automatically. Tap Save entry to complete your day’s entry.</p>
       {Object.entries(categories).map(([id,label]) =>
-        <div key={id} className={styles.row}><span>{label}</span><span className="badge">Coming soon</span></div>)}
+        <div key={id} className={styles.row}><span>{label}</span>{id === "journal" ? <strong className="small">Active</strong> : <span className="badge">Coming soon</span>}</div>)}
     </Card>
   </>;
 }
