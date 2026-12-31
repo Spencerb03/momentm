@@ -18,6 +18,7 @@ export const metadata: Metadata = {
   // Each page sets its own `title`; it's inserted into this template.
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: APP_TAGLINE,
+  other: { "apple-mobile-web-app-capable": "yes" },
   icons: { apple: "/pwa/icon-180.png" },
   appleWebApp: {
     capable: true, title: APP_NAME, statusBarStyle: "default",

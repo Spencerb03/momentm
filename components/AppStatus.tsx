@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import ConfirmButton from "./ui/ConfirmButton";
 import { useAuth } from "./auth/AuthProvider";
 import { forget, pending, type Checkin } from "@/lib/checkins";
 import { syncCheckin } from "@/lib/data/checkins";
@@ -24,11 +25,12 @@ export default function AppStatus() {
       root.toggleAttribute("data-keyboard",keyboard);
       if (keyboard) document.activeElement?.scrollIntoView({block:"nearest"});
     }
+    function blur() { root.removeAttribute("data-keyboard"); }
     viewport?.addEventListener("resize",resize);
-    document.addEventListener("focusout",resize);
+    document.addEventListener("focusout",blur);
     return ()=>{
       viewport?.removeEventListener("resize",resize);
-      document.removeEventListener("focusout",resize);
+      document.removeEventListener("focusout",blur);
       root.removeAttribute("data-keyboard");
     };
   },[]);
@@ -72,13 +74,17 @@ export default function AppStatus() {
         setItems(list);
         if(!navigator.onLine || !list.length) return;
         setMessage("Syncing…");
-        let conflict=false;
+        let conflict=false, failed=false;
         for(const item of list) {
           if(!active) return;
-          if(await syncCheckin(item)) forget(item);
-          else conflict=true;
+          try {
+            if(await syncCheckin(item)) forget(item);
+            else conflict=true;
+          } catch {
+            failed=true;
+          }
         }
-        setMessage(conflict?"Another edit was found. Your saved data is unchanged. Review the pending total before discarding it.":"");
+        setMessage(failed?"Some totals couldn’t sync. Check your connection and retry.":conflict?"Another edit was found. Your saved data is unchanged. Review the pending total before discarding it.":"");
       } catch {
         setMessage("Couldn’t sync. Check your connection and device storage, then retry.");
       } finally {
@@ -117,20 +123,22 @@ export default function AppStatus() {
           <p>Saved on this device. Sync resumes when you’re online with MOMENTM open.</p>
           <ul>{items.map(item=><li key={item.habit+item.date}>
             {item.name} · {item.date} · {item.value}
-            {!offline && message!=="Syncing…" && <button className="link-button" onClick={()=>{
-              if(confirm("Discard this pending total and keep the server version?")) {
+            {!offline && message!=="Syncing…" && <ConfirmButton
+              small danger label="Discard local total" confirmLabel="Discard"
+              question="Discard this pending total and keep the server version?"
+              onConfirm={()=>{
                 forget(item);
                 setItems(pending(user));
-              }
-            }}>Discard local total</button>}
+              }}
+            />}
           </li>)}</ul>
           {!offline && <><p role="status">{message}</p><button className="btn" onClick={()=>window.dispatchEvent(new Event("momentm:queue"))}>Retry sync</button></>}
         </>}
         {update && !offline && !items.length && <>
           <p>Finish any workout and save your entries before reloading. You can keep working until you’re ready.</p>
-          <button className="btn btn-primary" onClick={()=>{
-            if(confirm("Reload now? Unsaved changes will be lost.")) location.reload();
-          }}>Reload MOMENTM</button>
+          <ConfirmButton label="Reload MOMENTM" confirmLabel="Reload"
+            question="Reload now? Unsaved changes will be lost."
+            onConfirm={()=>location.reload()} />
         </>}
         <button className="btn" onClick={()=>sheet.current?.close()}>Close</button>
       </div>
