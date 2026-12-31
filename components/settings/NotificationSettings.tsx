@@ -6,7 +6,9 @@ import DeviceSettings from "./DeviceSettings";
 import {getPreferences,savePreferences} from "@/lib/data/preferences";
 import {applyPrefs} from "@/lib/prefsStore";
 import {DEFAULT_PREFS} from "@/lib/preferences";
-import {categories,tones,modes,days,leads,badges,snoozes,waterModes,habitModes,cleanAlerts,previewText,
+import {WorkoutTiming} from "./WorkoutTiming";
+import {ACTIVITIES} from "@/lib/workouts";
+import {categories,tones,modes,days,badges,snoozes,waterModes,habitModes,cleanAlerts,previewText,
   type Category,type Alerts,type Rule} from "@/lib/notifications";
 import css from "./notifications.module.css";
 
@@ -87,7 +89,7 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
     setBusy(true);setError("");
     try {
       const prefs=await getPreferences()??DEFAULT_PREFS;
-      const next=cleanAlerts({...a,setup:a.setup||wizard});
+      const next=cleanAlerts({...a,zone:Intl.DateTimeFormat().resolvedOptions().timeZone,setup:a.setup||wizard});
       if(JSON.stringify(cleanAlerts(prefs.notifications))!==JSON.stringify(stored)) {
         setStored(cleanAlerts(prefs.notifications));
         setError("These settings changed on another device. Discard to load them, or save again to replace them.");
@@ -134,11 +136,17 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
     const r=a.rules[c.id],edit=(p:Partial<Rule>)=>rule(c,p);
     return <>
       {row(c.label,c.detail,<Toggle label={c.label} checked={r.enabled} change={enabled=>edit({enabled})}/>)}
-      {c.id==="workouts" && <div className="stack-tight"><strong>Remind me before a workout</strong>
-        <div className={css.chips}>{leads.map(n=><button type="button" key={n} aria-pressed={a.leads.includes(n)}
-          disabled={a.leads.length===1 && a.leads.includes(n)}
-          onClick={()=>change({leads:leads.filter(l=>l===n?!a.leads.includes(l):a.leads.includes(l))})}>{n?n+" min":"At start"}</button>)}</div>
-        <small>Choose one or more. Per-workout changes are coming with workout delivery.</small></div>}
+      {c.id==="workouts" && <>
+        <WorkoutTiming required value={{leads:a.leads,late:a.late}} change={v=>v&&change(v)}/>
+        <small>Only timed workouts send reminders. Starting or logging stops further alerts. Saving uses {Intl.DateTimeFormat().resolvedOptions().timeZone}.</small>
+        {(["overview","challengeWorkout"] as const).map(key=><div key={key} className={css.day}>
+          <label><input type="checkbox" checked={!!a[key]} onChange={e=>change({[key]:e.target.checked?key==="overview"?"07:00":"19:00":""})}/> {key==="overview"?"Morning plan on workout days":"Unfinished challenge workout"}</label>
+          {a[key]&&<input aria-label={key==="overview"?"Morning plan time":"Challenge reminder time"} className="input" type="time" value={a[key]} onChange={e=>e.target.value&&change({[key]:e.target.value})}/>}
+        </div>)}
+        <details><summary>Defaults by activity</summary>
+        {ACTIVITIES.map(({key,label})=><div className="stack-tight" key={key}><strong>{label}</strong><WorkoutTiming value={a.byActivity[key]} change={v=>change({byActivity:{...a.byActivity,[key]:v}})}/></div>)}</details>
+        <small>To test, plan a workout 7 minutes from now and choose a custom 5-minute reminder.</small>
+      </>}
       {c.id==="habits" && <Choice title="Reminder type" options={habitModes} value={a.habits} change={habits=>change({habits})}/>}
       {c.id==="water" && <>
         <Choice title="Water reminders" options={waterModes} value={a.water} change={water=>change({water})}/>
@@ -166,7 +174,10 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
           </div>
           <div className={css.intro}>
             <strong>{a.setup?"Reminder preferences":"Choose your reminders"}</strong>
-            <p className="small">Your choices sync across your account. Scheduled alerts are coming soon. Device tests still work.</p>
+            <details><summary>Calendar event reminders</summary>
+            <small>Separate from workouts. Follows Allow reminders.</small>
+            <WorkoutTiming event inherit="No default reminder" value={a.eventTiming} change={eventTiming=>change({eventTiming})}/></details>
+            <p className="small">Your choices sync across your account. Workout and calendar event alerts use your saved time zone. Other categories are previews.</p>
             <button className="btn btn-primary" onClick={()=>{setBeforeSetup(draft);go("setup");}}>{a.setup?"Review setup":"Start setup"}</button>
           </div>
           <div className={css.group}>{link("Delivery & style",a.tone+" · "+a.snooze+" min snooze","defaults")}</div>
@@ -177,7 +188,7 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
           <small>Step {view==="setup"?1:view==="tone"?2:3} of 3</small>
           <h2>{view==="setup"?"Choose your categories":view==="tone"?"Pick a tone":"Set your limits"}</h2>
           {view==="setup"?list:view==="tone"?<>{tone}{preview}</>:<>{limits}<strong>{count} categories selected · {a.enabled?"Enabled":"Paused"}</strong>
-            <p className="small">Your settings will be saved for upcoming reminders. No automatic alerts will start today.</p></>}
+            <p className="small">Your settings will be saved for upcoming reminders. Enabled workout and event reminders will start on registered devices.</p></>}
           <button className="btn btn-primary" onClick={()=>view==="finish"?save():go(view==="setup"?"tone":"finish")}>{view==="finish"?"Finish & save":"Continue"}</button>
         </> : view==="defaults" ? <>
           <h2>Delivery & style</h2>{tone}{preview}
@@ -186,9 +197,9 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
           <small>Other snooze lengths will be available when you open a reminder.</small>{limits}
         </> : category && detail(category)}
       </fieldset>
-      {!wizard && draft && <div className="card-actions save-bar">
-        <button className="btn btn-primary" disabled={busy} onClick={()=>save()}>{busy?"Saving…":"Save changes"}</button>
-        <button className="btn" disabled={busy} onClick={()=>{setDraft(undefined);setError("");}}>Discard</button>
+      {!wizard && (draft || ((!a.zone || a.zone!==Intl.DateTimeFormat().resolvedOptions().timeZone) && (view==="workouts"||view==="home"))) && <div className="card-actions save-bar">
+        <button className="btn btn-primary" disabled={busy} onClick={()=>save()}>{busy?"Saving…":draft?"Save changes":"Use "+Intl.DateTimeFormat().resolvedOptions().timeZone}</button>
+        {draft&&<button className="btn" disabled={busy} onClick={()=>{setDraft(undefined);setError("");}}>Discard</button>}
       </div>}
       {saved && <p role="status">Saved to your account.</p>}
     </>}

@@ -16,6 +16,7 @@ import type { Activity } from "./types";
 
 export type FeedPlan = {
   id: string;
+  event_title?:string;
   activity: Activity;
   setting?: "indoor" | "outdoor" | null;
   duration_minutes: number | null;
@@ -103,7 +104,7 @@ function planEvent(p: FeedPlan, skips: FeedSkip[]): string[] | null {
     `UID:${p.id}@momentm`,
     `DTSTAMP:${stamp(p.updated_at)}`,
     `LAST-MODIFIED:${stamp(p.updated_at)}`,
-    `SUMMARY:${escapeText(eventTitle(p))}`,
+    `SUMMARY:${escapeText(p.event_title||eventTitle(p))}`,
   ];
   const end = new Date(start.getTime() + (p.duration_minutes ?? DEFAULT_EVENT_MINUTES) * 60_000);
   lines.push(`DTSTART:${ymd(start)}T${hms(start)}`, `DTEND:${ymd(end)}T${hms(end)}`);

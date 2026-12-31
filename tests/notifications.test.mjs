@@ -36,3 +36,15 @@ test("invalid schedules and limits fall back safely",()=>{
   assert.deepEqual(a.leads,[60,15]);
   assert.equal(a.limit,8);
 });
+
+test("workout defaults, event timing and per-activity opt-outs stay independent",()=>{
+ const a=cleanAlerts({zone:"America/Denver",overview:"06:15",challengeWorkout:"19:00",late:30,
+ byActivity:{run:{leads:[],late:45},swim:{leads:[0,30,60,30,999],late:60}},eventTiming:{leads:[5]}});
+ assert.deepEqual(a.leads,[60,15]);
+ assert.deepEqual(a.byActivity.run,{leads:[],late:0});
+ assert.deepEqual(a.byActivity.swim,{leads:[60,30,0],late:60});
+ assert.equal(a.byActivity.walk,null);
+ assert.deepEqual(a.eventTiming.leads,[5]);
+ assert.deepEqual(cleanAlerts(JSON.parse(JSON.stringify(a))),a);
+ assert.equal(cleanAlerts({overview:"25:00"}).overview,"");
+});

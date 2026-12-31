@@ -28,6 +28,12 @@ self.addEventListener("fetch", event => {
 });
 
 self.addEventListener("notificationclick", event => {
+  if (event.notification.tag.startsWith("schedule-")) {
+    event.notification.close();
+    const path=event.notification.data?.path;
+    if (typeof path==="string" && /^\/(workouts|challenge)(\?|$)/.test(path)) event.waitUntil(self.clients.openWindow(path));
+    return;
+  }
   if (!["momentm-device-test", "momentm-background-test"].includes(event.notification.tag)) return;
   event.notification.close();
   event.waitUntil((async () => {
@@ -44,6 +50,14 @@ self.addEventListener("message", event => {
 });
 
 self.addEventListener("push", event => {
+  let payload;
+  try {payload=event.data?.json()} catch { /* Legacy test */ }
+  if(payload?.type==="schedule"){
+    event.waitUntil(self.registration.showNotification(payload.title,{
+      body:payload.body,tag:"schedule-"+payload.slot,icon:"/pwa/icon-192.png",data:{path:payload.path}
+    }));
+    return;
+  }
   event.waitUntil(self.registration.showNotification("MOMENTM", {
     body: "Your background push arrived! Tap to open MOMENTM.",
     icon: "/pwa/icon-192.png",

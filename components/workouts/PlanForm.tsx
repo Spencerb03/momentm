@@ -3,6 +3,7 @@
 // Optional start time (without one it's "any time that day" and isn't sent to
 // the phone calendar), duration and short note; can start from a favorite.
 
+import { WorkoutTiming } from "../settings/WorkoutTiming";
 import { useState } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import ConfirmButton from "@/components/ui/ConfirmButton";
@@ -35,7 +36,13 @@ export default function PlanForm({
   const [weekdays, setWeekdays] = useState<number[]>(initial.weekdays ?? []);
   const [start, setStart] = useState(initial.start_date);
   const [time, setTime] = useState(planTime(initial) ?? "");
-  const [duration, setDuration] = useState(initial.duration_minutes === null ? "" : String(initial.duration_minutes));
+  const [duration, setDuration] = useState(
+    initial.duration_minutes === null ? "" : String(initial.duration_minutes),
+  );
+  const [reminder, setReminder] = useState(initial.reminder ?? null);
+  const [distance, setDistance] = useState(initial.distance?.toString() ?? "");
+  const [unit, setUnit] = useState(initial.distance_unit);
+  const units = activityInfo(activity).units;
   const [note, setNote] = useState(initial.note ?? "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -46,6 +53,8 @@ export default function PlanForm({
   function applyFavorite(id: string) {
     const fav = favorites.find((f) => f.id === id);
     if (!fav) return;
+    setDistance(fav.distance?.toString() ?? "");
+    setUnit(fav.distance_unit);
     setActivity(fav.activity);
     setSetting(fav.setting ?? "indoor");
     setDuration(String(fav.duration_minutes));
@@ -68,6 +77,9 @@ export default function PlanForm({
     const once = kind === "once" || weekdays.length === 0;
     const onceDate = kind === "once" ? date : start;
     const input: PlannedWorkoutInput = {
+      reminder,
+      distance: units.length && distance ? Number(distance) : null,
+      distance_unit: unit && units.includes(unit) ? unit : (units[0] ?? null),
       activity,
       setting: activity === "cycle" ? setting : null,
       duration_minutes: duration.trim() === "" ? null : Number(duration),
@@ -106,14 +118,25 @@ export default function PlanForm({
           name="plan-activity"
           label="Activity"
           value={activity}
-          onChange={setActivity}
+          onChange={(v) => {
+            setDistance("");
+            setActivity(v);
+          }}
           options={ACTIVITIES.map((a) => ({ value: a.key, label: a.label }))}
         />
 
-        {activity === "cycle" && <SegmentedControl<"indoor" | "outdoor">
-          name="plan-setting" label="Cycling location" value={setting} onChange={setSetting}
-          options={[{value:"indoor", label:"Indoor"}, {value:"outdoor", label:"Outdoor"}]}
-        />}
+        {activity === "cycle" && (
+          <SegmentedControl<"indoor" | "outdoor">
+            name="plan-setting"
+            label="Cycling location"
+            value={setting}
+            onChange={setSetting}
+            options={[
+              { value: "indoor", label: "Indoor" },
+              { value: "outdoor", label: "Outdoor" },
+            ]}
+          />
+        )}
 
         <SegmentedControl<Kind>
           name="plan-kind"
@@ -163,17 +186,43 @@ export default function PlanForm({
           </label>
         )}
 
+        {units.length > 0 && (
+          <div className="field-row plan-timing">
+            <label className="field">
+              Planned distance
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                inputMode="decimal"
+                className="input"
+                placeholder="Optional"
+                value={distance}
+                onChange={(e) => setDistance(e.target.value)}
+              />
+            </label>
+            <label className="field">
+              Unit
+              <select
+                className="input"
+                value={unit && units.includes(unit) ? unit : units[0]}
+                onChange={(e) => setUnit(e.target.value as typeof unit)}
+              >
+                {units.map((u) => (
+                  <option key={u}>{u}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
         <div className="field-row plan-timing">
           <label className="field">
             <span>Start time (optional)</span>
-            <input
-              className="input"
-              type="time"
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-            />
+            <input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
             <span className="muted small">
-              {time ? "Shows in your phone calendar if calendar sync is on." : "No time: any time that day, kept in MOMENTM only."}
+              {time
+                ? "Shows in your phone calendar if calendar sync is on."
+                : "No time: any time that day, kept in MOMENTM only."}
             </span>
           </label>
           <label className="field">
@@ -202,6 +251,45 @@ export default function PlanForm({
           </label>
         </div>
 
+        {title === "Plan a workout" && (
+          <details>
+            <summary>Quick reminder test</summary>
+            <p className="small">
+              Set a one-time workout 7 minutes from now. Save the plan to receive alerts in about 2 and 7 minutes.
+              Start it after the first to test cancellation. This creates a real plan you can delete afterward.
+            </p>
+            <button
+              type="button"
+              className="btn btn-small"
+              onClick={() => {
+                const d = new Date(Date.now() + 7 * 60000);
+                setKind("once");
+                setDate(
+                  [
+                    d.getFullYear(),
+                    String(d.getMonth() + 1).padStart(2, "0"),
+                    String(d.getDate()).padStart(2, "0"),
+                  ].join("-"),
+                );
+                setTime(d.toTimeString().slice(0, 5));
+                setReminder({ leads: [5, 0], late: 0 });
+              }}
+            >
+              Use test timing
+            </button>
+          </details>
+        )}
+        {time ? (
+          <>
+            <WorkoutTiming value={reminder} change={setReminder} inherit="Use activity or account defaults" />
+            <small>
+              Requires Workouts in notification settings.
+              {kind === "repeat" ? " Change one date in This Week." : ""}
+            </small>
+          </>
+        ) : (
+          <small>Set a start time to use reminders.</small>
+        )}
         {error && (
           <p className="form-message" role="alert">
             {error}
@@ -222,9 +310,7 @@ export default function PlanForm({
               danger
               disabled={busy}
               question={
-                kind === "repeat"
-                  ? "Delete this repeating plan from every week?"
-                  : "Delete this planned workout?"
+                kind === "repeat" ? "Delete this repeating plan from every week?" : "Delete this planned workout?"
               }
               confirmLabel="Delete"
               onConfirm={() => run(onDelete)}

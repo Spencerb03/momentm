@@ -141,6 +141,11 @@ export type JournalEntry = {
 
 /** A planned workout: one-time (plan_date) or repeating (weekdays, 0 = Mon). */
 export type PlannedWorkout = {
+  reminder?:import("./notifications").Timing|null;
+  reminder_dates?:Record<string,import("./notifications").Timing>;
+  started_dates?:string[];
+  distance?:number|null;
+  distance_unit?:DistanceUnit|null;
   setting?: Setting | null;
   id: string;
   activity: Activity;
@@ -155,7 +160,7 @@ export type PlannedWorkout = {
 };
 export type PlannedWorkoutInput = Pick<
   PlannedWorkout,
-  "activity" | "setting" | "duration_minutes" | "note" | "plan_date" | "weekdays" | "start_date" | "start_time"
+  "reminder" | "distance" | "distance_unit" | "activity" | "setting" | "duration_minutes" | "note" | "plan_date" | "weekdays" | "start_date" | "start_time"
 >;
 export type PlanSkip = { id: string; plan_id: string; skip_date: string };
 

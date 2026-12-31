@@ -25,7 +25,16 @@ export type Rule = {
   enabled:boolean; tone:Tone | ""; mode:typeof modes[number];
   times:string[]; active:boolean[]; important:boolean;
 };
+export type Timing={leads:number[];late:number};
+export function timing(raw:unknown):Timing|null {
+ const t=raw as Partial<Timing>|null;
+ if(!Array.isArray(t?.leads))return null;
+ const selected=leads.filter(n=>t.leads?.includes(n));
+ return {leads:selected,late:selected.length?pick(t.late,[0,15,30,60,90,120],0):0};
+}
 export type Alerts = {
+  zone:string; late:number; overview:string; challengeWorkout:string;
+  byActivity:Record<string,Timing|null>; eventTiming:Timing|null;
   setup:boolean; enabled:boolean; tone:Tone; snooze:number; badge:typeof badges[number];
   limit:number; group:number; rules:Record<Category["id"],Rule>;
   leads:number[]; water:typeof waterModes[number]; interval:number; habits:typeof habitModes[number]; mealLead:number;
@@ -50,7 +59,11 @@ export function cleanAlerts(raw:unknown): Alerts {
     };
   }
   const selected=leads.filter(n=>Array.isArray(x.leads)&&x.leads.includes(n));
-  return {setup:x.setup===true,enabled:x.enabled!==false,rules,
+  const clock=(t?:string)=>t&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t)?t:"";
+  return {zone:typeof x.zone==="string"?x.zone:"",late:pick(x.late,[0,15,30,60,90,120],0),
+    overview:clock(x.overview),challengeWorkout:clock(x.challengeWorkout),
+    byActivity:Object.fromEntries(["swim","walk","run","cycle","strength"].map(k=>[k,timing(x.byActivity?.[k])])),
+    eventTiming:timing(x.eventTiming),setup:x.setup===true,enabled:x.enabled!==false,rules,
     tone:pick(x.tone,tones,"Encouraging"),badge:pick(x.badge,badges,badges[0]),
     snooze:pick(x.snooze,snoozes,15),limit:pick(x.limit,[0,3,5,8,10,15,20],8),
     group:pick(x.group,[0,5,10,15,30],10),leads:selected.length?selected:[60,15],

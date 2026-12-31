@@ -45,3 +45,6 @@ next-env.d.ts
 
 # Disposable server-only preview push identity
 /.preview-vapid.json
+
+# Supabase CLI local state
+/supabase/.temp/

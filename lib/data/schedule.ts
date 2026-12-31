@@ -11,7 +11,9 @@ function db() {
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error?.message.includes("start_time"))
-    throw new Error("Workout times need a quick database update: run the latest supabase/schema.sql in the Supabase SQL Editor.");
+    throw new Error(
+      "Workout times need a quick database update: run the latest supabase/schema.sql in the Supabase SQL Editor.",
+    );
   if (res.error) throw new Error(res.error.message);
   return res.data as T;
 }
@@ -76,4 +78,40 @@ export function scheduleError(err: Error): string {
   if (err.message.includes("planned_workout"))
     return "The schedule tables don't exist yet. Run supabase/schema.sql in the Supabase SQL Editor, then reload.";
   return err.message;
+}
+
+export async function setOccurrence(
+  id: string,
+  date: string,
+  action: "start" | "reminder",
+  value: import("../notifications").Timing | null = null,
+): Promise<PlannedWorkout> {
+  return check(
+    await db().rpc("set_workout_occurrence", { plan: id, day_key: date, action, options: value }).single(),
+  ) as PlannedWorkout;
+}
+export type DayEvent = {
+  id: string;
+  event_date: string;
+  title: string;
+  start_time: string;
+  reminder: import("../notifications").Timing | null;
+  publish: boolean;
+};
+export async function listEvents(start: string, end: string): Promise<DayEvent[]> {
+  return check(
+    await db()
+      .from("schedule_events")
+      .select("*")
+      .gte("event_date", start)
+      .lte("event_date", end)
+      .order("start_time"),
+  );
+}
+export async function saveEvent({ id, ...data }: DayEvent): Promise<DayEvent> {
+  const table = db().from("schedule_events");
+  return check(await (id ? table.update(data).eq("id", id) : table.insert(data)).select().single());
+}
+export async function removeEvent(id: string) {
+  check(await db().from("schedule_events").delete().eq("id", id));
 }

@@ -5,6 +5,8 @@
 
 import { cachedPrefs } from "@/lib/prefsStore";
 import { useEffect, useState } from "react";
+import { DateReminder, EventEditor } from "./ReminderEditors";
+import { listEvents, setOccurrence, type DayEvent } from "@/lib/data/schedule";
 import PlanForm from "./PlanForm";
 import { addDays, formatDayLabel, formatLongDate, todayKey, weekRange } from "@/lib/dates";
 import {
@@ -19,7 +21,14 @@ import {
   updatePlan,
   type Schedule,
 } from "@/lib/data/schedule";
-import { describeRepeat, formatClock, occurrencesOn, planTime, weekdayIndex, type PlanStatus } from "@/lib/schedule";
+import {
+  describeRepeat,
+  formatClock,
+  occurrencesOn,
+  planTime,
+  weekdayIndex,
+  type PlanStatus,
+} from "@/lib/schedule";
 import { planLabel, formatDuration } from "@/lib/workouts";
 import type { PlannedWorkout, PlannedWorkoutInput, Workout } from "@/lib/types";
 
@@ -38,7 +47,17 @@ export default function WeeklySchedule({
 }) {
   const today = todayKey();
   const thisWeek = weekRange(today).start;
-  const [week, setWeek] = useState(thisWeek);
+  const [target] = useState(
+    () => new URLSearchParams(typeof window === "undefined" ? "" : window.location.search),
+  );
+  const targetDay = target.get("day") ?? "";
+  const [week, setWeek] = useState(() =>
+    /^\d{4}-\d{2}-\d{2}$/.test(targetDay) ? weekRange(targetDay).start : thisWeek,
+  );
+  const [events, setEvents] = useState<DayEvent[]>([]);
+  const [event, setEvent] = useState<DayEvent | null>(null);
+  const [override, setOverride] = useState("");
+  const [starting, setStarting] = useState(false);
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [planDate, setPlanDate] = useState<string | null>(null);
   const [editing, setEditing] = useState<null | "new" | string>(null);
@@ -50,6 +69,26 @@ export default function WeeklySchedule({
       .catch((err: Error) => setError(scheduleError(err)));
   }, []);
 
+  useEffect(() => {
+    let current = true;
+    listEvents(week, addDays(week, 6))
+      .then((rows) => {
+        if (current) setEvents(rows);
+      })
+      .catch(() => {
+        if (current) setError("Calendar events unavailable.");
+      });
+    return () => {
+      current = false;
+    };
+  }, [week]);
+  const loaded = !!schedule;
+  useEffect(() => {
+    if (loaded && targetDay)
+      document
+        .getElementById("reminder-" + (target.get("plan") || target.get("event") || targetDay))
+        ?.scrollIntoView({ block: "center" });
+  }, [loaded, target, targetDay, events.length]);
   async function act(action: () => Promise<void>) {
     setError("");
     try {
@@ -71,6 +110,8 @@ export default function WeeklySchedule({
   if (!schedule) return <p className="muted small">Loading schedule…</p>;
 
   const { plans, skips, restDays } = schedule;
+  const replacePlan = (updated: PlannedWorkout) =>
+    setSchedule((cur) => cur && { ...cur, plans: cur.plans.map((p) => (p.id === updated.id ? updated : p)) });
   const favorites = workouts.filter((w) => w.favorite);
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const label =
@@ -92,7 +133,9 @@ export default function WeeklySchedule({
 
   return (
     <section className="stack">
-      <h2 id="workout-schedule-title" tabIndex={-1} className="group-title">Schedule</h2>
+      <h2 id="workout-schedule-title" tabIndex={-1} className="group-title">
+        Schedule
+      </h2>
 
       {editing === "new" ? (
         <PlanForm
@@ -127,7 +170,14 @@ export default function WeeklySchedule({
         />
       ) : (
         <div className="card-actions">
-          <button type="button" className="btn" onClick={() => { setPlanDate(null); setEditing("new"); }}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setPlanDate(null);
+              setEditing("new");
+            }}
+          >
             + Plan a workout
           </button>
         </div>
@@ -136,7 +186,12 @@ export default function WeeklySchedule({
       {error && <p className="form-message">{error}</p>}
 
       <div className="date-switcher">
-        <button type="button" className="btn btn-icon" aria-label="Previous week" onClick={() => setWeek(addDays(week, -7))}>
+        <button
+          type="button"
+          className="btn btn-icon"
+          aria-label="Previous week"
+          onClick={() => setWeek(addDays(week, -7))}
+        >
           ‹
         </button>
         <div className="date-label">
@@ -145,7 +200,12 @@ export default function WeeklySchedule({
             {formatLongDate(week)} – {formatLongDate(addDays(week, 6))}
           </span>
         </div>
-        <button type="button" className="btn btn-icon" aria-label="Next week" onClick={() => setWeek(addDays(week, 7))}>
+        <button
+          type="button"
+          className="btn btn-icon"
+          aria-label="Next week"
+          onClick={() => setWeek(addDays(week, 7))}
+        >
           ›
         </button>
         {week !== thisWeek && (
@@ -166,11 +226,61 @@ export default function WeeklySchedule({
           );
           const rest = restDays.some((r) => r.rest_date === date);
           return (
-            <li key={date} className={date === today ? "schedule-day today" : "schedule-day"}>
+            <li
+              id={"reminder-" + date}
+              key={date}
+              className={date === today ? "schedule-day today" : "schedule-day"}
+            >
               <div className="schedule-date">
                 <strong>{formatDayLabel(date)}</strong>
               </div>
               <div className="schedule-items">
+                {events
+                  .filter((e) => e.event_date === date)
+                  .map((e) => (
+                    <div id={"reminder-" + e.id} className="schedule-item" key={e.id}>
+                      <strong>
+                        {formatClock(e.start_time)} · {e.title}
+                      </strong>
+                      <button className="btn btn-small" onClick={() => setEvent(e)}>
+                        Edit event
+                      </button>
+                    </div>
+                  ))}
+                {event?.event_date === date ? (
+                  <EventEditor
+                    key={event.id}
+                    initial={event}
+                    finish={(saved) => {
+                      if (saved !== undefined)
+                        setEvents((rows) =>
+                          [...rows.filter((e) => e.id !== event.id), ...(saved ? [saved] : [])].sort((a, b) =>
+                            a.start_time.localeCompare(b.start_time),
+                          ),
+                        );
+                      setEvent(null);
+                    }}
+                  />
+                ) : (
+                  !event && (
+                    <button
+                      type="button"
+                      className="link-button small"
+                      onClick={() =>
+                        setEvent({
+                          id: "",
+                          title: "",
+                          start_time: "",
+                          event_date: date,
+                          publish: false,
+                          reminder: null,
+                        })
+                      }
+                    >
+                      + Add event
+                    </button>
+                  )
+                )}
                 {rest ? (
                   <div className="schedule-item">
                     <span className="small rest-label">Rest day</span>
@@ -181,7 +291,10 @@ export default function WeeklySchedule({
                         onClick={() =>
                           act(async () => {
                             await unmarkRestDay(date);
-                            setSchedule((cur) => cur && { ...cur, restDays: cur.restDays.filter((r) => r.rest_date !== date) });
+                            setSchedule(
+                              (cur) =>
+                                cur && { ...cur, restDays: cur.restDays.filter((r) => r.rest_date !== date) },
+                            );
                           })
                         }
                       >
@@ -193,19 +306,23 @@ export default function WeeklySchedule({
                   items.length === 0 &&
                   skipped.length === 0 && (
                     <div className="schedule-item">
-                      <span className="muted small">Nothing planned</span>
+                      {!events.some((e) => e.event_date === date) && (
+                        <span className="muted small">Nothing planned</span>
+                      )}
                       <div className="row-actions plan-day-actions">
-                        {!editing && <button
-                          type="button"
-                          className="btn btn-small"
-                          aria-label={`Add workout for ${formatDayLabel(date)}`}
-                          onClick={() => {
-                            setPlanDate(date);
-                            setEditing("new");
-                          }}
-                        >
-                          + Add workout
-                        </button>}
+                        {!editing && (
+                          <button
+                            type="button"
+                            className="btn btn-small"
+                            aria-label={`Add workout for ${formatDayLabel(date)}`}
+                            onClick={() => {
+                              setPlanDate(date);
+                              setEditing("new");
+                            }}
+                          >
+                            + Add workout
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="btn btn-small"
@@ -223,12 +340,22 @@ export default function WeeklySchedule({
                   )
                 )}
                 {items.map(({ plan, status }) => (
-                  <div key={plan.id} className="schedule-item">
+                  <div
+                    key={plan.id}
+                    id={date === targetDay ? "reminder-" + plan.id : undefined}
+                    className="schedule-item"
+                    style={
+                      date === targetDay && plan.id === target.get("plan")
+                        ? { outline: "2px solid var(--color-accent)", borderRadius: 12, padding: 8 }
+                        : undefined
+                    }
+                  >
                     <div className="schedule-info">
                       <span>
                         {planTime(plan) && <span className="plan-time">{formatClock(planTime(plan)!)}</span>}
                         <strong>{planLabel(plan)}</strong>
                         {plan.duration_minutes && ` · ${formatDuration(plan.duration_minutes)}`}
+                        {plan.distance && ` · ${plan.distance} ${plan.distance_unit}`}
                         {plan.note && ` · ${plan.note}`}
                       </span>
                       <span className="muted small">
@@ -238,8 +365,40 @@ export default function WeeklySchedule({
                     </div>
                     <span className={`status-pill ${STATUS[status].pill}`}>{STATUS[status].text}</span>
                     <div className="row-actions">
+                      {status === "planned" && date === today && !plan.started_dates?.includes(date) && (
+                        <button
+                          className="btn btn-small btn-primary"
+                          disabled={starting}
+                          onClick={() =>
+                            act(async () => {
+                              setStarting(true);
+                              try {
+                                const updated = await setOccurrence(plan.id, date, "start");
+                                replacePlan(updated);
+                                onLog(updated, date);
+                              } finally {
+                                setStarting(false);
+                              }
+                            })
+                          }
+                        >
+                          Start workout
+                        </button>
+                      )}
+                      {status === "planned" && plan.started_dates?.includes(date) && (
+                        <small>Started · alerts paused</small>
+                      )}
+                      {plan.weekdays && plan.start_time && status === "planned" && (
+                        <button className="btn btn-small" onClick={() => setOverride(plan.id + date)}>
+                          Reminders{plan.reminder_dates?.[date] ? " · custom" : ""}
+                        </button>
+                      )}
                       {status !== "done" && date <= today && (
-                        <button type="button" className="btn btn-small btn-primary" onClick={() => onLog(plan, date)}>
+                        <button
+                          type="button"
+                          className="btn btn-small btn-primary"
+                          onClick={() => onLog(plan, date)}
+                        >
                           Log it
                         </button>
                       )}
@@ -261,13 +420,21 @@ export default function WeeklySchedule({
                         Edit
                       </button>
                     </div>
+                    {override === plan.id + date && (
+                      <DateReminder
+                        plan={plan}
+                        date={date}
+                        finish={(saved) => {
+                          if (saved) replacePlan(saved);
+                          setOverride("");
+                        }}
+                      />
+                    )}
                   </div>
                 ))}
                 {skipped.map((plan) => (
                   <div key={plan.id} className="schedule-item skipped">
-                    <span className="muted small">
-                      {planLabel(plan)} skipped
-                    </span>
+                    <span className="muted small">{planLabel(plan)} skipped</span>
                     <button
                       type="button"
                       className="link-button small"

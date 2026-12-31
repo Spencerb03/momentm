@@ -51,7 +51,7 @@ export default function WorkoutsManager() {
   const logAgain = (w: Workout) =>
     openPrefill(w.id, `Log again: ${activityInfo(w.activity).label}`, copyWorkout(w, todayKey()));
   const logPlanned = (plan: PlannedWorkout, date: string) =>
-    openPrefill(`${plan.id}-${date}`, `Log planned ${activityInfo(plan.activity).label}`, plannedInput(plan.activity, plan.duration_minutes, plan.note, date, plan.setting));
+    openPrefill(`${plan.id}-${date}`, `Log planned ${activityInfo(plan.activity).label}`, {...plannedInput(plan.activity, plan.duration_minutes, plan.note, date, plan.setting),distance:plan.distance??null,distance_unit:plan.distance_unit??null});
 
   // Clear ?log=… from the address bar so a reload doesn't reopen the form.
   useEffect(() => {

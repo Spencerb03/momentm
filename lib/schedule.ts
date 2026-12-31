@@ -82,6 +82,7 @@ export function validatePlan(p: PlannedWorkoutInput): string | null {
   if (p.plan_date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(p.plan_date)) return "Choose a date.";
   if (p.duration_minutes !== null && !(Number.isInteger(p.duration_minutes) && p.duration_minutes >= 1 && p.duration_minutes <= 600))
     return "Duration must be a whole number of minutes (1–600), or leave it blank.";
+  if (p.distance!=null && (!(p.distance>0 && p.distance<=999999.99)||!p.distance_unit)) return "Check the planned distance.";
   if (p.note && p.note.trim().length > 80) return "Note must be 80 characters or fewer.";
   return null;
 }
@@ -90,6 +91,8 @@ export function validatePlan(p: PlannedWorkoutInput): string | null {
 export function normalizePlan(p: PlannedWorkoutInput): PlannedWorkoutInput {
   const oneTime = p.plan_date !== null;
   return {
+    ...(p.reminder!==undefined?{reminder:p.reminder}:{}),
+    ...(p.distance!==undefined?{distance:p.distance,distance_unit:p.distance?p.distance_unit:null}:{}),
     activity: p.activity,
     setting: p.activity === "cycle" ? p.setting ?? "indoor" : null,
     duration_minutes: p.duration_minutes,

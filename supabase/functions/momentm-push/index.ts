@@ -23,12 +23,12 @@ Deno.serve(async req => {
   try {
     const batch = await rpc("claim",{nonce:body.ticket,candidate:push.generateVAPIDKeys()});
     if (!batch) return new Response(null,{status:403});
-    await Promise.all(batch.jobs.map(async (job: {id:string;endpoint:string;keys:{auth:string;p256dh:string}})=>{
+    await Promise.all(batch.jobs.map(async (job: {payload?:object;id:string;endpoint:string;keys:{auth:string;p256dh:string}})=>{
       let code=0;
       try {
         if (!/^https:\/\/web\.push\.apple\.com\/[A-Za-z0-9_./~%+=-]+$/.test(job.endpoint))
           throw Error("Invalid destination");
-        const details = push.generateRequestDetails(job, JSON.stringify({type:"closed-app-test"}), {
+        const details = push.generateRequestDetails(job, JSON.stringify(job.payload??{type:"closed-app-test"}), {
           TTL:120, urgency:"high", topic:job.id.replaceAll("-",""),
           vapidDetails:{...batch.identity,subject:"https://momentm-git-feat-iphone-pwa-momentm1.vercel.app"},
         });
