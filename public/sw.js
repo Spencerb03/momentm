@@ -26,3 +26,14 @@ self.addEventListener("fetch", event => {
     (await caches.match("/offline.html", {cacheName:CACHE})) || Response.error()
   ));
 });
+
+self.addEventListener("notificationclick", event => {
+  if (event.notification.tag !== "momentm-device-test") return;
+  event.notification.close();
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({type:"window"});
+    const app = windows.find(client => client.focused) ?? windows[0];
+    if (app) return app.focus();
+    return self.clients.openWindow("/settings#notifications");
+  })());
+});

@@ -1,5 +1,5 @@
 "use client";
-// Settings page body: a search bar and three tabs (Customize, Preferences,
+// Settings page body: a search bar and four tabs (Customize, Preferences, Notifications,
 // Data). All tabs stay mounted (just hidden), so unsaved edits survive
 // switching tabs and search can scroll to any setting.
 // Search: type → matching settings; pick one → its tab opens, the page
@@ -11,6 +11,7 @@ import AppearanceSettings from "./AppearanceSettings";
 import LayoutSettings from "./LayoutSettings";
 import UnitsSettings from "./UnitsSettings";
 import TrackingSettings from "./TrackingSettings";
+import NotificationSettings from "./NotificationSettings";
 import MotionSettings from "./MotionSettings";
 import ImportExportCard from "./ImportExportCard";
 import CalendarSyncCard from "./CalendarSyncCard";
@@ -148,6 +149,9 @@ export default function SettingsView() {
         </Link>
         <TrackingSettings />
         <MotionSettings />
+      </Panel>
+      <Panel id="notifications" tab={tab}>
+        {tab === "notifications" && <NotificationSettings />}
       </Panel>
       <Panel id="data" tab={tab}>
         <CalendarSyncCard />

@@ -2539,3 +2539,11 @@ html:has(dialog[open]) { overflow: hidden; }
 @media (display-mode: standalone) and (max-width: 767px) {
   html, body { overscroll-behavior-x: none; }
 }
+
+@media (max-width: 520px) {
+  .settings-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .settings-tab { min-height: 44px; padding-inline: 4px; }
+}

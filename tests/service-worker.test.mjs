@@ -35,3 +35,16 @@ test("online documents use the network and failed navigation gets the public fal
   assert.equal(await request(origin+"/offline"),fallback);
   assert.deepEqual(calls,["no-store","no-store"]);
 });
+
+test("test alert preserves an open draft or opens notification settings", async()=>{
+  let action;
+  self.clients = {matchAll:async()=>[{focus:()=>{action="focus";}}],openWindow:url=>{action=url;}};
+  const click=()=>new Promise(resolve=>handlers.notificationclick({
+    notification:{tag:"momentm-device-test",close(){}},waitUntil:resolve,
+  }));
+  await click();
+  assert.equal(action,"focus");
+  self.clients.matchAll=async()=>[];
+  await click();
+  assert.equal(action,"/settings#notifications");
+});
