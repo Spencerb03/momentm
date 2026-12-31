@@ -64,7 +64,8 @@ export default function DayReviewCard({
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [open, setOpen] = useState(false);
+  const [fromReminder]=useState(()=>typeof window!=="undefined"&&new URLSearchParams(window.location.search).has("review")&&date===today);
+  const [open, setOpen] = useState(fromReminder);
   const box = useRef<HTMLDivElement>(null);
 
   // Close the dropdown on an outside click or Escape.
@@ -83,7 +84,7 @@ export default function DayReviewCard({
     };
   }, [open]);
 
-  const visible = reviewVisible(date, today, new Date().getHours());
+  const visible = fromReminder||reviewVisible(date, today, new Date().getHours());
 
   useEffect(() => {
     if (!visible) return;

@@ -44,3 +44,9 @@ Apply habit-reminders-dev.sql after workout-reminders-dev.sql. The existing minu
 In the preview enable Habits with Individual and summary. Edit an unfinished habit, expand Reminders and Quick reminder test, check Test after saving and save. Alerts are due two and five minutes after saving, with up to one additional minute for polling. Complete the habit through the first notification to cancel the second. Snooze is inside Today and must end before local midnight. Only synced logs affect server decisions. Water and meal category delivery and cross-category daily caps remain pending.
 
 Run node --test tests/*.mjs for the app tests. For database checks, install @electric-sql/pglite in a temporary directory, copy both test-*-reminders.mjs scripts there, then run the copied test-habit-reminders.mjs from the repository root. It uses synthetic data only.
+
+## Expanded notification preview
+
+Run supabase/notifications-dev.sql in momentm-dev only after the habit migration. It checks the existing Dev tick function and extends the same minute job. The client activates new categories when settings are saved. Quick notification tests use fixed sample text, bypass schedules and pause, and are limited to one per minute. Notifications in the account inbox reflect scheduled dispatch, not confirmation of presentation by iOS. Hidden history is excluded immediately and purged at 30 days.
+
+Inactivity is measured from the later of the daily start or the last water log update. Water follows the linked habit and challenge unless the separate goal option is set. Snacks have a 9 PM cutoff. Weekly comparisons use the last seven days and the previous seven days, with averages over logged days. Weight appears only inside the app. Personal records compare workout duration by activity. Badge counts refresh on push, opening the app and inbox interaction. Snooze controls are in the app. The Dev SQL is not a production migration.

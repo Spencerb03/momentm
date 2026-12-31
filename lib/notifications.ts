@@ -8,7 +8,7 @@ export const categories = [
   {id:"morning", label:"Morning overview", detail:"Your plan for the day", sample:"You have a run and 4 habits today.", short:"1 run · 4 habits", time:"07:00"},
   {id:"milestones", label:"Streaks & milestones", detail:"When you reach a milestone", sample:"You reached a 7-day streak.", short:"7-day streak", time:""},
   {id:"weekly", label:"Weekly progress", detail:"A recap of your week", sample:"Your weekly progress report is ready.", short:"Weekly recap", time:"18:00"},
-  {id:"weight", label:"Weight logging", detail:"When you haven’t logged a weigh-in", sample:"Your weigh-in is still open today.", short:"Weigh-in", time:"08:00"},
+  {id:"weight", label:"Weight logging", detail:"When you haven’t logged a weigh-in", sample:"Your weigh-in is still open today.", short:"Weigh-in", time:"07:00"},
 ] as const;
 export type Category = typeof categories[number];
 export const tones = ["Encouraging","Personalized & encouraging","Personalized","Straightforward","Minimal"] as const;
@@ -18,7 +18,7 @@ export const days = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturda
 export const badges = ["Unread notifications","Incomplete habits","Outstanding tasks","Off"] as const;
 export const snoozes = [5,10,15,30,60];
 export const leads = [120,90,60,45,30,15,10,5,0];
-export const waterModes = ["Behind pace","At intervals","Both"] as const;
+export const waterModes = ["Behind pace","At intervals","Both","Inactivity only"] as const;
 export const habitModes = ["Individual and summary","Individual only","Summary only"] as const;
 
 export type Rule = {
@@ -32,7 +32,12 @@ export function timing(raw:unknown):Timing|null {
  const selected=leads.filter(n=>t.leads?.includes(n));
  return {leads:selected,late:selected.length?pick(t.late,[0,15,30,60,90,120],0):0};
 }
+export const mealNames=["Breakfast","Lunch","Dinner","Snacks"] as const;
+export const celebrationNames=["Habits","Workout streaks","Workout records","Nutrition","Water","Challenge"] as const;
 export type Alerts = {
+  expanded:boolean; waterEnd:string; waterGap:number; waterThreshold:number; mealEnabled:boolean[];
+  challengeExtras:string[]; lastChance:string; lastImportant:boolean; dailyWin:boolean;
+  celebrations:boolean[]; risk:string; riskImportant:boolean;
   habitExtras:string[];
   zone:string; late:number; overview:string; challengeWorkout:string;
   byActivity:Record<string,Timing|null>; eventTiming:Timing|null;
@@ -47,21 +52,31 @@ export function cleanAlerts(raw:unknown): Alerts {
   const x=(raw??{}) as Partial<Alerts>;
   const rules={} as Alerts["rules"];
   for(const c of categories) {
-    const r=x.rules?.[c.id];
+    const saved=x.rules?.[c.id];
+    const useWeekly=c.id==="weight"&&!x.expanded&&!saved?.enabled&&saved?.mode==="Every day"&&saved.times?.every(t=>t==="08:00");
+    const r=useWeekly?undefined:saved;
     rules[c.id]={
       enabled:r?.enabled===true, tone:pick(r?.tone,["",...tones] as const,""),
       important:typeof r?.important==="boolean" ? r.important : c.id==="workouts",
-      mode:pick(r?.mode,modes,c.id==="weekly"?"Custom by day":"Every day"),
+      mode:pick(r?.mode,modes,c.id==="weekly"||c.id==="weight"?"Custom by day":"Every day"),
       times:days.map((_,i)=>{
         const t=r?.times?.[i];
         return typeof t==="string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t) ? t : c.time;
       }),
-      active:days.map((_,i)=>typeof r?.active?.[i]==="boolean"?r.active[i]:c.id!=="weekly"||i===6),
+      active:days.map((_,i)=>typeof r?.active?.[i]==="boolean"?r.active[i]:c.id==="weight"?i===0:c.id!=="weekly"||i===6),
     };
   }
   const selected=leads.filter(n=>Array.isArray(x.leads)&&x.leads.includes(n));
   const clock=(t?:string)=>t&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t)?t:"";
-  return {habitExtras:Array.isArray(x.habitExtras)?Array.from(new Set(x.habitExtras.filter(t=>clock(t)))):[],zone:typeof x.zone==="string"?x.zone:"",late:pick(x.late,[0,15,30,60,90,120],0),
+  const optional=(v?:string)=>v===""?"":clock(v)||"22:00";
+  return {
+    expanded:x.expanded===true,waterEnd:clock(x.waterEnd)||"22:00",waterGap:pick(x.waterGap,[0,4,5],4),waterThreshold:pick(x.waterThreshold,[5,10,15,20,25,30],10),
+    mealEnabled:mealNames.map((_,i)=>typeof x.mealEnabled?.[i]==="boolean"?x.mealEnabled[i]:i<3),
+    challengeExtras:Array.isArray(x.challengeExtras)?Array.from(new Set(x.challengeExtras.filter(t=>clock(t)))):[],
+    lastChance:optional(x.lastChance),lastImportant:x.lastImportant!==false,dailyWin:x.dailyWin!==false,
+    celebrations:celebrationNames.map((_,i)=>x.celebrations?.[i]!==false),
+    risk:x.risk===""?"":clock(x.risk)||"20:00",riskImportant:x.riskImportant!==false,
+    habitExtras:Array.isArray(x.habitExtras)?Array.from(new Set(x.habitExtras.filter(t=>clock(t)))):[],zone:typeof x.zone==="string"?x.zone:"",late:pick(x.late,[0,15,30,60,90,120],0),
     overview:clock(x.overview),challengeWorkout:clock(x.challengeWorkout),
     byActivity:Object.fromEntries(["swim","walk","run","cycle","strength"].map(k=>[k,timing(x.byActivity?.[k])])),
     eventTiming:timing(x.eventTiming),setup:x.setup===true,enabled:x.enabled!==false,rules,

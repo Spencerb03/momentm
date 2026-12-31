@@ -6,6 +6,8 @@ import DeviceSettings from "./DeviceSettings";
 import {getPreferences,savePreferences} from "@/lib/data/preferences";
 import {applyPrefs} from "@/lib/prefsStore";
 import {DEFAULT_PREFS} from "@/lib/preferences";
+import {mealNames,celebrationNames} from "@/lib/notifications";
+import {TestReminders} from "./TestReminders";
 import {ClockList} from "../habits/HabitReminderEditor";
 import {WorkoutTiming} from "./WorkoutTiming";
 import {ACTIVITIES} from "@/lib/workouts";
@@ -89,8 +91,12 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
   async function save() {
     setBusy(true);setError("");
     try {
+      if(a.rules.water.enabled&&a.water==="Inactivity only"&&!a.waterGap){setError("Select four or five hours for inactivity reminders.");return}
+      if(a.rules.water.enabled&&a.rules.water.times.some((time,i)=>a.rules.water.active[i]&&time>=a.waterEnd)){
+        setError("Water reminders need an end time later than the start time.");return;
+      }
       const prefs=await getPreferences()??DEFAULT_PREFS;
-      const next=cleanAlerts({...a,zone:Intl.DateTimeFormat().resolvedOptions().timeZone,setup:a.setup||wizard});
+      const next=cleanAlerts({...a,expanded:true,zone:Intl.DateTimeFormat().resolvedOptions().timeZone,setup:a.setup||wizard});
       if(JSON.stringify(cleanAlerts(prefs.notifications))!==JSON.stringify(stored)) {
         setStored(cleanAlerts(prefs.notifications));
         setError("These settings changed on another device. Discard to load them, or save again to replace them.");
@@ -151,8 +157,31 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
       {c.id==="habits" && <Choice title="Reminder type" options={habitModes} value={a.habits} change={habits=>change({habits})}/>}
       {c.id==="water" && <>
         <Choice title="Water reminders" options={waterModes} value={a.water} change={water=>change({water})}/>
-        {a.water!=="Behind pace" && <Choice title="Interval" options={[1,2,3,4]} value={a.interval} format={n=>n===1?"Hourly":"Every "+n+" hours"} change={interval=>change({interval})}/>}
+        <label className="field">Stop water reminders<input type="time" className="input" value={a.waterEnd} onChange={e=>e.target.value&&change({waterEnd:e.target.value})}/></label>
+        <Choice title="No water logged for" options={[0,4,5]} value={a.waterGap} format={n=>n?n+" hours":"Off"} change={waterGap=>change({waterGap})}/>
+        {a.water!=="Inactivity only"&&a.water!=="At intervals"&&<Choice title="Behind by" options={[5,10,15,20,25,30]} value={a.waterThreshold} format={n=>n+"% of goal"} change={waterThreshold=>change({waterThreshold})}/>}
+        <small>Uses the water habit linked in Nutrition. Inactivity starts at the scheduled start time or your last entry.</small>
+        <Choice title="Minimum time between reminders" options={[1,2,3,4]} value={a.interval} format={n=>n===1?"Hourly":"Every "+n+" hours"} change={interval=>change({interval})}/>
       </>}
+      {c.id==="meals"&&mealNames.map((label,i)=><div key={label}>{row(label,["11:30 AM","3:30 PM","10 PM","9 PM"][i]+" cutoff",<Toggle label={label} checked={a.mealEnabled[i]} change={v=>change({mealEnabled:a.mealEnabled.map((x,j)=>i===j?v:x)})}/>)}</div>)}
+      {c.id==="challenge"&&<>
+        <ClockList title="Extra check-ins while incomplete" values={a.challengeExtras} change={challengeExtras=>change({challengeExtras})}/>
+        {row("Last chance","Only if incomplete",<Toggle label="Last chance" checked={!!a.lastChance} change={v=>change({lastChance:v?"22:00":""})}/>)}
+        {a.lastChance&&<><input type="time" aria-label="Last chance time" className="input" value={a.lastChance} onChange={e=>e.target.value&&change({lastChance:e.target.value})}/>
+        {row("Important last chance","Bypass the daily limit",<Toggle label="Important last chance" checked={a.lastImportant} change={lastImportant=>change({lastImportant})}/>)}</>}
+        {row("Daily celebration","When requirements are complete",<Toggle label="Daily celebration" checked={a.dailyWin} change={dailyWin=>change({dailyWin})}/>)}
+        <small>Choose milestone celebrations under Streaks &amp; milestones.</small>
+      </>}
+      {c.id==="milestones"&&<>
+        {celebrationNames.map((name,i)=><div key={name}>{row(name,"",<Toggle label={name} checked={a.celebrations[i]} change={v=>change({celebrations:a.celebrations.map((x,j)=>i===j?v:x)})}/>)}</div>)}
+        <small>First day once, then 7, 14, 30, 50, 75, 100, 150, 200, 250, 365, 500 and every 250 days after.</small>
+        {row("Streak at risk","After seven days",<Toggle label="Streak at risk" checked={!!a.risk} change={v=>change({risk:v?"20:00":""})}/>)}
+        {a.risk&&<><input type="time" aria-label="Risk reminder time" className="input" value={a.risk} onChange={e=>e.target.value&&change({risk:e.target.value})}/>
+        {row("Important streak warnings","Bypass the daily limit",<Toggle label="Important streak warnings" checked={a.riskImportant} change={riskImportant=>change({riskImportant})}/>)}</>}
+      </>}
+      {c.id==="morning"&&<small>Includes planned workouts and replaces the separate workout overview on selected days.</small>}
+      {c.id==="weight"&&<small>Your weight stays off the lock screen. Logging a weigh-in cancels the reminder.</small>}
+      {c.id==="review"&&<small>One check-in only. Remaining calories and macros appear on Today.</small>}
       {c.id==="meals" && <Choice title="Before each meal window ends" options={[5,10,15,30,60]} value={a.mealLead} format={n=>n+" minutes"} change={mealLead=>change({mealLead})}/>}
       {c.id==="habits"&&<small>Open a habit in Habits to set individual times. Maximum-limit habits are excluded.</small>}
       {(c.id!=="habits"||a.habits!=="Individual only")&&<Schedule category={c} rule={r} edit={edit}/>}
@@ -180,9 +209,10 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
             <details><summary>Calendar event reminders</summary>
             <small>Separate from workouts. Follows Allow reminders.</small>
             <WorkoutTiming event inherit="No default reminder" value={a.eventTiming} change={eventTiming=>change({eventTiming})}/></details>
-            <p className="small">Your choices sync across your account. Habit, workout and calendar event alerts use your saved time zone. Other categories are previews.</p>
+            <p className="small">Your choices sync across your account. Alerts follow your saved time zone. {a.expanded?"":"Save settings to activate the new schedules."}</p>
             <button className="btn btn-primary" onClick={()=>{setBeforeSetup(draft);go("setup");}}>{a.setup?"Review setup":"Start setup"}</button>
           </div>
+            <TestReminders/>
           <div className={css.group}>{link("Delivery & style",a.tone+" · "+a.snooze+" min snooze","defaults")}</div>
           <h2>Categories</h2>
           <p className="muted small">Tap a name to edit its schedule. Completed tasks will skip reminders.</p>
@@ -191,7 +221,7 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
           <small>Step {view==="setup"?1:view==="tone"?2:3} of 3</small>
           <h2>{view==="setup"?"Choose your categories":view==="tone"?"Pick a tone":"Set your limits"}</h2>
           {view==="setup"?list:view==="tone"?<>{tone}{preview}</>:<>{limits}<strong>{count} categories selected · {a.enabled?"Enabled":"Paused"}</strong>
-            <p className="small">Your settings will be saved for upcoming reminders. Enabled habit, workout and event reminders will start on registered devices.</p></>}
+            <p className="small">Your settings will be saved for upcoming reminders. Enabled reminders will start on registered devices.</p></>}
           <button className="btn btn-primary" onClick={()=>view==="finish"?save():go(view==="setup"?"tone":"finish")}>{view==="finish"?"Finish & save":"Continue"}</button>
         </> : view==="defaults" ? <>
           <h2>Delivery & style</h2>{tone}{preview}
@@ -200,8 +230,8 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
           <small>Open a habit reminder to choose another snooze length.</small>{limits}
         </> : category && detail(category)}
       </fieldset>
-      {!wizard && (draft || ((!a.zone || a.zone!==Intl.DateTimeFormat().resolvedOptions().timeZone) && (view==="workouts"||view==="habits"||view==="home"))) && <div className="card-actions save-bar">
-        <button className="btn btn-primary" disabled={busy} onClick={()=>save()}>{busy?"Saving…":draft?"Save changes":"Use "+Intl.DateTimeFormat().resolvedOptions().timeZone}</button>
+      {!wizard && (draft || ((!a.expanded || !a.zone || a.zone!==Intl.DateTimeFormat().resolvedOptions().timeZone) && (view==="workouts"||view==="habits"||view==="home"))) && <div className="card-actions save-bar">
+        <button className="btn btn-primary" disabled={busy} onClick={()=>save()}>{busy?"Saving…":draft?"Save changes":!a.expanded?"Activate saved schedules":"Use "+Intl.DateTimeFormat().resolvedOptions().timeZone}</button>
         {draft&&<button className="btn" disabled={busy} onClick={()=>{setDraft(undefined);setError("");}}>Discard</button>}
       </div>}
       {saved && <p role="status">Saved to your account.</p>}

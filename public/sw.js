@@ -31,7 +31,7 @@ self.addEventListener("notificationclick", event => {
   if (event.notification.tag.startsWith("schedule-")) {
     event.notification.close();
     const path=event.notification.data?.path;
-    if (typeof path==="string" && /^\/(workouts|challenge|today)(\?|$)/.test(path)) event.waitUntil(self.clients.openWindow(path));
+    if (typeof path==="string" && /^\/(workouts|challenge|today|nutrition|progress|profile)(\?|$)/.test(path)) event.waitUntil(self.clients.openWindow(path));
     return;
   }
   if (!["momentm-device-test", "momentm-background-test"].includes(event.notification.tag)) return;
@@ -53,6 +53,9 @@ self.addEventListener("push", event => {
   let payload;
   try {payload=event.data?.json()} catch { /* Legacy test */ }
   if(payload?.type==="schedule"){
+    event.waitUntil(self.clients.matchAll({type:"window"}).then(windows=>windows.forEach(w=>w.postMessage("momentm:notice"))));
+    const badge=Number(payload.badge);
+    if(Number.isFinite(badge)&&navigator.setAppBadge)event.waitUntil((badge>0?navigator.setAppBadge(badge):navigator.clearAppBadge()).catch(()=>{}));
     event.waitUntil(self.registration.showNotification(payload.title,{
       body:payload.body,tag:"schedule-"+payload.slot,icon:"/pwa/icon-192.png",data:{path:payload.path}
     }));

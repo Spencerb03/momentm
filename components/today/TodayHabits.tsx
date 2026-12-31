@@ -49,6 +49,7 @@ export default function TodayHabits() {
       ? param
       : todayKey();
   });
+  const [reviewLink]=useState(()=>typeof window!=="undefined"&&new URLSearchParams(window.location.search).has("review"));
   const [focus]=useState(()=>typeof window==="undefined"?"":new URLSearchParams(window.location.search).get("reminders")??"");
   const [habits, setHabits] = useState<Habit[] | null>(null);
   const user = useAuth().session!.user.id;
@@ -270,7 +271,7 @@ export default function TodayHabits() {
           <TodayGreeting />
           <DateSwitcher date={date} onChange={setDate} />
         </div>
-        {habits !== null && layout.showReview && (
+        {habits !== null && (layout.showReview||reviewLink) && (
           <DayReviewCard
             key={`review-${date}`}
             date={date}

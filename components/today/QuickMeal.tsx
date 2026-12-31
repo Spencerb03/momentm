@@ -35,7 +35,8 @@ export default function QuickMeal({ date }: { date: string }) {
   const daily = foods.filter(f => f.log_date === date);
   const entries = daily.filter(f => f.meal === meal);
   const target = goalOn(goals, date);
-  const eaten = Math.round(totals(daily).calories);
+  const total=totals(daily);
+  const eaten = Math.round(total.calories);
   const calories = Math.round(totals(entries).calories);
 
   return (
@@ -51,9 +52,12 @@ export default function QuickMeal({ date }: { date: string }) {
       </button>
       {!status && <p className="small">
         <strong>Today</strong> · {eaten.toLocaleString()}{target && ` / ${target.calories.toLocaleString()}`} cal
-        {target ? <span className="muted"> · {Math.abs(target.calories - eaten).toLocaleString()} {eaten > target.calories ? "over" : "left"}</span>
+        {target ? null
           : <> · <Link className="link-button" href="/nutrition?edit=goals">Set goals</Link></>}
       </p>}
+      {target&&!status&&<div style={{gridColumn:"1/-1",flexBasis:"100%",padding:12,borderRadius:14,background:"var(--color-surface)",borderLeft:"3px solid var(--color-accent)"}}>
+      <strong>{Math.max(0,target.calories-eaten).toLocaleString()} cal remaining</strong>
+      <div className="small">{(["protein","carbs","fat"] as const).map(k=>Math.max(0,Math.round(target[k]-total[k]))+"g "+k).join(" · ")}</div></div>}
       {editing && <Editor edit={{ meal: editing }} date={date} close={() => setEditing(null)} />}
       {status && !status.startsWith("Loading") && <p className="small error-text">{status}</p>}
     </section>

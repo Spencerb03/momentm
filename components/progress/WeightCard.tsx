@@ -4,7 +4,7 @@
 // delete recent ones. The trend is in the chart above ("Weight"). The
 // Profile's weight always shows the most recent weigh-in.
 
-import { useState } from "react";
+import { useEffect,useState } from "react";
 import Card from "@/components/Card";
 import { useProfile } from "@/components/ProfileProvider";
 import ConfirmButton from "@/components/ui/ConfirmButton";
@@ -37,6 +37,9 @@ export default function WeightCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showAll, setShowAll] = useState(false);
+  useEffect(()=>{
+    if(new URLSearchParams(window.location.search).has("weight"))document.querySelector(".weight-form")?.scrollIntoView({block:"center"});
+  },[]);
   const { reload } = useProfile(); // profile weight follows the latest weigh-in
 
   const { sorted, latest, previous, change } = weightSummary(weighIns, unit);
