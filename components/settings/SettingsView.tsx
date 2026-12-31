@@ -151,7 +151,7 @@ export default function SettingsView({pushTest}: {pushTest:boolean}) {
         <MotionSettings />
       </Panel>
       <Panel id="notifications" tab={tab}>
-        {tab === "notifications" && <NotificationSettings pushTest={pushTest} />}
+        <NotificationSettings active={tab === "notifications"} pushTest={pushTest} />
       </Panel>
       <Panel id="data" tab={tab}>
         <CalendarSyncCard />

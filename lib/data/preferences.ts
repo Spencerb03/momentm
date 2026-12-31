@@ -16,7 +16,11 @@ export async function getPreferences(): Promise<Preferences | null> {
 }
 
 /** Saves only the preferences column (the rest of the profile is untouched). */
-export async function savePreferences(p: Preferences): Promise<void> {
+export async function savePreferences(p: Preferences, editingNotifications = false): Promise<void> {
+  // An unrelated edit from an older tab must not replace the account’s alert choices.
+  if (!editingNotifications) {
+    p = { ...p, notifications: (await getPreferences())?.notifications };
+  }
   const { error } = await db().from("profiles").upsert({ preferences: cleanPrefs(p) }, { onConflict: "user_id" });
   if (error) throw new Error(prefsError(error.message));
 }

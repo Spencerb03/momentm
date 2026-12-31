@@ -7,7 +7,7 @@ export type SettingsTab = "customize" | "preferences" | "notifications" | "data"
 export const SETTINGS_TABS: { id: SettingsTab; label: string; hint: string }[] = [
   { id: "customize", label: "Customize", hint: "Theme, colors, and the Today page" },
   { id: "preferences", label: "Preferences", hint: "Units, weeks, workout defaults, motion" },
-  { id: "notifications", label: "Notifications", hint: "Device permissions and test alerts" },
+  { id: "notifications", label: "Notifications", hint: "Account preferences and registered devices" },
   { id: "data", label: "Data", hint: "Import, export, calendar sync, and reset" },
 ];
 
@@ -21,7 +21,7 @@ export type SettingEntry = {
 };
 
 export const SETTINGS_INDEX: SettingEntry[] = [
-  { label: "Test notification", tab: "notifications", target: "setting-notifications", keywords: "alerts permission push reminders" },
+  { label: "Notification settings", tab: "notifications", target: "setting-notifications", keywords: "alerts permission push reminders test devices badges tone snooze notifications schedule" },
   // Customize
   { label: "Light / dark mode", tab: "customize", target: "setting-appearance", keywords: "appearance mode system night theme" },
   { label: "Theme", tab: "customize", target: "setting-appearance", keywords: "preset cougar wsu crimson evergreen ocean sunset midnight minimal default look" },

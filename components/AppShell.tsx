@@ -14,6 +14,7 @@ import {
 } from "@/lib/navigation";
 import MainNav from "./MainNav";
 import AppStatus from "./AppStatus";
+import NotificationCenter from "./settings/NotificationCenter";
 import Icon from "./Icon";
 import { ProfileProvider } from "./ProfileProvider";
 import { NutritionProvider } from "./NutritionProvider";
@@ -47,6 +48,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <span className="brand-tagline">{APP_TAGLINE}</span>
           </Link>
           <AppStatus />
+          <NotificationCenter />
           <Link
             href={PROFILE_HREF}
             className="profile-button"

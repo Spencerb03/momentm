@@ -1,3 +1,4 @@
+import { cleanAlerts, type Alerts } from "./notifications";
 import type { WaterSettings } from "./water";
 // General preferences: units (beyond distance/pool, which stay on the
 // profile), week start, workout defaults, pool length, motivational messages,
@@ -16,6 +17,7 @@ export type WeekStart = 0 | 1; // 0 = Sunday, 1 = Monday
 
 export type Preferences = {
   water?: WaterSettings;
+  notifications?: Alerts;
   nutrition_metrics: string[];
   weight_unit: WeightUnit;
   height_unit: HeightUnit;
@@ -65,6 +67,7 @@ export function cleanPrefs(raw: unknown): Preferences {
   const duration = Number(x.default_duration);
   return {
     water: cleanWater(x.water),
+    notifications: x.notifications ? cleanAlerts(x.notifications) : undefined,
     nutrition_metrics: Array.isArray(x.nutrition_metrics) ? x.nutrition_metrics.filter(k=>typeof k==="string") : DEFAULT_PREFS.nutrition_metrics,
     weight_unit: oneOf(x.weight_unit, ["lb", "kg"] as const, "lb"),
     height_unit: oneOf(x.height_unit, ["ft_in", "cm"] as const, "ft_in"),

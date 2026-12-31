@@ -2547,3 +2547,9 @@ html:has(dialog[open]) { overflow: hidden; }
   }
   .settings-tab { min-height: 44px; padding-inline: 4px; }
 }
+
+.app-header .app-status + button { margin-left:0; }
+@media (max-width:420px) {
+  .app-header:has(.app-status) .brand-tagline { display:none; }
+  .app-header:has(.app-status) .brand-name { font-size:1rem; }
+}

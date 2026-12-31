@@ -30,3 +30,7 @@ Independent on/off controls, times, weekdays, frequency and conditions. Default 
 10. Weight logging
 
 Build one category at a time after the background test, starting with workout pre-reminders.
+
+## Settings preview
+
+Settings → Notifications saves preferences by account in profiles.preferences.notifications. The master switch pauses reminders while preserving category choices. The setup flow is opt-in. Support daily, split weekday/weekend and custom weekday schedules, plus category tone overrides including personalized encouragement. Manage devices remains separate. Use iPhone Focus without extra quiet hours. Defaults are eight grouped alerts per day, ten-minute grouping, workout alerts exempt, 15-minute snooze, unread badge and encouraging tone. The bell currently offers an interactive sample. Actual 30-day history, badge updates, snoozes, per-workout and individual habit overrides and recurring delivery remain to be connected. Manual device tests are independent of reminder preferences.
