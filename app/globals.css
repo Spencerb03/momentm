@@ -2534,3 +2534,8 @@ html:has(dialog[open]) { overflow: hidden; }
   .main-nav { padding-inline: calc(12px + var(--left-edge)) calc(12px + var(--right-edge)); overflow-y: auto; }
   .app-content { padding-inline: calc(24px + var(--left-edge)) calc(24px + var(--right-edge)); }
 }
+
+/* Standalone tab navigation uses tab order rather than browser history. */
+@media (display-mode: standalone) and (max-width: 767px) {
+  html, body { overscroll-behavior-x: none; }
+}

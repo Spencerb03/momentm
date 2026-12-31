@@ -23,12 +23,14 @@ export default function AppStatus() {
       const editing = document.activeElement?.matches("input, textarea, [contenteditable=true]");
       const keyboard = !!editing && !!viewport && viewport.scale === 1 && innerHeight-viewport.height > 120;
       root.toggleAttribute("data-keyboard",keyboard);
-      if (keyboard) document.activeElement?.scrollIntoView({block:"nearest"});
+      // Let iOS reveal the caret. Scrolling here fights manual scrolling during keyboard resize.
     }
     function blur() { root.removeAttribute("data-keyboard"); }
+    document.addEventListener("focusin",resize);
     viewport?.addEventListener("resize",resize);
     document.addEventListener("focusout",blur);
     return ()=>{
+      document.removeEventListener("focusin",resize);
       viewport?.removeEventListener("resize",resize);
       document.removeEventListener("focusout",blur);
       root.removeAttribute("data-keyboard");
