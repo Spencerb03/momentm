@@ -5,6 +5,8 @@
 // whole Monday–Sunday week of logs so weekly habits can show their totals.
 
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { pending, queue } from "@/lib/checkins";
+import { useAuth } from "@/components/auth/AuthProvider";
 import Card from "@/components/Card";
 import { QuickWater } from "@/components/water/WaterCard";
 import { waterHabit } from "@/lib/water";
@@ -47,6 +49,14 @@ export default function TodayHabits() {
       : todayKey();
   });
   const [habits, setHabits] = useState<Habit[] | null>(null);
+  const user = useAuth().session!.user.id;
+  const [loadedWeek,setLoadedWeek] = useState("");
+  const [revision,setRevision] = useState(0);
+  useEffect(()=>{
+    const refresh=()=>setRevision(n=>n+1);
+    window.addEventListener("momentm:refresh",refresh);
+    return ()=>window.removeEventListener("momentm:refresh",refresh);
+  },[]);
   const [logs, setLogs] = useState<HabitLog[]>([]);
   const [error, setError] = useState("");
   const [challenge, setChallenge] = useState<ActiveChallenge | null>(null);
@@ -82,12 +92,16 @@ export default function TodayHabits() {
   useEffect(() => {
     let cancelled = false;
     listLogsBetween(week.start, week.end)
-      .then((rows) => !cancelled && setLogs(rows))
+      .then((rows) => {
+        if(cancelled) return;
+        setLogs(rows);
+        setLoadedWeek(week.start);
+      })
       .catch((err: Error) => !cancelled && setError(friendlyError(err)));
     return () => {
       cancelled = true;
     };
-  }, [week.start, week.end]);
+  }, [week.start, week.end,revision]);
 
   // Active habits that already existed on the selected day, with any
   // challenge goals applied.
@@ -141,6 +155,19 @@ export default function TodayHabits() {
   );
 
   async function change(habitId: string, value: number | null) {
+    if(loadedWeek!==week.start) throw Error("Wait for this week’s entries to load.");
+    if(pending(user).some(i=>i.habit===habitId && i.date===date))
+      throw Error("A total is pending. Sync before changing it again.");
+    if(!navigator.onLine) {
+      const h=daily.find(h=>h.id===habitId);
+      if(!h || value===null || date!==todayKey()) throw Error("Reconnect before making this change.");
+      const old=logFor(habitId);
+      queue({user,habit:habitId,date,value,name:h.name,base:old?{id:old.id,updated_at:old.updated_at}:null});
+      const now=new Date().toISOString();
+      const row={id:old?.id??"pending",user_id:user,habit_id:habitId,log_date:date,value,created_at:old?.created_at??now,updated_at:now};
+      setLogs(all=>[...all.filter(l=>l.habit_id!==habitId || l.log_date!==date),row]);
+      return;
+    }
     if (value === null) {
       await clearLog(habitId, date);
       setLogs((all) =>

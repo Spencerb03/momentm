@@ -17,5 +17,5 @@ export const supabaseConfigured = Boolean(url && key);
 // Only created when the env vars exist, so a missing .env.local shows a clear
 // message instead of crashing the app.
 export const supabase: SupabaseClient | null = supabaseConfigured
-  ? createClient(url!, key!)
+  ? createClient(url!, key!, { auth: { persistSession: true, autoRefreshToken: true } })
   : null;

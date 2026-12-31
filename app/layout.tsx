@@ -6,6 +6,7 @@ import { APP_NAME, APP_TAGLINE } from "@/lib/navigation";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { LAYOUT_SCRIPT } from "@/lib/layout";
 import { PREFS_SCRIPT } from "@/lib/preferences";
+import { launchSizes } from "@/lib/launchSizes";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -17,11 +18,21 @@ export const metadata: Metadata = {
   // Each page sets its own `title`; it's inserted into this template.
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: APP_TAGLINE,
+  icons: { apple: "/pwa/icon-180.png" },
+  appleWebApp: {
+    capable: true, title: APP_NAME, statusBarStyle: "default",
+    startupImage: launchSizes.map(([w,h,d]) => ({
+      url: `/pwa/start-${w}-${h}-${d}.png`,
+      media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${d}) and (orientation: portrait)`,
+    })),
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

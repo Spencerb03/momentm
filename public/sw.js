@@ -1,0 +1,28 @@
+// Only a public fallback is persisted. Next handles versioned chunks, RSC
+// requests and navigations. Never intercept auth, database or mutation calls.
+const CACHE = "momentm-offline-v1";
+self.addEventListener("install", event => {
+  event.waitUntil((async () => {
+    const response = await fetch("/offline.html", {cache: "no-store"});
+    if (!response.ok || response.redirected) throw Error("Offline page unavailable");
+    const cache = await caches.open(CACHE);
+    await cache.put("/offline.html", response);
+  })());
+});
+self.addEventListener("activate", event => {
+  event.waitUntil((async () => {
+    for (const name of await caches.keys()) {
+      if (name.startsWith("momentm-offline-") && name !== CACHE) await caches.delete(name);
+    }
+    await self.clients.claim();
+  })());
+});
+self.addEventListener("fetch", event => {
+  const req = event.request;
+  const url = new URL(req.url);
+  if (req.mode !== "navigate" || req.method !== "GET" ||
+      url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  event.respondWith(fetch(req, {cache:"no-store"}).catch(async () =>
+    (await caches.match("/offline.html", {cacheName:CACHE})) || Response.error()
+  ));
+});

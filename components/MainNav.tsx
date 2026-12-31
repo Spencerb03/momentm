@@ -40,6 +40,12 @@ export default function MainNav({
             <li key={item.href}>
               <Link
                 href={item.href}
+                onNavigate={event => {
+                  if (!navigator.onLine && !active) {
+                    event.preventDefault();
+                    window.dispatchEvent(new Event("momentm:offline"));
+                  }
+                }}
                 className={active ? "nav-link active" : "nav-link"}
                 aria-current={active ? "page" : undefined}
                 title={collapsed ? item.label : undefined}

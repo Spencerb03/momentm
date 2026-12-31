@@ -26,8 +26,8 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
 
   if (!supabaseConfigured) return <SetupNotice />;
   if (isPublic) return <>{children}</>;
-  if (loading || !session) return <p className="full-page-message">Loading…</p>;
-  return <AppShell>{children}</AppShell>;
+  if (loading || !session) return <div className="launch" role="status"><span className="visually-hidden">Opening MOMENTM…</span></div>;
+  return <AppShell key={session.user.id}>{children}</AppShell>;
 }
 
 function SetupNotice() {
