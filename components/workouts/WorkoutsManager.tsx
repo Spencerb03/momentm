@@ -2,6 +2,10 @@
 // Workouts page: log a workout and browse / edit / delete workout history.
 
 import { useEffect, useState } from "react";
+import {useDrafts} from "@/components/drafts/Drafts";
+import {ActiveBanner,useStartWorkout} from "./LiveWorkout";
+import Link from "next/link";
+import {activeId,draftUrl} from "@/lib/workoutDrafts";
 import Card from "@/components/Card";
 import WorkoutForm from "./WorkoutForm";
 import WorkoutGenerator from "./WorkoutGenerator";
@@ -17,6 +21,8 @@ import type { PlannedWorkout, Workout, WorkoutInput } from "@/lib/types";
 type Editing = null | "new" | "generate" | "again" | string;
 
 export default function WorkoutsManager() {
+  const {entries}=useDrafts();
+  const {active,ready,start}=useStartWorkout();
   const [workouts, setWorkouts] = useState<Workout[] | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Editing>(() => (prefillFromUrl() ? "again" : null));
@@ -97,6 +103,8 @@ export default function WorkoutsManager() {
 
   return (
     <div className="stack">
+      <ActiveBanner/>
+      <WorkoutDraftLinks/>
       {error && (
         <p className="form-message" role="alert">
           {error}
@@ -109,8 +117,8 @@ export default function WorkoutsManager() {
           initial={emptyWorkout(todayKey(), workoutDefaults())}
           submitLabel="Save workout"
           onCancel={() => setEditing(null)}
-          onSubmit={async (input) => {
-            const saved = await createWorkout(input);
+          onSubmit={async (input,id) => {
+            const saved = await createWorkout(input,id);
             setWorkouts((list) => sortNewest([...(list ?? []), saved]));
             setEditing(null);
           }}
@@ -125,15 +133,15 @@ export default function WorkoutsManager() {
             setEditing(null);
             setPrefill(null);
           }}
-          onSubmit={async (input) => {
-            const saved = await createWorkout(input);
+          onSubmit={async (input,id) => {
+            const saved = await createWorkout(input,id);
             setWorkouts((list) => sortNewest([...(list ?? []), saved]));
             setEditing(null);
             setPrefill(null);
           }}
         />
       ) : editing === "generate" ? (
-        <WorkoutGenerator
+        <WorkoutGenerator resume={entries.find(e=>e.id==="workout:generated" && e.content)}
           onClose={() => setEditing(null)}
           onLog={async (input) => {
             const saved = await createWorkout(input);
@@ -142,8 +150,11 @@ export default function WorkoutsManager() {
         />
       ) : (
         <div className="card-actions">
-          <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
-            + Log workout
+          {!active && <button className="btn btn-primary" disabled={!ready} onClick={()=>{
+            try {start();} catch(err){setError((err as Error).message);}
+          }}>Start workout</button>}
+          <button type="button" className="btn" onClick={() => setEditing("new")}>
+            Log past workout
           </button>
           <button type="button" className="btn" onClick={() => setEditing("generate")}>
             Generate a workout
@@ -191,6 +202,7 @@ export default function WorkoutsManager() {
               <li key={w.id}>
                 <WorkoutForm
                   title="Edit workout"
+                  editId={w.id} resume={entries.find(e=>e.id==="workout:"+w.id && e.content)}
                   initial={w}
                   submitLabel="Save changes"
                   onCancel={() => setEditing(null)}
@@ -270,4 +282,15 @@ function prefillFromUrl(): { key: string; title: string; input: WorkoutInput } |
     input: plannedInput(activity as Workout["activity"], duration > 0 ? duration : null, q.get("note"), date,
       q.get("setting") === "outdoor" ? "outdoor" : q.get("setting") === "indoor" ? "indoor" : null),
   };
+}
+
+export function WorkoutDraftLinks(){
+  const {entries}=useDrafts();
+  const list=entries.filter(e=>e.id!==activeId && e.content && ["plan","workout"].includes(e.content.category));
+  if(!list.length) return null;
+  return <details className="card"><summary>Unfinished workouts and plans ({list.length})</summary>
+    {list.map(e=><p key={e.id}><Link className="link-button" href={e.conflict?"/drafts":draftUrl(e.id)}>
+      Resume {e.content?.title} · {new Date(e.content!.updated).toLocaleString()}
+    </Link></p>)}
+  </details>;
 }

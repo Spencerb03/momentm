@@ -46,8 +46,8 @@ export async function unmarkRestDay(date: string): Promise<void> {
   check(await db().from("rest_days").delete().eq("rest_date", date));
 }
 
-export async function createPlan(input: PlannedWorkoutInput): Promise<PlannedWorkout> {
-  return check(await db().from("planned_workouts").insert(normalizePlan(input)).select().single());
+export async function createPlan(input: PlannedWorkoutInput, recordId?:string): Promise<PlannedWorkout> {
+  return check(await db().from("planned_workouts").insert({...normalizePlan(input),id:recordId}).select().single());
 }
 
 export async function updatePlan(id: string, input: PlannedWorkoutInput): Promise<PlannedWorkout> {

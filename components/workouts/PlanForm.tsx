@@ -1,4 +1,8 @@
 "use client";
+import { useFormDraft } from "./useFormDraft";
+import { planLabel } from "@/lib/workouts";
+import type { Entry } from "@/lib/drafts";
+import type { PlanFields } from "@/lib/workoutDrafts";
 // Plan a workout: one-time on a date, or repeating on chosen weekdays.
 // Optional start time (without one it's "any time that day" and isn't sent to
 // the phone calendar), duration and short note; can start from a favorite.
@@ -7,7 +11,7 @@ import { WorkoutTiming } from "../settings/WorkoutTiming";
 import { useState } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import ConfirmButton from "@/components/ui/ConfirmButton";
-import { weekdayOrder } from "@/lib/dates";
+import { todayKey, weekdayOrder } from "@/lib/dates";
 import { WEEKDAYS, planTime, validatePlan } from "@/lib/schedule";
 import { ACTIVITIES, activityInfo, describeWorkout } from "@/lib/workouts";
 import type { Activity, PlannedWorkoutInput, Workout } from "@/lib/types";
@@ -15,38 +19,40 @@ import type { Activity, PlannedWorkoutInput, Workout } from "@/lib/types";
 type Kind = "repeat" | "once";
 
 export default function PlanForm({
-  title,
+  title, resume, editId,
   initial,
   favorites,
   onSubmit,
   onCancel,
   onDelete,
 }: {
-  title: string;
+  title: string; resume?:Entry; editId?:string;
   initial: PlannedWorkoutInput;
   favorites: Workout[];
-  onSubmit: (input: PlannedWorkoutInput) => Promise<void>;
+  onSubmit: (input: PlannedWorkoutInput, recordId:string) => Promise<void>;
   onCancel: () => void;
   onDelete?: () => Promise<void>;
 }) {
-  const [setting, setSetting] = useState<"indoor" | "outdoor">(initial.setting ?? "indoor");
-  const [activity, setActivity] = useState<Activity>(initial.activity);
-  const [kind, setKind] = useState<Kind>(initial.plan_date ? "once" : "repeat");
-  const [date, setDate] = useState(initial.plan_date ?? initial.start_date);
-  const [weekdays, setWeekdays] = useState<number[]>(initial.weekdays ?? []);
-  const [start, setStart] = useState(initial.start_date);
-  const [time, setTime] = useState(planTime(initial) ?? "");
-  const [duration, setDuration] = useState(
+  const restored = (resume?.content?.fields as PlanFields|undefined)?.plan;
+  const [setting, setSetting] = useState<"indoor" | "outdoor">(restored ? restored.setting : initial.setting ?? "indoor");
+  const [activity, setActivity] = useState<Activity>(restored ? restored.activity : initial.activity);
+  const [kind, setKind] = useState<Kind>(restored ? restored.kind : initial.plan_date ? "once" : "repeat");
+  const [date, setDate] = useState(restored ? restored.date : initial.plan_date ?? initial.start_date);
+  const [weekdays, setWeekdays] = useState<number[]>(restored ? restored.weekdays : initial.weekdays ?? []);
+  const [start, setStart] = useState(restored ? restored.start : initial.start_date);
+  const [time, setTime] = useState(restored ? restored.time : planTime(initial) ?? "");
+  const [duration, setDuration] = useState(restored ? restored.duration :
     initial.duration_minutes === null ? "" : String(initial.duration_minutes),
   );
-  const [reminder, setReminder] = useState(initial.reminder ?? null);
-  const [distance, setDistance] = useState(initial.distance?.toString() ?? "");
-  const [unit, setUnit] = useState(initial.distance_unit);
+  const [reminder, setReminder] = useState(restored ? restored.reminder : initial.reminder ?? null);
+  const [distance, setDistance] = useState(restored ? restored.distance : initial.distance?.toString() ?? "");
+  const [unit, setUnit] = useState(restored ? restored.unit : initial.distance_unit);
   const units = activityInfo(activity).units;
-  const [note, setNote] = useState(initial.note ?? "");
+  const [note, setNote] = useState(restored ? restored.note : initial.note ?? "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const draft=useFormDraft("plan",planLabel({activity,setting}),{initial,plan:{setting,activity,kind,date,weekdays,start,time,duration,reminder,distance,unit,note}},resume,editId);
   const toggleDay = (d: number) =>
     setWeekdays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]));
 
@@ -91,7 +97,7 @@ export default function PlanForm({
     };
     const problem = validatePlan(input);
     if (problem) return setError(problem);
-    run(() => onSubmit(input));
+    run(() => draft.finish(()=>onSubmit(input,draft.recordId)));
   }
 
   return (
@@ -100,6 +106,8 @@ export default function PlanForm({
         <h2>{title}</h2>
       </div>
       <form className="form card-body" onSubmit={submit} noValidate>
+        {resume && (kind==="once"?date:start)<todayKey() && <button type="button" className="btn"
+          onClick={()=>kind==="once"?setDate(todayKey()):setStart(todayKey())}>Reschedule for today</button>}
         {favorites.length > 0 && (
           <label className="field">
             <span>Start from a favorite (optional)</span>
@@ -191,9 +199,7 @@ export default function PlanForm({
             <label className="field">
               Planned distance
               <input
-                type="number"
-                min="0.01"
-                step="0.01"
+                type="text"
                 inputMode="decimal"
                 className="input"
                 placeholder="Optional"
@@ -290,6 +296,7 @@ export default function PlanForm({
         ) : (
           <small>Set a start time to use reminders.</small>
         )}
+        {draft.status && <small role="status">{draft.status}</small>}
         {error && (
           <p className="form-message" role="alert">
             {error}
@@ -297,11 +304,11 @@ export default function PlanForm({
         )}
 
         <div className="card-actions">
-          <button type="submit" className="btn btn-primary" disabled={busy}>
+          <button type="submit" className="btn btn-primary" disabled={busy || draft.disabled}>
             {busy ? "Saving…" : "Save plan"}
           </button>
           <button type="button" className="btn" disabled={busy} onClick={onCancel}>
-            Cancel
+            Close
           </button>
           {onDelete && (
             <ConfirmButton
@@ -313,7 +320,7 @@ export default function PlanForm({
                 kind === "repeat" ? "Delete this repeating plan from every week?" : "Delete this planned workout?"
               }
               confirmLabel="Delete"
-              onConfirm={() => run(onDelete)}
+              onConfirm={() => run(()=>draft.finish(onDelete))}
             />
           )}
         </div>

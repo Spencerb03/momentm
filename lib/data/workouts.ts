@@ -28,10 +28,10 @@ export async function listWorkouts(): Promise<Workout[]> {
   return (data as Workout[]).map(toWorkout);
 }
 
-export async function createWorkout(input: WorkoutInput): Promise<Workout> {
+export async function createWorkout(input: WorkoutInput, recordId?:string): Promise<Workout> {
   const { data, error } = await db()
     .from("workouts")
-    .insert(normalizeWorkout(input))
+    .insert({...normalizeWorkout(input),id:recordId})
     .select()
     .single();
   if (error) throw new Error(error.message);

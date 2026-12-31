@@ -39,7 +39,7 @@ export type Alerts = {
   challengeExtras:string[]; lastChance:string; lastImportant:boolean; dailyWin:boolean;
   celebrations:boolean[]; risk:string; riskImportant:boolean;
   habitExtras:string[];
-  zone:string; late:number; overview:string; challengeWorkout:string;
+  timerDelay:number; zone:string; late:number; overview:string; challengeWorkout:string;
   byActivity:Record<string,Timing|null>; eventTiming:Timing|null;
   setup:boolean; enabled:boolean; tone:Tone; snooze:number; badge:typeof badges[number];
   limit:number; group:number; rules:Record<Category["id"],Rule>;
@@ -77,6 +77,7 @@ export function cleanAlerts(raw:unknown): Alerts {
     celebrations:celebrationNames.map((_,i)=>x.celebrations?.[i]!==false),
     risk:x.risk===""?"":clock(x.risk)||"20:00",riskImportant:x.riskImportant!==false,
     habitExtras:Array.isArray(x.habitExtras)?Array.from(new Set(x.habitExtras.filter(t=>clock(t)))):[],zone:typeof x.zone==="string"?x.zone:"",late:pick(x.late,[0,15,30,60,90,120],0),
+    timerDelay:pick(x.timerDelay,[0,5,30,60,90,120,180,240],120),
     overview:clock(x.overview),challengeWorkout:clock(x.challengeWorkout),
     byActivity:Object.fromEntries(["swim","walk","run","cycle","strength"].map(k=>[k,timing(x.byActivity?.[k])])),
     eventTiming:timing(x.eventTiming),setup:x.setup===true,enabled:x.enabled!==false,rules,

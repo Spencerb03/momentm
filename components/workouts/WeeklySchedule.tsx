@@ -7,6 +7,11 @@ import { cachedPrefs } from "@/lib/prefsStore";
 import { useEffect, useState } from "react";
 import { DateReminder, EventEditor } from "./ReminderEditors";
 import { listEvents, setOccurrence, type DayEvent } from "@/lib/data/schedule";
+import Link from "next/link";
+import {useDrafts} from "@/components/drafts/Drafts";
+import {pendingPlan,draftUrl,planDay} from "@/lib/workoutDrafts";
+import {emptyWorkout} from "@/lib/workouts";
+import {useStartWorkout} from "./LiveWorkout";
 import PlanForm from "./PlanForm";
 import { addDays, formatDayLabel, formatLongDate, todayKey, weekRange } from "@/lib/dates";
 import {
@@ -45,6 +50,8 @@ export default function WeeklySchedule({
   workouts: Workout[];
   onLog: (plan: PlannedWorkout, date: string) => void;
 }) {
+  const {entries}=useDrafts();
+  const {active,ready,start}=useStartWorkout();
   const today = todayKey();
   const thisWeek = weekRange(today).start;
   const [target] = useState(
@@ -123,8 +130,8 @@ export default function WeeklySchedule({
           ? "Last week"
           : `Week of ${formatLongDate(week)}`;
 
-  const save = (id: string | null) => async (input: PlannedWorkoutInput) => {
-    const saved = id ? await updatePlan(id, input) : await createPlan(input);
+  const save = (id: string | null) => async (input: PlannedWorkoutInput,recordId:string) => {
+    const saved = id ? await updatePlan(id, input) : await createPlan(input,recordId);
     setSchedule((s) => s && { ...s, plans: [...s.plans.filter((p) => p.id !== saved.id), saved] });
     setEditing(null);
   };
@@ -158,6 +165,7 @@ export default function WeeklySchedule({
       ) : editingPlan ? (
         <PlanForm
           title="Edit plan"
+          key={editingPlan.id} editId={editingPlan.id} resume={entries.find(e=>e.id==="plan:"+editingPlan.id && e.content)}
           initial={editingPlan}
           favorites={favorites}
           onSubmit={save(editingPlan.id)}
@@ -235,6 +243,15 @@ export default function WeeklySchedule({
                 <strong>{formatDayLabel(date)}</strong>
               </div>
               <div className="schedule-items">
+                {entries.map(row=>{
+                  const p=pendingPlan(row);
+                  if (!p || !(p.kind==="repeat" && p.weekdays.length ?
+                    date>=p.start && p.weekdays.includes(weekdayIndex(date)) : date===planDay(p))) return null;
+                  return <Link key={row.id} href={row.conflict?"/drafts":draftUrl(row.id)}
+                    className="schedule-item" style={{opacity:.76,borderStyle:"dashed"}}>
+                    <span className="badge">Draft</span> {row.content?.title} {p.time}
+                  </Link>;
+                })}
                 {events
                   .filter((e) => e.event_date === date)
                   .map((e) => (
@@ -368,14 +385,17 @@ export default function WeeklySchedule({
                       {status === "planned" && date === today && !plan.started_dates?.includes(date) && (
                         <button
                           className="btn btn-small btn-primary"
-                          disabled={starting}
+                          disabled={starting||!!active||!ready}
                           onClick={() =>
                             act(async () => {
                               setStarting(true);
                               try {
                                 const updated = await setOccurrence(plan.id, date, "start");
                                 replacePlan(updated);
-                                onLog(updated, date);
+                                start({...emptyWorkout(date),activity:plan.activity,
+                                  setting:plan.setting??null,duration_minutes:plan.duration_minutes??30,
+                                  distance:plan.distance??null,distance_unit:plan.distance_unit??null,notes:plan.note},
+                                  plan.duration_minutes,plan.id);
                               } finally {
                                 setStarting(false);
                               }

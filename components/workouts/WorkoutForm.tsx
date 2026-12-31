@@ -1,4 +1,11 @@
 "use client";
+import { useFormDraft } from "./useFormDraft";
+import { planLabel } from "@/lib/workouts";
+import type { Entry } from "@/lib/drafts";
+import type { WorkoutFields } from "@/lib/workoutDrafts";
+import { Timer } from "./LiveWorkout";
+import { elapsed } from "@/lib/workoutDrafts";
+import styles from "./live.module.css";
 // Log / edit form for one workout. Collects and checks input; the parent
 // decides whether to create or update.
 
@@ -14,27 +21,32 @@ import { ACTIVITIES, RATING_LABELS, activityInfo, validateWorkout } from "@/lib/
 import type { Activity, DistanceUnit, Setting, WorkoutInput } from "@/lib/types";
 
 export default function WorkoutForm({
-  title,
+  title, resume, editId,
   initial,
   submitLabel,
   onSubmit,
   onCancel,
   onDelete,
 }: {
-  title: string;
+  title: string; resume?:Entry; editId?:string;
   initial: WorkoutInput;
   submitLabel: string;
-  onSubmit: (input: WorkoutInput) => Promise<void>;
+  onSubmit: (input: WorkoutInput, recordId:string) => Promise<void>;
   onCancel: () => void;
   onDelete?: () => Promise<void>;
 }) {
-  const [w, setW] = useState<WorkoutInput>(initial);
+  const restored = (resume?.content?.fields as WorkoutFields|undefined)?.log;
+  const [w, setW] = useState<WorkoutInput>(restored ? restored.w : initial);
   // Number fields are kept as text so they can be empty while typing.
-  const [durationText, setDurationText] = useState(String(initial.duration_minutes));
-  const [distanceText, setDistanceText] = useState(initial.distance === null ? "" : String(initial.distance));
+  const [durationText, setDurationText] = useState(restored ? restored.durationText : String(initial.duration_minutes));
+  const [distanceText, setDistanceText] = useState(restored ? restored.distanceText : initial.distance === null ? "" : String(initial.distance));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [lapsText, setLapsText] = useState("");
+  const [lapsText, setLapsText] = useState(restored ? restored.lapsText : "");
+  const [timer,setTimer]=useState(restored?.timer??null);
+  const [expanded,setExpanded]=useState(false);
+  const running=timer && !timer.end;
+  const draft=useFormDraft("workout",planLabel(w),{initial,log:{w,durationText,distanceText,lapsText,timer}},resume,editId);
   // Swims: laps × pool length (Settings → General) fills in the distance.
   const poolLength = usePrefs().pool_length;
 
@@ -67,10 +79,11 @@ export default function WorkoutForm({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (running || busy) return;
     const input = current();
     const problem = validateWorkout(input, today);
     if (problem) return setError(problem);
-    run(() => onSubmit(input));
+    run(() => draft.finish(()=>onSubmit(input,draft.recordId)));
   }
 
 
@@ -93,12 +106,17 @@ export default function WorkoutForm({
   );
 
   return (
-    <section className="card">
+    <div data-live-workout={timer?"true":undefined} className={expanded?styles.full:undefined}><section className="card">
       <div className="card-header">
         <h2>{title}</h2>
       </div>
 
       <form className="form" onSubmit={handleSubmit}>
+        {resume && <small className="muted">Draft restored</small>}
+        {timer && <Timer timer={timer} expanded={expanded} expand={()=>setExpanded(v=>!v)} change={next=>{
+          setTimer(next);
+          if (next.end) setDurationText(String(Math.max(1,Math.round(elapsed(next,next.end)/60000))));
+        }}/>}
         <SegmentedControl<Activity>
           name="activity"
           label="Activity"
@@ -121,7 +139,7 @@ export default function WorkoutForm({
               onChange={(e) => update({ workout_date: e.target.value })}
             />
           </label>
-          <label className="field">
+          {!running && <label className="field">
             <span>Duration (minutes)</span>
             <input
               className="input"
@@ -133,7 +151,7 @@ export default function WorkoutForm({
               value={durationText}
               onChange={(e) => setDurationText(e.target.value)}
             />
-          </label>
+          </label>}
         </div>
 
         <div className="field-row">
@@ -166,7 +184,7 @@ export default function WorkoutForm({
               <div className="input-with-unit">
                 <input
                   className="input"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
                   min={0}
                   step="any"
@@ -219,6 +237,7 @@ export default function WorkoutForm({
           />
         </label>
 
+        {draft.status && <small role="status">{draft.status}</small>}
         {error && (
           <p className="form-message" role="alert">
             {error}
@@ -226,11 +245,11 @@ export default function WorkoutForm({
         )}
 
         <div className="card-actions">
-          <button type="submit" className="btn btn-primary" disabled={busy}>
+          {!running && <button type="submit" className="btn btn-primary" disabled={busy || draft.disabled}>
             {busy ? "Saving…" : submitLabel}
-          </button>
+          </button>}
           <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-            Cancel
+            Close
           </button>
           {onDelete && (
             <ConfirmButton
@@ -240,11 +259,11 @@ export default function WorkoutForm({
               disabled={busy}
               question="Permanently delete this workout? This can't be undone."
               confirmLabel="Delete"
-              onConfirm={() => run(onDelete)}
+              onConfirm={() => run(()=>draft.finish(onDelete))}
             />
           )}
         </div>
       </form>
-    </section>
+    </section></div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import {draftUrl,planDay,type PlanFields,type WorkoutFields} from "@/lib/workoutDrafts";
 import { journalSummary, journalUrl, legacyDraft, legacyKey } from "@/lib/journalDraft";
 import { formatLongDate, todayKey } from "@/lib/dates";
 import Link from "next/link";
@@ -52,6 +53,15 @@ export function DraftLink() {
 }
 
 function Version({row, compare = false}: {row: Row; compare?: boolean}) {
+  if (row.content && ["plan","workout"].includes(row.content.category) && !compare) {
+    const fields=row.content.fields;
+    const day=fields.plan?planDay((fields as PlanFields).plan):(fields as WorkoutFields).log?.w.workout_date;
+    return <>
+      <span>{row.content.title} {day && " · "+formatLongDate(day)}</span>
+      <small className="muted">Edited {new Date(row.content.updated).toLocaleString()}</small>
+      <Link className="btn btn-primary" href={draftUrl(row.id)}>Resume</Link>
+    </>;
+  }
   if (row.id.startsWith("journal:") && row.content) {
     const date = row.id.slice(8);
     return <>
@@ -109,9 +119,9 @@ export default function Drafts() {
         <Link href={journalUrl(d)} className="btn btn-small">Review import</Link></div>)}
     </Card>}
     <Card title="Autosave by category">
-      <p className="small muted">Journal drafts save automatically. Tap Save entry to complete your day’s entry.</p>
+      <p className="small muted">Entries save as drafts until you submit them. Draft plans stay off your synced calendar.</p>
       {Object.entries(categories).map(([id,label]) =>
-        <div key={id} className={styles.row}><span>{label}</span>{id === "journal" ? <strong className="small">Active</strong> : <span className="badge">Coming soon</span>}</div>)}
+        <div key={id} className={styles.row}><span>{label}</span>{["journal","workout","plan"].includes(id) ? <strong className="small">Active</strong> : <span className="badge">Coming soon</span>}</div>)}
     </Card>
   </>;
 }

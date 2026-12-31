@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DraftLink } from "@/components/drafts/Drafts";
 import styles from "@/components/drafts/drafts.module.css";
+import {ActiveBanner} from "@/components/workouts/LiveWorkout";
 import PageHeader from "@/components/PageHeader";
 import TodayHabits from "@/components/today/TodayHabits";
 
@@ -11,6 +12,7 @@ export default function TodayPage() {
     <div className="stack">
       <div className={styles.heading}><PageHeader title="Today" description="Your daily dashboard." /><DraftLink /></div>
 
+      <ActiveBanner/>
       <TodayHabits />
     </div>
   );

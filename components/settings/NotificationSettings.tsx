@@ -145,7 +145,13 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
       {row(c.label,c.detail,<Toggle label={c.label} checked={r.enabled} change={enabled=>edit({enabled})}/>)}
       {c.id==="workouts" && <>
         <WorkoutTiming required value={{leads:a.leads,late:a.late}} change={v=>v&&change(v)}/>
-        <small>Only timed workouts send reminders. Starting or logging stops further alerts. Saving uses {Intl.DateTimeFormat().resolvedOptions().timeZone}.</small>
+        <label className="field">Unfinished workout reminder
+          <select className="input" value={a.timerDelay} onChange={e=>change({timerDelay:Number(e.target.value)})}>
+            {[0,5,30,60,90,120,180,240].map(m=><option key={m} value={m}>{!m?"Off":m===5?"5 minutes (test)":m+" minutes"}</option>)}
+          </select>
+        </label>
+        <small>One alert while the timer is running. Planned workouts get at least 30 extra minutes beyond their planned duration.</small>
+        <small>Only timed plans send advance reminders. Starting or logging stops those alerts. Saving uses {Intl.DateTimeFormat().resolvedOptions().timeZone}.</small>
         {(["overview","challengeWorkout"] as const).map(key=><div key={key} className={css.day}>
           <label><input type="checkbox" checked={!!a[key]} onChange={e=>change({[key]:e.target.checked?key==="overview"?"07:00":"19:00":""})}/> {key==="overview"?"Morning plan on workout days":"Unfinished challenge workout"}</label>
           {a[key]&&<input aria-label={key==="overview"?"Morning plan time":"Challenge reminder time"} className="input" type="time" value={a[key]} onChange={e=>e.target.value&&change({[key]:e.target.value})}/>}

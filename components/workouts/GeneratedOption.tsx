@@ -3,7 +3,7 @@
 // before logging: title, duration, each line's numbers and text (swim totals
 // recalculate as they type), adding/removing lines, and ratings.
 
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { usePrefs } from "@/lib/prefsStore";
 import { RATING_LABELS } from "@/lib/workouts";
 import type { GeneratedWorkout } from "@/lib/generator";
@@ -22,7 +22,9 @@ import {
 
 export type Ratings = { difficulty: number | null; enjoyment: number | null };
 
+export type OptionState={current:GeneratedWorkout;ratings:Ratings;draft:WorkoutDraft|null};
 export default function GeneratedOption({
+  saved, persist,
   workout,
   prefix,
   logged,
@@ -30,6 +32,7 @@ export default function GeneratedOption({
   onLog,
   onEditedChange,
 }: {
+  saved?:OptionState; persist:(state:OptionState)=>void;
   workout: GeneratedWorkout;
   prefix: string; // "Option 1: " when there are several
   logged: boolean;
@@ -38,12 +41,16 @@ export default function GeneratedOption({
   onEditedChange: (edited: boolean) => void;
 }) {
   const defaultDifficulty = usePrefs().default_difficulty;
-  const [current, setCurrent] = useState(workout); // includes saved edits
-  const [ratings, setRatings] = useState<Ratings>({ difficulty: null, enjoyment: null });
-  const [draft, setDraft] = useState<WorkoutDraft | null>(null); // null = not editing
+  const [current, setCurrent] = useState(saved?.current??workout); // includes saved edits
+  const [ratings, setRatings] = useState<Ratings>(saved?.ratings??{ difficulty: null, enjoyment: null });
+  const [draft, setDraft] = useState<WorkoutDraft | null>(saved?.draft??null); // null = not editing
   const [error, setError] = useState("");
 
-  const edited = current !== workout || ratings.difficulty !== null || ratings.enjoyment !== null;
+  useLayoutEffect(()=>{
+    if(saved?.current===current && saved.ratings===ratings && saved.draft===draft) return;
+    persist({current,ratings,draft});
+  },[current,ratings,draft,persist,saved]);
+  const edited = JSON.stringify(current) !== JSON.stringify(workout) || ratings.difficulty !== null || ratings.enjoyment !== null;
 
   function startEdit() {
     setDraft({ ...toDraft(current, ratings.difficulty ?? defaultDifficulty), enjoyment: ratings.enjoyment });

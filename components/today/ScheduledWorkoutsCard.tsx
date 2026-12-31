@@ -3,6 +3,9 @@
 // Hidden when nothing is planned. "Log it" opens the pre-filled log form.
 
 import { useEffect, useState } from "react";
+import {useStartWorkout} from "../workouts/LiveWorkout";
+import {emptyWorkout} from "@/lib/workouts";
+import {setOccurrence} from "@/lib/data/schedule";
 import Link from "next/link";
 import Card from "@/components/Card";
 import { loadSchedule, scheduleError, type Schedule } from "@/lib/data/schedule";
@@ -12,6 +15,8 @@ import { activityInfo, formatDuration } from "@/lib/workouts";
 import type { Workout } from "@/lib/types";
 
 export default function ScheduledWorkoutsCard({ date, workouts }: { date: string; workouts: Workout[] }) {
+  const {ready,active,start}=useStartWorkout();
+  const [starting,setStarting]=useState(false);
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [error, setError] = useState("");
 
@@ -50,6 +55,17 @@ export default function ScheduledWorkoutsCard({ date, workouts }: { date: string
               ) : (
                 <>
                   {status === "missed" && <span className="status-pill pill-over_limit">Missed</span>}
+                  {date===todayKey() && !active && <button className="btn btn-small" disabled={!ready||starting}
+                    onClick={async()=>{
+                      setStarting(true);
+                      try {
+                        await setOccurrence(plan.id,date,"start");
+                        start({...emptyWorkout(date),activity:plan.activity,setting:plan.setting??null,
+                          duration_minutes:plan.duration_minutes??30,distance:plan.distance??null,
+                          distance_unit:plan.distance_unit??null,notes:plan.note},plan.duration_minutes,plan.id);
+                      } catch(err){setError(scheduleError(err as Error));}
+                      finally {setStarting(false);}
+                    }}>Start</button>}
                   <Link href={`/workouts?${params}`} className="btn btn-small btn-primary">
                     Log it
                   </Link>

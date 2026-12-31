@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import WorkoutsManager from "@/components/workouts/WorkoutsManager";
+import {Suspense} from "react";
+import WorkoutView from "@/components/workouts/WorkoutView";
 
 export const metadata: Metadata = { title: "Workouts" };
 
@@ -21,7 +22,7 @@ export default function WorkoutsPage() {
         <p>Log, generate, and review workouts.</p>
       </header>
 
-      <WorkoutsManager />
+      <Suspense fallback={<p>Loading workouts…</p>}><WorkoutView /></Suspense>
 
     </div>
   );

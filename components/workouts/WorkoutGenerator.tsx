@@ -3,6 +3,9 @@
 // optionally edit one, and log it (it's saved like any other workout, plan in
 // the notes). Generate again asks first if an option was edited (a setting).
 
+import type {Entry} from "@/lib/drafts";
+import type {OptionState} from "./GeneratedOption";
+import {useFormDraft} from "./useFormDraft";
 import { useState } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import ConfirmButton from "@/components/ui/ConfirmButton";
@@ -40,23 +43,31 @@ const startFrom = (p: Profile): GeneratorInput => ({
 
 export default function WorkoutGenerator({
   onLog,
-  onClose,
+  onClose,resume,
 }: {
   onLog: (input: WorkoutInput) => Promise<void>;
-  onClose: () => void;
+  onClose: () => void; resume?:Entry;
 }) {
   const { profile } = useProfile();
-  const [input, setInput] = useState<GeneratorInput>(() => startFrom(profile));
-  const [count, setCount] = useState("1");
-  const [options, setOptions] = useState<GeneratedWorkout[]>([]);
+  const saved=resume?.content?.fields.generator as undefined | {
+    input:GeneratorInput;count:string;options:GeneratedWorkout[];logged:number[];edited:number[];
+    generatedWith:string;custom:Record<number,OptionState>;
+  };
+  const [custom,setCustom]=useState<Record<number,OptionState>>(saved?.custom??{});
+  const [input, setInput] = useState<GeneratorInput>(() => saved?.input??startFrom(profile));
+  const [count, setCount] = useState(saved?.count??"1");
+  const [options, setOptions] = useState<GeneratedWorkout[]>(saved?.options??[]);
   const [round, setRound] = useState(0); // new options get fresh edit state
-  const [logged, setLogged] = useState<number[]>([]);
-  const [edited, setEdited] = useState<number[]>([]);
+  const [logged, setLogged] = useState<number[]>(saved?.logged??[]);
+  const [edited, setEdited] = useState<number[]>(saved?.edited??[]);
   const askFirst = usePrefs().confirm_regenerate;
-  const [generatedWith, setGeneratedWith] = useState(""); // settings behind the shown options
+  const [generatedWith, setGeneratedWith] = useState(saved?.generatedWith??""); // settings behind the shown options
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const generated=useFormDraft("workout","Generated workouts",
+    {generator:{input,count,options,logged,edited,generatedWith,custom}},resume,"generated",
+    !options.length || options.every((_,i)=>logged.includes(i)));
   const update = (changes: Partial<GeneratorInput>) => setInput((cur) => ({ ...cur, ...changes }));
 
   const avoidable =
@@ -76,6 +87,7 @@ export default function WorkoutGenerator({
   const outdated = options.length > 0 && generatedWith !== settingsKey;
 
   function generate() {
+    setCustom({});
     setOptions(generateOptions({ ...input, avoid: activeAvoid }, Number(count)));
     setGeneratedWith(settingsKey);
     setRound((r) => r + 1);
@@ -124,6 +136,7 @@ export default function WorkoutGenerator({
       </div>
 
       <div className="form">
+        {generated.status && <small>{generated.status}</small>}
         <SegmentedControl<GenType>
           name="gen-type"
           label="Type"
@@ -272,6 +285,8 @@ export default function WorkoutGenerator({
         {options.map((w, i) => (
           <GeneratedOption
             key={`${round}-${i}`}
+            saved={custom[i]}
+            persist={state=>setCustom(cur=>({...cur,[i]:state}))}
             workout={w}
             prefix={options.length > 1 ? `Option ${i + 1}: ` : ""}
             logged={logged.includes(i)}
