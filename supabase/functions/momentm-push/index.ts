@@ -1,8 +1,13 @@
-// Dev worker. The database validates a short-lived, one-use dispatch ticket.
+// The database validates a short-lived, one-use dispatch ticket.
 // No client-supplied message, destination, or signing identity is accepted.
 import * as push from "npm:web-push@4.0.0";
 
-const url = "https://nnyjgksukpklobtmcqwt.supabase.co";
+const url = Deno.env.get("SUPABASE_URL");
+const subject = url === "https://ccsmcwzkebypdcyscupc.supabase.co"
+  ? "https://momentm-ten.vercel.app"
+  : url === "https://nnyjgksukpklobtmcqwt.supabase.co"
+    ? "https://momentm-git-feat-iphone-pwa-momentm1.vercel.app"
+    : null;
 const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 async function rpc(method: string, data: object) {
   const res = await fetch(url + "/rest/v1/rpc/momentm_" + method, {
@@ -15,7 +20,7 @@ async function rpc(method: string, data: object) {
 }
 
 Deno.serve(async req => {
-  if (req.method !== "POST" || !key || Deno.env.get("SUPABASE_URL") !== url)
+  if (req.method !== "POST" || !key || !subject)
     return new Response(null,{status:403});
   const body = await req.json().catch(()=>null);
   if (typeof body?.ticket !== "string" || !/^[0-9a-f-]{36}$/.test(body.ticket))
@@ -30,7 +35,7 @@ Deno.serve(async req => {
           throw Error("Invalid destination");
         const details = push.generateRequestDetails(job, JSON.stringify(job.payload??{type:"closed-app-test"}), {
           TTL:120, urgency:"high", topic:job.id.replaceAll("-",""),
-          vapidDetails:{...batch.identity,subject:"https://momentm-git-feat-iphone-pwa-momentm1.vercel.app"},
+          vapidDetails:{...batch.identity,subject},
         });
         const response = await fetch(job.endpoint,{method:"POST",headers:details.headers,
           body:new Uint8Array(details.body),redirect:"error",signal:AbortSignal.timeout(10000)});

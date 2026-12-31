@@ -16,7 +16,7 @@ export async function devices(token:string, action:string, params:object={}):Pro
   });
   if (!response.ok) {
     const errors:Record<number,string> = {
-      400:"Use the installed iPhone preview to register.",
+      400:"Use the installed iPhone app to register.",
       401:"Sign in again to manage devices.",
       409:"Check the device list and try again. Up to ten devices can be registered.",
       429:"Wait one minute between tests.",

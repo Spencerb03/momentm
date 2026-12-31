@@ -79,7 +79,7 @@ export default function PushTest({allowed}:{allowed:boolean}) {
   async function prepare() {
     const reg=await navigator.serviceWorker.getRegistration();
     if (!reg?.active || !reg.pushManager || !await handlesPush(reg.active)) {
-      throw Error("Close all preview windows and reopen MOMENTM from your iPhone Home Screen.");
+      throw Error("Close all MOMENTM windows and reopen MOMENTM from your iPhone Home Screen.");
     }
     const publicKey=data!.publicKey;
     const key=Uint8Array.from(atob(publicKey.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
@@ -87,7 +87,7 @@ export default function PushTest({allowed}:{allowed:boolean}) {
     const old=await manager.getSubscription();
     if(old && (!sameKey(old,key) || !localStorage.getItem(deviceKey(user)))) {
       await old.unsubscribe();
-      if(await manager.getSubscription()) throw Error("Reopen the preview and try again.");
+      if(await manager.getSubscription()) throw Error("Reopen MOMENTM and try again.");
     }
     setReady({manager,key});
     setMessage("Ready. Register this iPhone once to keep it connected across app updates.");
@@ -123,7 +123,7 @@ export default function PushTest({allowed}:{allowed:boolean}) {
     {data?.devices.map(d=><div key={d.id} className="stack-tight">
       <strong>{d.id===current ? "This iPhone" : d.label} · {d.id.slice(0,6)}</strong>
       <p className="muted small">Added {new Date(d.enrolled).toLocaleString()}</p>
-      {d.status && <p>Last test · {labels[d.status]}</p>}
+      {d.status && <p>Last delivery · {labels[d.status]}</p>}
       <ConfirmButton small disabled={busy} label="Remove device" question="Stop notifications for this device?" confirmLabel="Remove"
         onConfirm={()=>act(async()=>{
           setData(await removeDevice(token,user,d.id));

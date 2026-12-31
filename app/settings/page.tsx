@@ -1,3 +1,4 @@
+import { pushProject } from "@/lib/pushEnvironment";
 import type { Metadata } from "next";
 import PageHeader from "@/components/PageHeader";
 import SettingsView from "@/components/settings/SettingsView";
@@ -12,9 +13,7 @@ export default function SettingsPage() {
   return (
     <div className="stack">
       <PageHeader title="Settings" description="Personalize how MOMENTM looks and works." />
-      <SettingsView pushTest={process.env.VERCEL_ENV === "preview" &&
-        process.env.VERCEL_GIT_COMMIT_REF === "feat/iphone-pwa" &&
-        process.env.NEXT_PUBLIC_SUPABASE_URL === "https://nnyjgksukpklobtmcqwt.supabase.co"} />
+      <SettingsView pushTest={!!pushProject()} />
       <footer className="muted small">
         {process.env.VERCEL_ENV === "preview" && <strong>Preview · </strong>}
         App Version · <code>{process.env.NEXT_PUBLIC_APP_BUILD?.slice(0, 7) || "local"}</code>

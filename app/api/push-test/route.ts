@@ -1,17 +1,17 @@
 import { createClient } from "@supabase/supabase-js";
 import { appleSubscription } from "@/lib/pushTest";
 
-const dev = "https://nnyjgksukpklobtmcqwt.supabase.co";
+import { pushProject } from "@/lib/pushEnvironment";
 
-// Use the caller's Dev JWT so Postgres performs the ownership checks.
+// Use the caller's JWT so Postgres performs the ownership checks.
 // No signing keys or elevated database credentials belong in Vercel.
 export async function POST(request: Request) {
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (process.env.VERCEL_ENV !== "preview" || process.env.VERCEL_GIT_COMMIT_REF !== "feat/iphone-pwa" ||
-      process.env.NEXT_PUBLIC_SUPABASE_URL !== dev || !key) return new Response(null,{status:404});
+  const url = pushProject();
+  if (!url || !key) return new Response(null,{status:404});
   const authorization = request.headers.get("authorization");
   if (!authorization?.match(/^Bearer \S+$/i)) return new Response(null,{status:401});
-  const client = createClient(dev,key,{
+  const client = createClient(url,key,{
     global:{headers:{Authorization:authorization}},
     auth:{persistSession:false,autoRefreshToken:false},
   });
