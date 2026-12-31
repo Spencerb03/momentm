@@ -13,6 +13,9 @@ export default function SettingsPage() {
     <div className="stack">
       <PageHeader title="Settings" description="Personalize how MOMENTM looks and works." />
       <SettingsView />
+      <footer className="muted small">
+        App Version · <code>{process.env.NEXT_PUBLIC_APP_BUILD?.slice(0, 7) || "local"}</code>
+      </footer>
     </div>
   );
 }
