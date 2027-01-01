@@ -35,7 +35,7 @@ self.addEventListener("notificationclick", event => {
     if (event.notification.title === "Test · Milestones" && typeof path === "string") {
       path = path.replace(/^\/today(?=\?|$)/, "/progress");
     }
-    if (typeof path==="string" && /^\/(workouts|challenge|today|nutrition|progress|profile)(\?|$)/.test(path)) event.waitUntil(self.clients.openWindow(path));
+    if (typeof path==="string" && /^\/(workouts|challenge|today|nutrition|progress|profile|drafts)(\?|$)/.test(path)) event.waitUntil(self.clients.openWindow(path));
     return;
   }
   if (!["momentm-device-test", "momentm-background-test"].includes(event.notification.tag)) return;

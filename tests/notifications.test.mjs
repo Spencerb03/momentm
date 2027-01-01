@@ -48,3 +48,19 @@ test("workout defaults, event timing and per-activity opt-outs stay independent"
  assert.deepEqual(cleanAlerts(JSON.parse(JSON.stringify(a))),a);
  assert.equal(cleanAlerts({overview:"25:00"}).overview,"");
 });
+
+test("draft reminders opt in independently and preserve timed workout preferences",()=>{
+  const defaults=cleanAlerts({});
+  assert.equal(defaults.draftTime,"21:00");
+  assert.equal(defaults.timerDelay,120);
+  assert.ok(Object.values(defaults.draftReminders).every(r=>!r.enabled && r.delay===0));
+  const a=cleanAlerts({timerDelay:0,draftTime:"19:15",draftReminders:{
+    recipe:{enabled:true,delay:5},journal:{enabled:true,delay:0},habit:{enabled:false,delay:30}
+  }});
+  assert.equal(a.rules.drafts.enabled,true);
+  assert.equal(a.timerDelay,0);
+  assert.equal(a.draftReminders.recipe.delay,5);
+  assert.equal(a.draftReminders.journal.delay,0);
+  assert.deepEqual(cleanAlerts(JSON.parse(JSON.stringify(a))),a);
+  assert.equal(cleanAlerts({...a,draftReminders:{}}).rules.drafts,undefined);
+});

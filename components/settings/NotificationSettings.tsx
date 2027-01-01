@@ -7,7 +7,7 @@ import DeviceSettings from "./DeviceSettings";
 import {getPreferences,savePreferences} from "@/lib/data/preferences";
 import {applyPrefs} from "@/lib/prefsStore";
 import {DEFAULT_PREFS} from "@/lib/preferences";
-import {mealNames,celebrationNames} from "@/lib/notifications";
+import {draftKinds,draftLabels,draftDelays,mealNames,celebrationNames} from "@/lib/notifications";
 import {TestReminders} from "./TestReminders";
 import {ClockList} from "../habits/HabitReminderEditor";
 import {WorkoutTiming} from "./WorkoutTiming";
@@ -53,7 +53,7 @@ function Schedule({category:c,rule:r,edit}:{category:Category;rule:Rule;edit:(pa
   </>;
 }
 
-type View = "home"|"devices"|"defaults"|"setup"|"tone"|"finish"|Category["id"];
+type View = "drafts"|"home"|"devices"|"defaults"|"setup"|"tone"|"finish"|Category["id"];
 export default function NotificationSettings({active,pushTest}:{active:boolean;pushTest:boolean}) {
   const {profile}=useProfile();
   const top=useRef<HTMLDivElement>(null);
@@ -77,6 +77,7 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
   const wizard=view==="setup"||view==="tone"||view==="finish";
   const category=categories.find(c=>c.id===view);
   const example=category??categories[0];
+  const draftCount=draftKinds.filter(k=>a.draftReminders[k].enabled).length;
   const count=categories.filter(c=>a.rules[c.id].enabled).length;
   function go(next:View) {
     setView(next);
@@ -92,6 +93,7 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
   async function save() {
     setBusy(true);setError("");
     try {
+      if(!a.draftTime){setError("Choose a daily draft summary time.");return;}
       if(a.rules.water.enabled&&a.water==="Inactivity only"&&!a.waterGap){setError("Select four or five hours for inactivity reminders.");return}
       if(a.rules.water.enabled&&a.rules.water.times.some((time,i)=>a.rules.water.active[i]&&time>=a.waterEnd)){
         setError("Water reminders need an end time later than the start time.");return;
@@ -208,7 +210,7 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
       <fieldset disabled={busy} className={css.content}>
         {view==="home" ? <>
           <div className={css.group}>
-            {row("Allow reminders",a.enabled?count+" of 10 selected":"Paused · choices kept",<Toggle label="Allow reminders" checked={a.enabled} change={enabled=>change({enabled})}/>)}
+            {row("Allow reminders",a.enabled?count+" of 10 selected"+(draftCount?" · Draft reminders on":""):"Paused · choices kept",<Toggle label="Allow reminders" checked={a.enabled} change={enabled=>change({enabled})}/>)}
             {pushTest && <HealthDetails compact/>}
             {link("Manage devices","Registration and test alerts","devices")}
           </div>
@@ -222,6 +224,7 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
           </div>
             <TestReminders/>
           <div className={css.group}>{link("Delivery & style",a.tone+" · "+a.snooze+" min snooze","defaults")}</div>
+          <div className={css.group}>{link("Draft reminders",draftCount?draftCount+" categories enabled":"Optional · active timers have separate settings","drafts")}</div>
           <h2>Categories</h2>
           <p className="muted small">Tap a name to edit its schedule. Completed tasks will skip reminders.</p>
           {list}
@@ -231,6 +234,28 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
           {view==="setup"?list:view==="tone"?<>{tone}{preview}</>:<>{limits}<strong>{count} categories selected · {a.enabled?"Enabled":"Paused"}</strong>
             <p className="small">Your settings will be saved for upcoming reminders. Enabled reminders will start on registered devices.</p></>}
           <button className="btn btn-primary" onClick={()=>view==="finish"?save():go(view==="setup"?"tone":"finish")}>{view==="finish"?"Finish & save":"Continue"}</button>
+        </> : view==="drafts" ? <>
+          <h2>Draft reminders</h2>
+          <small>Choose one daily summary or a reminder after the last edit. Only synced, unfinished drafts count. Saving or discarding stops future alerts.</small>
+          {!a.enabled && <strong>Reminders are paused. Turn on Allow reminders to receive alerts.</strong>}
+          <label className="field">Daily summary time
+            <input className="input" type="time" value={a.draftTime} onChange={e=>change({draftTime:e.target.value})}/>
+          </label>
+          <div className={css.group}>{link("Active workouts",!a.rules.workouts.enabled?"Workout reminders off":a.timerDelay?"After "+a.timerDelay+" minutes":"Off","workouts")}</div>
+          <small>Running timers use the existing workout reminder. Workout logs below cover other unfinished entries.</small>
+          <div className={css.group}>{draftKinds.map(key=>{
+            const item=a.draftReminders[key];
+            const update=(patch:Partial<typeof item>)=>change({draftReminders:{...a.draftReminders,[key]:{...item,...patch}}});
+            return <div key={key}>
+              {row(draftLabels[key],item.enabled?(item.delay?"After last edit":"Daily summary"):"Off",
+                <Toggle label={draftLabels[key]} checked={item.enabled} change={enabled=>update({enabled})}/>)}
+              {item.enabled && <div style={{padding:"0 15px 12px"}}>
+                <Choice title={draftLabels[key]+" timing"} options={draftDelays} value={item.delay}
+                  change={delay=>update({delay})} format={n=>n===0?"Daily summary":n===5?"5 minutes (test)":n+" minutes"}/>
+              </div>}
+            </div>;
+          })}</div>
+          <small>Draft alerts follow your account time zone and daily notification limit. Draft content stays private.</small>
         </> : view==="defaults" ? <>
           <h2>Delivery & style</h2>{tone}{preview}
           <Choice title="App icon badge" options={badges} value={a.badge} change={badge=>change({badge})}/>

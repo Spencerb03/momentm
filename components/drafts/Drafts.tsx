@@ -185,3 +185,34 @@ export default function Drafts() {
     </Card>
   </>;
 }
+
+export function TodayDrafts({date}:{date:string}){
+  const {entries,store}=useDrafts();
+  const [dismissed,setDismissed]=useState("");
+  const daily=entries.filter(e=>{
+    if(!e.content || e.id==="workout:active") return false;
+    if(e.id==="journal:"+date || e.id==="checkin:"+date) return true;
+    if(e.content.category==="food") return e.content.fields.date===date;
+    if(e.content.category==="workout") return (e.content.fields as WorkoutFields).log?.w?.workout_date===date;
+    return false;
+  });
+  const signature=daily.map(e=>e.revision).sort().join(",");
+  const key="momentm.dismissedDrafts."+store?.user;
+  useEffect(()=>{
+    try{
+      const saved=localStorage.getItem(key);
+      if(saved){
+        const timer=setTimeout(()=>setDismissed(saved),0);
+        return ()=>clearTimeout(timer);
+      }
+    }catch{/* Private storage may be unavailable. */}
+  },[key]);
+  if(!daily.length || dismissed===signature) return null;
+  return <div className={styles.row}>
+    <Link className={styles.link} href="/drafts">{daily.length} unfinished {daily.length===1?"entry":"entries"} today ›</Link>
+    <button className="link-button small" onClick={()=>{
+      setDismissed(signature);
+      try{localStorage.setItem(key,signature);}catch{/* Dismiss for this visit. */}
+    }}>Dismiss</button>
+  </div>;
+}

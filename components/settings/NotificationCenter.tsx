@@ -52,7 +52,7 @@ export default function NotificationCenter(){
  <dialog ref={dialog} className="sync-sheet" aria-label="Notification center"><div className={css.bellBody}>
  <header><h2>Notifications</h2><button className="link-button" onClick={()=>dialog.current?.close()}>Close</button></header>
  <small>Last 30 days · {unread} unread</small>
- <select className="input" aria-label="Filter notifications" value={filter} onChange={e=>choose(e.target.value)}><option value="">All categories</option>{categories.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select>
+ <select className="input" aria-label="Filter notifications" value={filter} onChange={e=>choose(e.target.value)}><option value="">All categories</option><option value="drafts">Draft reminders</option>{categories.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select>
  {!!items.length&&<div className="row-actions"><button className="link-button" onClick={()=>sync("all")}>Mark all read</button><ConfirmButton small label="Clear all" question="Clear all notification history?" onConfirm={()=>sync("clear")}/></div>}
  {status&&<p role="status">{status}</p>}
  {!shown.length&&!status&&<p>No notifications here yet.</p>}
@@ -61,7 +61,7 @@ export default function NotificationCenter(){
  <strong>{i.title}</strong><span>{i.body}</span>
  {i.detail&&<p style={{whiteSpace:"pre-line"}}>{i.detail}</p>}
  <div className="row-actions">
- <button className="btn btn-small" onClick={async()=>{await sync("read_one",i.id);dialog.current?.close();if(/^\/(today|nutrition|challenge|progress|workouts|profile)(\?|$)/.test(i.path))window.location.assign(i.category==="milestones"&&i.title==="Test · Milestones"?"/progress":i.path)}}>Open</button>
+ <button className="btn btn-small" onClick={async()=>{await sync("read_one",i.id);dialog.current?.close();if(/^\/(today|nutrition|challenge|progress|workouts|profile|drafts)(\?|$)/.test(i.path))window.location.assign(i.category==="milestones"&&i.title==="Test · Milestones"?"/progress":i.path)}}>Open</button>
  <button className="link-button small" onClick={()=>sync(i.seen?"unread":"read_one",i.id)}>{i.seen?"Mark unread":"Mark read"}</button>
  <button className="link-button small" onClick={()=>sync("delete_one",i.id)}>Delete</button></div>
  {i.actionable&&<div className="row-actions"><select aria-label="Snooze duration" className="input" style={{maxWidth:115}} value={delay} onChange={e=>change(Number(e.target.value))}>{snoozes.map(n=><option key={n} value={n}>{n} min</option>)}</select>

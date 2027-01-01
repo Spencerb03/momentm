@@ -19,6 +19,7 @@ import ActiveChallengeCard from "./ActiveChallengeCard";
 import JournalCard from "./JournalCard";
 import ScheduledWorkoutsCard from "./ScheduledWorkoutsCard";
 import DayReviewCard, {YesterdayReview} from "./DayReviewCard";
+import {TodayDrafts} from "../drafts/Drafts";
 import TodayGreeting from "./TodayGreeting";
 import { listHabits } from "@/lib/data/habits";
 import { clearLog, listLogsBetween, setLogValue } from "@/lib/data/logs";
@@ -272,6 +273,7 @@ export default function TodayHabits() {
 
   return (
     <section className="stack">
+      {date===todayKey() && <TodayDrafts date={date}/>}
       {layout.showReview && date===todayKey() && <YesterdayReview date={addDays(date,-1)} onResume={()=>{
         setReviewLink(true);setDate(addDays(date,-1));
       }}/>}

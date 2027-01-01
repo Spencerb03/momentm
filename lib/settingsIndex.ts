@@ -21,7 +21,7 @@ export type SettingEntry = {
 };
 
 export const SETTINGS_INDEX: SettingEntry[] = [
-  { label: "Notification settings", tab: "notifications", target: "setting-notifications", keywords: "alerts permission push reminders test devices badges tone snooze notifications schedule" },
+  { label: "Notification settings", tab: "notifications", target: "setting-notifications", keywords: "alerts permission push reminders unfinished draft summary test devices badges tone snooze notifications schedule" },
   // Customize
   { label: "Light / dark mode", tab: "customize", target: "setting-appearance", keywords: "appearance mode system night theme" },
   { label: "Theme", tab: "customize", target: "setting-appearance", keywords: "preset cougar wsu crimson evergreen ocean sunset midnight minimal default look" },

@@ -34,7 +34,15 @@ export function timing(raw:unknown):Timing|null {
 }
 export const mealNames=["Breakfast","Lunch","Dinner","Snacks"] as const;
 export const celebrationNames=["Habits","Workout streaks","Workout records","Nutrition","Water","Challenge"] as const;
+export const draftLabels={
+  journal:"Journal entries",food:"Food logs",checkin:"End-of-day reviews",workout:"Workout logs",plan:"Workout plans",
+  recipe:"Recipes",meal:"Saved meals",habit:"Habits",challenge:"Challenges"
+} as const;
+export const draftKinds=Object.keys(draftLabels) as (keyof typeof draftLabels)[];
+export const draftDelays=[0,5,15,30,60,120,240] as const;
+type DraftChoice={enabled:boolean; delay:number};
 export type Alerts = {
+  draftTime:string; draftReminders:Record<keyof typeof draftLabels,DraftChoice>;
   expanded:boolean; waterEnd:string; waterGap:number; waterThreshold:number; mealEnabled:boolean[];
   challengeExtras:string[]; lastChance:string; lastImportant:boolean; dailyWin:boolean;
   celebrations:boolean[]; risk:string; riskImportant:boolean;
@@ -42,7 +50,7 @@ export type Alerts = {
   timerDelay:number; zone:string; late:number; overview:string; challengeWorkout:string;
   byActivity:Record<string,Timing|null>; eventTiming:Timing|null;
   setup:boolean; enabled:boolean; tone:Tone; snooze:number; badge:typeof badges[number];
-  limit:number; group:number; rules:Record<Category["id"],Rule>;
+  limit:number; group:number; rules:Record<Category["id"],Rule> & {drafts?:{enabled:boolean}};
   leads:number[]; water:typeof waterModes[number]; interval:number; habits:typeof habitModes[number]; mealLead:number;
 };
 function pick<T extends string|number>(value:unknown, options:readonly T[], fallback:T) {
@@ -66,10 +74,17 @@ export function cleanAlerts(raw:unknown): Alerts {
       active:days.map((_,i)=>typeof r?.active?.[i]==="boolean"?r.active[i]:c.id==="weight"?i===0:c.id!=="weekly"||i===6),
     };
   }
+  const draftReminders={} as Alerts["draftReminders"];
+  for(const key of draftKinds){
+    const saved=x.draftReminders?.[key];
+    draftReminders[key]={enabled:saved?.enabled===true,delay:pick(saved?.delay,draftDelays,0)};
+  }
+  if(draftKinds.some(key=>draftReminders[key].enabled)) rules.drafts={enabled:true};
   const selected=leads.filter(n=>Array.isArray(x.leads)&&x.leads.includes(n));
   const clock=(t?:string)=>t&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t)?t:"";
   const optional=(v?:string)=>v===""?"":clock(v)||"22:00";
   return {
+    draftReminders,draftTime:clock(x.draftTime)||"21:00",
     expanded:x.expanded===true,waterEnd:clock(x.waterEnd)||"22:00",waterGap:pick(x.waterGap,[0,4,5],4),waterThreshold:pick(x.waterThreshold,[5,10,15,20,25,30],10),
     mealEnabled:mealNames.map((_,i)=>typeof x.mealEnabled?.[i]==="boolean"?x.mealEnabled[i]:i<3),
     challengeExtras:Array.isArray(x.challengeExtras)?Array.from(new Set(x.challengeExtras.filter(t=>clock(t)))):[],
