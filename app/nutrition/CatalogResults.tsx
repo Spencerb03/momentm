@@ -50,17 +50,23 @@ function Group({ title, items, choose, more, expand, loading }: {
   </section>;
 }
 
-export default function CatalogResults({ query, choose }: {
+export default function CatalogResults({ query, choose, cache, remember }: {
+  cache?:import("./mealDraft").Matches;
+  remember?:(value:import("./mealDraft").Matches)=>void;
   query: string;
   choose: (option: Option) => void;
 }) {
   const [index, setIndex] = useState<ReturnType<typeof indexCatalog>>();
   const [menu, setMenu] = useState<Menu>();
-  const [brands, setBrands] = useState<Page>();
+  const [prior]=useState(()=>cache?.query===query?cache:undefined);
+  const [brands, setBrands] = useState<Page|undefined>(prior);
   const [offset, setOffset] = useState(0);
   const [failures, setFailures] = useState<string[]>([]);
-  const [limit, setLimit] = useState(12);
-  const [menuLimit, setMenuLimit] = useState(12);
+  const [limit, setLimit] = useState(prior?.limit??12);
+  const [menuLimit, setMenuLimit] = useState(prior?.menuLimit??12);
+  useEffect(()=>{
+    if(brands) remember?.({query,items:brands.items,more:brands.more,limit,menuLimit});
+  },[query,brands,limit,menuLimit,remember]);
   useEffect(() => {
     let active = true;
     catalog ??= get<CatalogFood[]>("/usda-sr-2018.json").then(indexCatalog);
@@ -77,6 +83,7 @@ export default function CatalogResults({ query, choose }: {
   }, []);
 
   useEffect(() => {
+    if(prior && !offset) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -89,7 +96,7 @@ export default function CatalogResults({ query, choose }: {
       }
     }, offset ? 0 : 300);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [query, offset]);
+  }, [query, offset,prior]);
 
   const results = useMemo(() => index ? searchCatalog(index, query) : [], [index, query]);
   const restaurants = useMemo(() => menu ? menuSearch(menu, query) : [], [menu, query]);

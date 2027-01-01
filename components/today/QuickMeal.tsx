@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import {useDrafts} from "@/components/drafts/Drafts";
+import {mealKey} from "@/app/nutrition/mealDraft";
 import Editor from "@/app/nutrition/Editor";
 import { useNutrition } from "@/components/NutritionProvider";
 import { toDateKey } from "@/lib/dates";
 import { goalOn, mealAt, totals, type Meal } from "@/lib/nutrition";
 
 export default function QuickMeal({ date }: { date: string }) {
+  const {entries:drafts}=useDrafts();
   const { foods, goals, status } = useNutrition();
   const [now, setNow] = useState(() => new Date());
   const [editing, setEditing] = useState<Meal | null>(null);
@@ -48,7 +51,7 @@ export default function QuickMeal({ date }: { date: string }) {
         </Link>
       </div>
       <button type="button" className="btn btn-primary" onClick={() => setEditing(meal)}>
-        Log food
+        {drafts.some(e=>e.id===mealKey(date,meal)&&e.content)?"Resume draft":"Log food"}
       </button>
       {!status && <p className="small">
         <strong>Today</strong> · {eaten.toLocaleString()}{target && ` / ${target.calories.toLocaleString()}`} cal

@@ -2400,14 +2400,14 @@ textarea.input {
   }
 
   .form .field-row:has(input[type="date"]) .input,
-  .form .field > .input:is([type="date"], [type="time"]) {
+  .form .field > .input:is([type="date"], [type="time"], [type="datetime-local"]) {
     min-width: 0;
     max-width: 100%;
     height: 46px;
   }
 
   /* iOS Safari gives native pickers an intrinsic width and centered text. */
-  .form .field > .input:is([type="date"], [type="time"]) {
+  .form .field > .input:is([type="date"], [type="time"], [type="datetime-local"]) {
     -webkit-appearance: none;
     appearance: none;
     text-align: left;

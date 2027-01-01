@@ -62,8 +62,8 @@ function useLog() {
     const saved = await saveFood(input, id);
     setFoods(old => id ? old.map(f => f.id === id ? saved : f) : [...old, saved]);
   }
-  async function logMeal(items: FoodInput[]) {
-    const saved = await insertMeal(items);
+  async function logMeal(items: FoodInput[], batch?:string) {
+    const saved = await insertMeal(items,batch);
     setFoods(old => [...old, ...saved]);
   }
   async function remove(id: string) {

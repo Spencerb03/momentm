@@ -1,13 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
+import type {PortionState} from "./mealDraft";
+import { useLayoutEffect, useRef, useState } from "react";
 import { extraFacts, macros, portionMultiplier, servingBasis, type Facts } from "@/lib/nutrition";
 import styles from "./nutrition.module.css";
 
 const required = [{ key: "calories", label: "Calories" }, ...macros] as const;
 const format = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
-export default function Portion({ facts, count, setCount, barcode, manual }: {
+export default function Portion({ facts, count, setCount, barcode, manual, restored, changed }: {
+  restored?:PortionState;
+  changed?:(state:PortionState)=>void;
   manual: boolean;
   facts: Partial<Facts>;
   count: string;
@@ -17,9 +20,13 @@ export default function Portion({ facts, count, setCount, barcode, manual }: {
   const labelFields = useRef<HTMLDivElement>(null);
   const [label, setLabel] = useState(facts.serving ?? "");
   const [values, setValues] = useState(facts);
-  const [editing, setEditing] = useState(!label || !facts.name || required.some(({key}) => facts[key] == null));
+  const [name,setName]=useState(facts.name??"");
+  const [editing, setEditing] = useState(restored?.editing ?? (!label || !facts.name || required.some(({key}) => facts[key] == null)));
   const basis = servingBasis(label);
-  const [size, setSize] = useState(String(basis.size));
+  const [size, setSize] = useState(restored?.size ?? String(basis.size));
+  useLayoutEffect(()=>{
+    changed?.({facts:{...values,name,serving:label},size,count,editing});
+  },[changed,values,name,label,size,count,editing]);
   const multiplier = portionMultiplier(Number(size), Number(count), basis.size);
 
   function toggleFacts() {
@@ -74,7 +81,7 @@ export default function Portion({ facts, count, setCount, barcode, manual }: {
   const complete = required.every(({key}) => values[key] != null);
   return <>
     <label className="field">Food name
-      <input className="input" name="name" placeholder="e.g. Scrambled eggs" required defaultValue={facts.name ?? ""} />
+      <input className="input" name="name" placeholder="e.g. Scrambled eggs" required value={name} onChange={e=>setName(e.target.value)} />
     </label>
     <div className={singleServing ? undefined : styles.factGrid}>
       {manual ? labelInput : !singleServing && (

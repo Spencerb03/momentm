@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import {mealUrl,type MealDraft} from "@/app/nutrition/mealDraft";
+import MoveMeal from "@/app/nutrition/MoveMeal";
 import {draftUrl,planDay,type PlanFields,type WorkoutFields} from "@/lib/workoutDrafts";
 import { journalSummary, journalUrl, legacyDraft, legacyKey } from "@/lib/journalDraft";
 import { formatLongDate, todayKey } from "@/lib/dates";
@@ -53,6 +55,17 @@ export function DraftLink() {
 }
 
 function Version({row, compare = false}: {row: Row; compare?: boolean}) {
+  if(row.content?.category==="food" && !compare){
+    const data=row.content.fields as MealDraft;
+    const names=data.items.map(i=>i.name);
+    if(data.current && data.current.index==null) names.push(data.current.state?.facts.name||"Unfinished food");
+    return <>
+      <span>{data.meal} · {formatLongDate(data.date)}</span>
+      <small className="muted">{names.join(", ")}</small>
+      <Link className="btn btn-primary" href={mealUrl(data.date,data.meal)}>Resume</Link>
+      <MoveMeal row={row}/>
+    </>;
+  }
   if (row.content && ["plan","workout"].includes(row.content.category) && !compare) {
     const fields=row.content.fields;
     const day=fields.plan?planDay((fields as PlanFields).plan):(fields as WorkoutFields).log?.w.workout_date;
@@ -121,7 +134,7 @@ export default function Drafts() {
     <Card title="Autosave by category">
       <p className="small muted">Entries save as drafts until you submit them. Draft plans stay off your synced calendar.</p>
       {Object.entries(categories).map(([id,label]) =>
-        <div key={id} className={styles.row}><span>{label}</span>{["journal","workout","plan"].includes(id) ? <strong className="small">Active</strong> : <span className="badge">Coming soon</span>}</div>)}
+        <div key={id} className={styles.row}><span>{label}</span>{["journal","workout","plan","food"].includes(id) ? <strong className="small">Active</strong> : <span className="badge">Coming soon</span>}</div>)}
     </Card>
   </>;
 }

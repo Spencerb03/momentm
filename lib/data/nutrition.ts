@@ -78,9 +78,12 @@ export async function rememberScan(barcode: string, facts: Partial<Facts>) {
   return true;
 }
 
-export async function insertMeal(items: FoodInput[]): Promise<Food[]> {
+export async function insertMeal(items: FoodInput[], batch?:string): Promise<Food[]> {
   // One insert keeps a failed relog from leaving half a meal on the dashboard.
-  const { data, error } = await db().from("food_entries").insert(items).select();
+  // Reuse the first row ID on retry. A repeated insert fails atomically.
+  const rows = batch ? items.map((item,i)=>({...item,id:i===0?batch:crypto.randomUUID()})) : items;
+  const { data, error } = await db().from("food_entries").insert(rows).select();
+  if (batch && error?.code==="23505") throw Error("This meal may already be logged. Check your food log before discarding the draft.");
   if (error) throw new Error(error.message);
   return data;
 }

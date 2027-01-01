@@ -251,6 +251,10 @@ export default function WorkoutForm({
           <button type="button" className="btn" onClick={onCancel} disabled={busy}>
             Close
           </button>
+          {timer?.end && !onDelete && <ConfirmButton label="Delete workout" danger
+            question="Delete this unfinished workout? The timer and all entered details will be lost."
+            confirmLabel="Delete workout" disabled={busy || draft.disabled}
+            onConfirm={()=>run(async()=>{await draft.discard();onCancel();})}/>}
           {onDelete && (
             <ConfirmButton
               className="push-right"

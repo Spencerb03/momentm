@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { addDays, parseDateKey, todayKey, weekRange } from "@/lib/dates";
 import { usePrefs } from "@/lib/prefsStore";
+import { useDrafts } from "@/components/drafts/Drafts";
+import {mealKey} from "./mealDraft";
 import { useNutrition } from "@/components/NutritionProvider";
 import { servingBasis, mealAt, macros, meals, totals, goalOn, extraFacts, extraTotal } from "@/lib/nutrition";
 import WaterCard from "@/components/water/WaterCard";
@@ -24,13 +26,16 @@ export default function Nutrition() {
   const initial = requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) &&
     addDays(requested, 0) === requested ? requested : today;
   const openGoals = params.get("edit") === "goals";
-  return <FoodLog key={initial + openGoals} today={today} initial={initial} openGoals={openGoals} />;
+  return <FoodLog key={initial + openGoals + (params.get("draft")??"")} today={today} initial={initial} openGoals={openGoals} />;
 }
 
 function FoodLog({ today, initial, openGoals }: { today: string; initial: string; openGoals: boolean }) {
   usePrefs();
   const [date, setDate] = useState(initial);
-  const [edit, setEdit] = useState<Edit | null>(openGoals ? "goals" : null);
+  const request=useSearchParams().get("draft");
+  const {entries:pending}=useDrafts();
+  const requestedMeal=meals.find(m=>m===request);
+  const [edit, setEdit] = useState<Edit | null>(openGoals ? "goals" : requestedMeal ? {meal:requestedMeal}:null);
   const { foods, goals, count, qualifies, streak, status, refresh } = useNutrition();
   const [mealStart, setStart] = useState<Start>();
   const selected = foods.filter(f => f.log_date === date);
@@ -55,6 +60,7 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
     {edit && <Editor start={mealStart} edit={edit} date={date} close={() => {
       setStart(undefined);
       setEdit(null);
+      if(requestedMeal) window.history.replaceState(null,"","/nutrition?date="+date);
       if (openGoals) window.history.replaceState(null, "", "/nutrition");
     }} />}
     <div className={`stack ${styles.page}`}>
@@ -140,6 +146,7 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
       </div>
       <section className={`card ${styles.log}`} aria-label="Meals" key={date}>
         {meals.map(meal => {
+          const unfinished=pending.some(e=>e.id===mealKey(date,meal) && e.content);
           const entries = selected.filter(f => f.meal === meal);
           return <div key={meal} className={styles.meal}>
             <details>
@@ -158,8 +165,8 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
                 setStart({create:entries}); setEdit({meal});
               }}>Save as meal</button>}
             </details>
-            <button type="button" aria-label={`Log food for ${meal}`} onClick={() => setEdit({ meal })}>
-              Log food
+            <button type="button" aria-label={unfinished?`Resume draft for ${meal}`:`Log food for ${meal}`} onClick={() => setEdit({ meal })}>
+              {unfinished?"Resume draft":"Log food"}
             </button>
           </div>;
         })}

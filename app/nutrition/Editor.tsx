@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import {useDrafts} from "@/components/drafts/Drafts";
+import {mealKey,useMealDraft,type Selection,type MealDraft,type Matches} from "./mealDraft";
+import MoveMeal from "./MoveMeal";
+import type {Entry} from "@/lib/drafts";
 import { useNutrition } from "@/components/NutritionProvider";
 import { listSavedFoods } from "@/lib/data/nutrition";
 import { formatDayLabel, parseDateKey } from "@/lib/dates";
@@ -11,8 +15,6 @@ import SavedMeals from "./SavedMeals";
 import ConfirmButton from "@/components/ui/ConfirmButton";
 import { mealSnapshot, type SavedMeal } from "@/lib/foodLibrary";
 import CatalogResults from "./CatalogResults";
-import type { Product } from "@/lib/productSearch";
-import { type CatalogFood } from "@/lib/foodCatalog";
 import FoodEditor, { type Edit } from "./FoodEditor";
 import styles from "./nutrition.module.css";
 
@@ -20,16 +22,24 @@ export type { Edit };
 export type Start = { template: SavedMeal } | { create: FoodInput[]; recipe?: boolean };
 type Props = { start?: Start; edit: Edit; date: string; close: () => void };
 type View = "foods" | "history" | "draft" | "saved" | "preview";
-type Selection = { product?: Product; catalog?: CatalogFood; initial?: FoodInput; index?: number; scan?: boolean };
 const calories = (value: number) => Math.round(value).toLocaleString() + " cal";
 
 export default function Editor(props: Props) {
   const { edit } = props;
+  const {entries,status}=useDrafts();
+  const saved=edit!=="goals" && !props.start?entries.find(e=>e.id===mealKey(props.date,edit.meal) && e.content):undefined;
   if (edit === "goals" || edit.food) return <FoodEditor {...props} />;
-  return <AddFood start={props.start} meal={edit.meal} date={props.date} close={props.close} />;
+  if(!props.start && !saved && status==="Checking account…") return <p role="status">Checking meal drafts…</p>;
+  return <AddFood savedRow={saved} start={props.start} meal={edit.meal} date={props.date} close={props.close} />;
 }
 
-function AddFood({ meal: originalMeal, date, close, start }: Omit<Props, "edit"> & { meal: Meal }) {
+function AddFood({ meal: originalMeal, date, close, start,savedRow }: Omit<Props, "edit"> & { meal: Meal;savedRow?:Entry }) {
+  const [opening]=useState(savedRow);
+  const restored=opening?.content?.fields as MealDraft|undefined;
+  const [batch]=useState(()=>restored?.batch??crypto.randomUUID());
+  const [current,setCurrent]=useState<Selection|null>(restored?.current??null);
+  const [matches,setMatches]=useState<Matches|undefined>(restored?.matches);
+  const [notice,setNotice]=useState(!!restored);
   const [meal,setMeal] = useState(originalMeal);
   const initial = start && "template" in start ? start.template : undefined;
   const [recipe,setRecipe] = useState(initial?.recipe ?? (start && "create" in start && start.recipe ? emptyRecipe() : null));
@@ -39,15 +49,18 @@ function AddFood({ meal: originalMeal, date, close, start }: Omit<Props, "edit">
   const [name,setName] = useState(initial?.name ?? "");
   const { foods, logMeal, status, saveTemplate, removeTemplate } = useNutrition();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [view, setView] = useState<View>(initial ? "preview" : building ? "draft" : "foods");
-  const [selection, setSelection] = useState<Selection | null>(null);
+  const [view, setView] = useState<View>(restored?.items.length?"draft":initial ? "preview" : building ? "draft" : "foods");
+  const [selection, setSelection] = useState<Selection | null>(restored?.current??null);
   const [saved, setSaved] = useState<LibraryFood[]>([]);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(restored?.query??"");
   const [category, setCategory] = useState<Meal | "All">(meal);
-  const [draft, setDraft] = useState<FoodInput[] | null>(() => initial
+  const [draft, setDraft] = useState<FoodInput[] | null>(() => restored?.items.length?restored.items:initial
     ? initial.items.map(f => copyFood(f,date,meal,f.servings))
     : start && "create" in start ? start.create.map(f => copyFood(f,date,meal,f.servings)) : null);
-  const [from, setFrom] = useState("");
+  const [from, setFrom] = useState(restored?.from??"");
+  const ordinary=!start && !building && !recipe && !template;
+  const autosave=useMealDraft(opening,{meal:originalMeal,date,items:draft??[],current,query,matches,from,batch},ordinary);
+  const move=ordinary && savedRow?<MoveMeal row={savedRow} close={close}/>:null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [libraryError, setLibraryError] = useState("");
@@ -71,7 +84,7 @@ function AddFood({ meal: originalMeal, date, close, start }: Omit<Props, "edit">
   function show(next: View) {
     setView(next);
     setError("");
-    setQuery("");
+    if(!ordinary) setQuery("");
     dialog.current?.scrollTo(0, 0);
   }
 
@@ -119,7 +132,9 @@ function AddFood({ meal: originalMeal, date, close, start }: Omit<Props, "edit">
       } else if (building) {
         await saveTemplate({ name: name.trim(), meal, items: mealSnapshot(draft), recipe }, template?.id);
       } else {
-        await logMeal(entry ? [{...entry,meal}] : draft.map(f => copyFood(f,date,meal,f.servings)));
+        if(ordinary) autosave.check();
+        await logMeal(entry ? [{...entry,meal}] : draft.map(f => copyFood(f,date,meal,f.servings)),ordinary?batch:undefined);
+        if(ordinary) autosave.clear();
         // Recency is secondary. A failed timestamp update must never prompt a second insert.
         if (template) void saveTemplate({last_used: new Date().toISOString()},template.id).catch(() => {});
       }
@@ -138,9 +153,44 @@ function AddFood({ meal: originalMeal, date, close, start }: Omit<Props, "edit">
   const search = query.trim();
   const searchDatabase = search.length >= 2 && /[a-z]/i.test(search);
 
-  if (selection) return <FoodEditor ingredient={!!recipe} product={selection.product} catalog={selection.catalog} edit={{meal}} date={date} initial={selection.initial}
+  function choose(next:Selection){
+    if(ordinary && current && !window.confirm("Replace the unfinished food? Other meal items will stay.")) return;
+    setCurrent(null);
+    setSelection(next);
+  }
+  function keep(item:FoodInput){
+    setDraft(old=>[...(old??[]),item]);
+    setCurrent(null);
+    setSelection(null);
+    show("foods");
+  }
+  if (selection) return <FoodEditor
+    restored={selection.state}
+    capture={ordinary ? state=>{
+      const valid=selection.initial || state.source || state.facts.name || state.facts.serving || state.count!=="1" ||
+        Object.values(state.facts).some(v=>typeof v==="number");
+      const next=valid ? {...selection,state,scan:false} : null;
+      if(JSON.stringify(next)!==JSON.stringify(current)) setCurrent(next);
+    }:undefined}
+    targetDate={ordinary?formatDayLabel(date):undefined} move={move}
+    dismiss={notice?()=>setNotice(false):undefined}
+    discard={ordinary && current && !autosave.blocked?()=>{
+      setCurrent(null);
+      setSelection(null);
+      setNotice(false);
+    }:undefined}
+    draftStatus={autosave.error || (notice?"Draft restored":autosave.status)}
+    blocked={ordinary && autosave.blocked}
+    exit={ordinary?close:undefined}
+    more={ordinary && selection.index==null?keep:undefined}
+    commit={ordinary && !draft?async item=>{
+      autosave.check();
+      await logMeal([item],batch);
+      autosave.clear();
+    }:undefined} ingredient={!!recipe} product={selection.product} catalog={selection.catalog} edit={{meal}} date={date} initial={selection.initial}
     scan={selection.scan} close={() => setSelection(null)}
     onDraft={draft ? item => {
+      setCurrent(null);
       setDraft(selection.index == null ? [...draft, item] :
         draft.map((old, i) => i === selection.index ? item : old));
       setSelection(null);
@@ -156,7 +206,15 @@ function AddFood({ meal: originalMeal, date, close, start }: Omit<Props, "edit">
       <h2 id="add-food-title">{view === "preview" ? name : view === "draft" && building ? (recipe ? (template ? "Edit recipe" : "Create recipe") : template ? "Edit saved meal" : "Create meal") : view === "draft" ? "Review " + meal : recipe ? "Add ingredient" : "Add to " + meal}</h2>
       <button className="btn btn-icon" aria-label="Close" disabled={busy} onClick={close}>×</button>
     </div>
-    {!draft && <div className={styles.switcher}>
+    {ordinary && (current || draft || autosave.error) && <div className={styles.row}>
+      <small role="status">{formatDayLabel(date)} · {autosave.error || (notice?"Draft restored":autosave.status)}</small>
+      {notice && <button className="link-button small" onClick={()=>setNotice(false)}>Dismiss</button>}{move}
+    </div>}
+    {ordinary && current && <div className={styles.row}>
+      <button className="link-button" onClick={()=>setSelection(current)}>Resume {current.state?.facts.name||"unfinished food"}</button>
+      <ConfirmButton small label="Discard food" question="Discard this unfinished food?" onConfirm={()=>setCurrent(null)}/>
+    </div>}
+    {!draft && !current && <div className={styles.switcher}>
       <button aria-pressed={view === "foods"} onClick={() => show("foods")}>My foods</button>
       <button aria-pressed={view === "saved"} onClick={() => show("saved")}>Saved meals</button>
       <button aria-pressed={view === "history"} onClick={() => show("history")}>Relog meal</button>
@@ -171,26 +229,26 @@ function AddFood({ meal: originalMeal, date, close, start }: Omit<Props, "edit">
     {status && <p className="small muted">{status}</p>}
     {libraryError && <p className="small error-text">{libraryError}</p>}
     {view === "foods" && <>
-      {draft && <button className="link-button" onClick={() => show("draft")}>‹ Back to {recipe ? "recipe" : "meal draft"}</button>}
+      {draft && <button className="link-button" onClick={() => show("draft")}>‹ {ordinary ? "Review "+meal+" · "+calories(totals(draft).calories) : recipe ? "Back to recipe" : "Back to meal draft"}</button>}
       <input type="search" className="input" placeholder="Search foods, brands or restaurants" aria-label="Search foods or barcode"
         value={query} onChange={e => setQuery(e.target.value)} />
       <div className={styles.actions}>
-        <button className="btn btn-primary" onClick={() => setSelection({scan:true})}>Scan barcode</button>
-        <button className="btn" onClick={() => setSelection({})}>Enter manually</button>
+        <button className="btn btn-primary" onClick={() => choose({scan:true})}>Scan barcode</button>
+        <button className="btn" onClick={() => choose({})}>Enter manually</button>
       </div>
 
       <section key={search} className={styles.foodResults} aria-label="Food results">
         {searchDatabase && results.length > 0 && <strong>My foods</strong>}
         {(results.length > 0 || !searchDatabase) && <div className={styles.results}>
           {results.map(item => <button key={item.barcode || JSON.stringify([item.name,item.serving])}
-            onClick={() => setSelection({initial:copyFood(item,date,meal)})}>
+            onClick={() => choose({initial:copyFood(item,date,meal)})}>
             <span><strong>{item.name}</strong><small>{item.serving}</small></span>
             <span>{calories(item.calories)}</span>
           </button>)}
           {!results.length && !status && !searchDatabase && <p className="muted">{query ? "No matching foods." : "Scan a barcode or log your first food to start your library."}</p>}
         </div>}
-        {searchDatabase && <CatalogResults query={search} choose={option =>
-          setSelection({ catalog: option.catalog, product: option.catalog ? undefined : option, initial: copyFood(option.food, date, meal) })
+        {searchDatabase && <CatalogResults cache={matches} remember={setMatches} query={search} choose={option =>
+          choose({ catalog: option.catalog, product: option.catalog ? undefined : option, initial: copyFood(option.food, date, meal) })
         } />}
       </section>
     </>}
@@ -220,7 +278,7 @@ function AddFood({ meal: originalMeal, date, close, start }: Omit<Props, "edit">
           {meals.map(m => <option key={m} value={m}>{m}{!building && template?.meal === m ? " (usual)" : ""}</option>)}
         </select>
       </label>}
-      {!building && !template && <p className="muted small">Copied from {from}. Saving adds these foods to {meal} on {target}.</p>}
+      {!building && !template && <p className="muted small">{from && <>Copied from {from}. </>}Saving adds these foods to {meal} on {target}.</p>}
       {template && view === "draft" && <p className="small muted">{building ? "Changes apply to future logs only." : "Changes apply only to this entry."}</p>}
       <fieldset disabled={busy} className="field stack-tight">
         {recipe && building && <RecipeFields recipe={recipe} update={setRecipe} photoBusy={setBusy}/>}
@@ -230,8 +288,8 @@ function AddFood({ meal: originalMeal, date, close, start }: Omit<Props, "edit">
           <strong>{calories(item.calories*item.servings)}</strong>
         </div>) : draft.map((item, i) => <div key={i} className={styles.draftItem}>
           <div className={styles.row}>
-            <button className="link-button" onClick={() => setSelection({initial:item, index:i})}>{item.name} · Edit</button>
-            <button className="link-button small" aria-label={"Remove " + item.name} onClick={() => setDraft(draft.filter((_, j) => j !== i))}>Remove</button>
+            <button className="link-button" onClick={() => choose({initial:item, index:i})}>{item.name} · Edit</button>
+            <button className="link-button small" aria-label={"Remove " + item.name} disabled={!!current} onClick={() => setDraft(draft.filter((_, j) => j !== i))}>Remove</button>
           </div>
           <p className="small muted">Per serving · {item.serving}</p>
           <div className={styles.row}>
@@ -259,12 +317,14 @@ function AddFood({ meal: originalMeal, date, close, start }: Omit<Props, "edit">
           <button className="btn" onClick={() => {setBuilding(true); setMeal(template.meal); show("draft");}}>{recipe ? "Edit recipe" : "Edit saved meal"}</button>
           <button className="btn" onClick={backToList}>Back to {recipes ? "recipes" : "saved meals"}</button>
         </> : <>
-          <button className="btn btn-primary" disabled={!draft.length || !!(recipe && (!(recipe.yieldCount > 0) || (recipe.grams != null && !(recipe.grams > 0)))) || (building && !name.trim()) || draft.some(f=>!(f.servings >= 0.001))}
+          <button className="btn btn-primary" disabled={(ordinary && (!!current || autosave.blocked)) || !draft.length || !!(recipe && (!(recipe.yieldCount > 0) || (recipe.grams != null && !(recipe.grams > 0)))) || (building && !name.trim()) || draft.some(f=>!(f.servings >= 0.001))}
             onClick={() => saveMeal()}>{busy ? "Saving…" : building ? (recipe ? "Save recipe" : "Save meal") : "Log meal"}</button>
+          {ordinary ? <ConfirmButton label="Discard draft" question="Discard this entire meal draft?" danger disabled={autosave.blocked}
+            onConfirm={()=>{try{autosave.clear();close();}catch(err){setError((err as Error).message);}}}/> :
           <button className="btn" onClick={() => {
             if (template || building) backToList();
             else {setDraft(null); show("history");}
-          }}>Discard draft</button>
+          }}>Discard draft</button>}
           {building && template && <ConfirmButton danger label={recipe?"Delete recipe":"Delete saved meal"} question="Delete this item? Past logs stay unchanged." onConfirm={() => saveMeal(true)} />}
         </>}
       </fieldset>

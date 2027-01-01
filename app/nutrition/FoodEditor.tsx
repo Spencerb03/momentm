@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
+import type {FoodState} from "./mealDraft";
 import { todayKey } from "@/lib/dates";
 import { useNutrition } from "@/components/NutritionProvider";
 import ConfirmButton from "@/components/ui/ConfirmButton";
@@ -15,7 +16,18 @@ import styles from "./nutrition.module.css";
 
 export type Edit = { meal: Meal; food?: Food } | "goals";
 
-export default function FoodEditor({ edit, date, close, initial, scan, onDraft, catalog, product, ingredient }: {
+export default function FoodEditor({ edit, date, close, initial, scan, onDraft, catalog, product, ingredient, restored, capture, more, commit, draftStatus, exit, blocked, targetDate, move, dismiss, discard }: {
+  dismiss?:()=>void;
+  discard?:()=>void;
+  restored?:FoodState;
+  capture?:(state:FoodState)=>void;
+  more?:(item:FoodInput)=>void;
+  commit?:(item:FoodInput)=>Promise<void>;
+  exit?:()=>void;
+  draftStatus?:string;
+  blocked?:boolean;
+  targetDate?:string;
+  move?:React.ReactNode;
   ingredient?: boolean;
   edit: Edit;
   date: string;
@@ -27,19 +39,20 @@ export default function FoodEditor({ edit, date, close, initial, scan, onDraft, 
   onDraft?: (item: FoodInput) => void;
 }) {
   const { log, remove, goals, setTarget } = useNutrition();
-  const [showBarcode, setShowBarcode] = useState(!!scan);
+  const [showBarcode, setShowBarcode] = useState(!!scan || !!restored?.code);
   const barcodeInput = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const isGoal = edit === "goals";
   const food = isGoal ? undefined : edit.food;
-  const [facts, setFacts] = useState<Partial<Facts>>(initial ?? food ?? (isGoal ? baseGoalOn(goals, todayKey()) ?? {} : {}));
-  const [code, setCode] = useState(initial?.barcode ?? food?.barcode ?? "");
-  const [matched, setMatched] = useState(initial?.barcode ?? food?.barcode ?? "");
-  const [source, setSource] = useState("");
-  const [scanning, setScanning] = useState(!!scan);
+  const [facts, setFacts] = useState<Partial<Facts>>(restored?.facts ?? initial ?? food ?? (isGoal ? baseGoalOn(goals, todayKey()) ?? {} : {}));
+  const [code, setCode] = useState(restored?.code ?? initial?.barcode ?? food?.barcode ?? "");
+  const [matched, setMatched] = useState(restored?.matched ?? initial?.barcode ?? food?.barcode ?? "");
+  const [source, setSource] = useState(restored?.source??"");
+  const [portion,setPortion]=useState(restored?.portion??"0");
+  const [scanning, setScanning] = useState(!!scan && !restored);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [quantity, setQuantity] = useState(String(initial?.servings ?? food?.servings ?? 1));
+  const [quantity, setQuantity] = useState(restored?.count ?? String(initial?.servings ?? food?.servings ?? 1));
   const [version, setVersion] = useState(0);
   useLayoutEffect(() => {
     const element = dialog.current!;
@@ -84,7 +97,7 @@ export default function FoodEditor({ edit, date, close, initial, scan, onDraft, 
     setBusy(true);
     try {
       await action();
-      close();
+      (exit??close)();
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -110,7 +123,10 @@ export default function FoodEditor({ edit, date, close, initial, scan, onDraft, 
     }));
     const item = { ...values, ...extras, ...(initial?.ingredients ? {ingredients:initial.ingredients} : {}), name, serving, meal: edit.meal, log_date: date,
       barcode: barcode || null, servings: Number(form.get("servings")) };
+    if (blocked || busy) return;
+    if (more && (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value")==="another") return more(item);
     if (onDraft) return onDraft(item);
+    if (commit) return run(()=>commit(item));
     return run(() => log(item, food?.id));
   }
 
@@ -127,8 +143,10 @@ export default function FoodEditor({ edit, date, close, initial, scan, onDraft, 
       )}
       <h2 id="editor-title">{isGoal ? "Nutrition goals" : food ? "Edit food" : ingredient ? "Recipe ingredient" :
         !initial && !source && !showBarcode ? "Enter manually" : "Add to " + edit.meal}</h2>
-      {(isGoal || food) && <button className="btn btn-icon" aria-label="Close" disabled={busy} onClick={close}>×</button>}
+      {(isGoal || food || exit) && <button className="btn btn-icon" aria-label="Close" disabled={busy} onClick={exit??close}>×</button>}
     </header>
+    {targetDate && <div className={styles.row}><small>{targetDate} · {draftStatus || "New food"}</small>
+      {dismiss && <button className="link-button small" onClick={dismiss}>Dismiss</button>}{move}</div>}
     {isGoal ? <p className="muted small">Changes apply from today onward. Earlier days keep their targets.</p> :
       !food && !initial && !source && <>
         {scanning && <Scanner close={close} onRead={lookup} manual={() => {
@@ -153,7 +171,8 @@ export default function FoodEditor({ edit, date, close, initial, scan, onDraft, 
       </p>}
       {catalog && <div className="stack-tight">
         <label className="field">USDA portion
-          <select className="input" disabled={busy} defaultValue="0" onChange={e => {
+          <select className="input" disabled={busy} value={portion} onChange={e => {
+            setPortion(e.target.value);
             setFacts(catalogFacts(catalog, Number(e.target.value)));
             setVersion(n => n + 1);
           }}>
@@ -164,13 +183,16 @@ export default function FoodEditor({ edit, date, close, initial, scan, onDraft, 
         <p className="small muted">Choosing a portion reloads the <a className="link-button" href={`https://fdc.nal.usda.gov/food-details/${catalog[0]}/nutrients`} target="_blank" rel="noreferrer">USDA nutrition facts</a>.</p>
       </div>}
       <fieldset key={version} disabled={busy || scanning} className="field stack-tight">
-        {isGoal ? <BudgetFields goal={baseGoalOn(goals,todayKey())}/> : <Portion manual={!food && !initial && !source} facts={facts} count={quantity} setCount={setQuantity} barcode={matched} />}
-        {!isGoal && <button className="btn btn-primary" type="submit">{busy ? "Working…" : ingredient ? "Update recipe draft" : onDraft ? "Update meal draft" : food ? "Save changes" : "Log food"}</button>}
+        {isGoal ? <BudgetFields goal={baseGoalOn(goals,todayKey())}/> : <Portion restored={version===0?restored:undefined} changed={capture && !busy && !scanning ?
+          state=>capture({...state,matched,source,code,portion}) : undefined} manual={!food && !initial && !source} facts={facts} count={quantity} setCount={setQuantity} barcode={matched} />}
+        {!isGoal && <button className="btn btn-primary" type="submit" disabled={blocked}>{busy ? "Working…" : ingredient ? "Update recipe draft" : onDraft ? (more?"Add & review meal":"Update meal draft") : food ? "Save changes" : "Log food"}</button>}
+        {more && <button className="btn" type="submit" value="another" disabled={blocked}>Add another</button>}
         {!food && !initial && !isGoal && !showBarcode && <button type="button" className={styles.barcodeLink}
           onClick={() => {
             setShowBarcode(true);
             requestAnimationFrame(() => barcodeInput.current?.focus());
           }}>Enter barcode number</button>}
+        {discard && <ConfirmButton label="Discard food" small question="Discard changes to this food?" confirmLabel="Discard" onConfirm={discard}/>}
         {food && <ConfirmButton label="Remove food" danger question="Remove this entry from your log?" onConfirm={() => run(() => remove(food.id))} />}
       </fieldset>
     </form>

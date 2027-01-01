@@ -48,6 +48,12 @@ export function useFormDraft(category:"workout"|"plan",title:string,fields:Recor
     done.current=true;
     if (revision.current && store.save(id,null,revision.current)) void store.sync();
   }
-  return {recordId,finish,warning,disabled:!!warning||!store,
+  async function discard() {
+    if (!store || !revision.current || !store.save(id,null,revision.current))
+      throw Error("Could not delete this draft. Review it in Drafts.");
+    done.current=true;
+    void store.sync();
+  }
+  return {recordId,finish,discard,warning,disabled:!!warning||!store,
     status:warning || (row?.content?(row.base===row.revision?"Draft saved":"Saved on device"):"")};
 }
