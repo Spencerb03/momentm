@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import {mealUrl,type RecipeDraft,type MealDraft} from "@/app/nutrition/mealDraft";
+import {mealUrl,type TemplateDraft,type MealDraft} from "@/app/nutrition/mealDraft";
 import MoveMeal from "@/app/nutrition/MoveMeal";
 import {draftUrl,planDay,type PlanFields,type WorkoutFields} from "@/lib/workoutDrafts";
 import { journalSummary, journalUrl, legacyDraft, legacyKey } from "@/lib/journalDraft";
@@ -15,7 +15,7 @@ import styles from "./drafts.module.css";
 
 type Snapshot = { store: DraftStore | null; entries: Entry[]; status: string };
 const empty: Snapshot = {store:null, entries:[], status:"Checking account…"};
-const Context = createContext<Snapshot & {discardRecipe:(row:Entry)=>boolean}>({...empty,discardRecipe:()=>false});
+const Context = createContext<Snapshot & {discardTemplate:(row:Entry)=>boolean}>({...empty,discardTemplate:()=>false});
 export const useDrafts = () => useContext(Context);
 
 export function DraftProvider({children}: {children: React.ReactNode}) {
@@ -47,15 +47,15 @@ export function DraftProvider({children}: {children: React.ReactNode}) {
     const timer=setTimeout(()=>setUndo(null),10000);
     return ()=>clearTimeout(timer);
   },[undo]);
-  function discardRecipe(row:Entry){
+  function discardTemplate(row:Entry){
     const store=active.store;
     if(!store || !store.save(row.id,null,row.revision)) return false;
     setUndo({store,row});
     return true;
   }
-  return <Context.Provider value={{...active,discardRecipe}}>{children}
+  return <Context.Provider value={{...active,discardTemplate}}>{children}
     {undo && undo.store===active.store && <div className={styles.undo} role="status">
-      Recipe draft discarded
+      {undo.row.content?.category==="meal"?"Meal":"Recipe"} draft discarded
       <button className="btn btn-small" onClick={()=>{
         if(undo.store.save(undo.row.id,undo.row.content,null)) setUndo(null);
         else window.alert("Couldn’t restore this draft. Check Drafts for changes.");
@@ -76,12 +76,12 @@ export function DraftLink() {
 }
 
 function Version({row, compare = false}: {row: Row; compare?: boolean}) {
-  if(row.content?.category==="recipe"){
-    const data=row.content.fields as RecipeDraft;
+  if(row.content?.category==="recipe" || row.content?.category==="meal"){
+    const data=row.content.fields as TemplateDraft;
     return <>
       <strong>{row.content.title}</strong>
-      <small>{new Date(row.content.updated).toLocaleString()} · {data.items.length} ingredients · {data.recipe.yieldCount} servings</small>
-      {compare?<details><summary>Review recipe</summary>
+      <small>{new Date(row.content.updated).toLocaleString()} · {data.items.length} {data.recipe?"ingredients · "+data.recipe.yieldCount+" servings":"foods"}</small>
+      {compare?<details><summary>Review draft</summary>
         <pre className={styles.fields}>{JSON.stringify(data,(key,value)=>key==="photo"?"Photo attached":value,2)}</pre>
       </details>:<Link className="btn btn-primary" href={"/nutrition?draft="+encodeURIComponent(row.id)}>Resume</Link>}
     </>;
@@ -130,7 +130,7 @@ function Version({row, compare = false}: {row: Row; compare?: boolean}) {
 }
 
 export default function Drafts() {
-  const {store,entries,status,discardRecipe} = useDrafts();
+  const {store,entries,status,discardTemplate} = useDrafts();
   const [legacy] = useState(() => {
     try {
       return Object.keys(localStorage).filter(k => /^momentm\.journalDraft\.\d{4}-\d{2}-\d{2}$/.test(k))
@@ -157,7 +157,7 @@ export default function Drafts() {
           <strong>{categories[e.content.category]}</strong>
           <Version row={e}/>
           <ConfirmButton danger small label="Discard" question="Permanently discard this draft?"
-            confirmLabel="Discard" onConfirm={() => {if(e.content?.category==="recipe") discardRecipe(e); else store?.save(e.id,null,e.revision);}}/>
+            confirmLabel="Discard" onConfirm={() => {if(e.content?.category==="recipe" || e.content?.category==="meal") discardTemplate(e); else store?.save(e.id,null,e.revision);}}/>
         </>}
       </div>)}
       <div className={styles.row}>
@@ -173,7 +173,7 @@ export default function Drafts() {
     <Card title="Autosave by category">
       <p className="small muted">Entries save as drafts until you submit them. Draft plans stay off your synced calendar.</p>
       {Object.entries(categories).map(([id,label]) =>
-        <div key={id} className={styles.row}><span>{label}</span>{["journal","workout","plan","food","recipe","checkin"].includes(id) ? <strong className="small">Active</strong> : <span className="badge">Coming soon</span>}</div>)}
+        <div key={id} className={styles.row}><span>{label}</span>{["journal","workout","plan","food","recipe","meal","checkin"].includes(id) ? <strong className="small">Active</strong> : <span className="badge">Coming soon</span>}</div>)}
     </Card>
   </>;
 }

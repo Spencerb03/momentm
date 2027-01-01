@@ -6,7 +6,7 @@ import { mealGroups, type SavedMeal } from "@/lib/foodLibrary";
 import { totals } from "@/lib/nutrition";
 import {useDrafts} from "@/components/drafts/Drafts";
 import type {Entry} from "@/lib/drafts";
-import type {RecipeDraft} from "./mealDraft";
+import type {TemplateDraft} from "./mealDraft";
 import ConfirmButton from "@/components/ui/ConfirmButton";
 import styles from "./nutrition.module.css";
 
@@ -17,8 +17,8 @@ export default function SavedMeals({ choose, create, recipes = false, resume }: 
   create: () => void;
 }) {
   const { templates: all, mealStatus, saveTemplate } = useNutrition();
-  const {entries,discardRecipe}=useDrafts();
-  const drafts=entries.filter(row=>row.content?.category==="recipe");
+  const {entries,discardTemplate}=useDrafts();
+  const drafts=entries.filter(row=>row.content?.category===(recipes?"recipe":"meal"));
   const [query,setQuery] = useState("");
   const templates = all.filter(m => !!m.recipe === recipes);
   const matches = templates.filter(m => [m.name,...m.items.map(f => f.name)].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
@@ -32,19 +32,19 @@ export default function SavedMeals({ choose, create, recipes = false, resume }: 
     finally { setBusy(false); }
   }
   return <div className="stack-tight">
-    {recipes && resume && drafts.length>0 && <details open>
-      <summary className={styles.mealDivider}>Unfinished recipes ({drafts.length})</summary>
+    {resume && drafts.length>0 && <details open>
+      <summary className={styles.mealDivider}>Unfinished {recipes?"recipes":"saved meals"} ({drafts.length})</summary>
       {drafts.map(row=>{
-        const data=row.content!.fields as RecipeDraft;
+        const data=row.content!.fields as TemplateDraft;
         const count=data.items.length;
         return <div key={row.id} className={styles.recipeDraft}>
           <button disabled={!!row.conflict} onClick={()=>resume(row)}>
             <strong>{row.content!.title}</strong>
-            <small>{data.templateId?"Editing · ":""}{count} ingredient{count===1?"":"s"}{data.current?" · Ingredient in progress":""}</small>
+            <small>{data.templateId?"Editing · ":""}{count} {recipes?"ingredient":"food"}{count===1?"":"s"}{data.current?(recipes?" · Ingredient in progress":" · Food in progress"):""}</small>
             <small>{new Date(row.content!.updated).toLocaleString()}{row.conflict?" · Resolve in Drafts":row.base!==row.revision?" · Pending sync":""}</small>
           </button>
           {!row.conflict && <ConfirmButton small danger label="Discard" question="Discard draft?"
-            onConfirm={()=>{discardRecipe(row);}}/>}
+            onConfirm={()=>{discardTemplate(row);}}/>}
         </div>;
       })}
     </details>}

@@ -10,6 +10,7 @@ import { useNutrition } from "@/components/NutritionProvider";
 import { servingBasis, mealAt, macros, meals, totals, goalOn, extraFacts, extraTotal } from "@/lib/nutrition";
 import WaterCard from "@/components/water/WaterCard";
 import WeeklyChart, { CalendarPicker } from "./WeeklyChart";
+import RecipeImport from "./RecipeImport";
 import SavedMeals from "./SavedMeals";
 
 import Card from "@/components/Card";
@@ -38,9 +39,9 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
   const [edit, setEdit] = useState<Edit | null>(openGoals ? "goals" : requestedMeal ? {meal:requestedMeal}:null);
   const { foods, goals, count, qualifies, streak, status, refresh } = useNutrition();
   const [mealStart, setStart] = useState<Start>();
-  const requestedRecipe=pending.find(e=>e.id===request && e.content?.category==="recipe" && !e.conflict);
+  const requestedTemplate=pending.find(e=>e.id===request && (e.content?.category==="recipe" || e.content?.category==="meal") && !e.conflict);
   const [dismissed,setDismissed]=useState(false);
-  const resume=!dismissed && requestedRecipe;
+  const resume=!dismissed && requestedTemplate;
   const selected = foods.filter(f => f.log_date === date);
   const sum = totals(selected);
   const eaten = sum.calories;
@@ -181,11 +182,16 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
       <WaterCard date={date} select={setDate}/>
       <WeeklyChart date={date} select={setDate}/>
       <Card title="Recipes">
+        <RecipeImport open={imported=>{
+          const meal=mealAt(new Date());
+          setStart({recipe:true,imported,create:[{...imported.facts,barcode:null,meal,log_date:date,servings:imported.recipe.yieldCount}]});
+          setEdit({meal});
+        }}/>
         <SavedMeals recipes resume={resume=>{setStart({resume});setEdit({meal:mealAt(new Date())});}} choose={template => {setStart({template}); setEdit({meal:template.meal});}}
           create={() => {setStart({create:[],recipe:true}); setEdit({meal:mealAt(new Date())});}} />
       </Card>
       <Card title="Saved meals">
-        <SavedMeals choose={template => {setStart({template}); setEdit({meal:template.meal});}}
+        <SavedMeals resume={resume=>{setStart({resume});setEdit({meal:mealAt(new Date())});}} choose={template => {setStart({template}); setEdit({meal:template.meal});}}
           create={() => {setStart({create:[]}); setEdit({meal:mealAt(new Date())});}} />
       </Card>
     </div>

@@ -20,12 +20,12 @@ export function useMealDraft(saved:Entry|undefined,fields:MealDraft,enabled:bool
   return useNutritionDraft(saved,fields,enabled,mealKey(fields.date,fields.meal),"food",fields.meal,!!(fields.current || fields.items.length));
 }
 
-export type RecipeDraft=MealDraft & {
-  recipe:Recipe;name:string;templateId?:string;view:"foods"|"draft";inIngredient:boolean;
+export type TemplateDraft=MealDraft & {
+  recipe:Recipe|null;name:string;templateId?:string;view:"foods"|"draft";inIngredient:boolean;
 };
 
-export function useNutritionDraft(saved:Entry|undefined,fields:MealDraft | RecipeDraft,enabled:boolean,
-  id:string,category:"recipe"|"food",title:string,hasContent:boolean) {
+export function useNutritionDraft(saved:Entry|undefined,fields:MealDraft | TemplateDraft,enabled:boolean,
+  id:string,category:"recipe"|"meal"|"food",title:string,hasContent:boolean) {
   const {store,entries}=useDrafts();
   const row=entries.find(e=>e.id===id);
   const [{revision,error},acknowledge]=useReducer(
