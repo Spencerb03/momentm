@@ -12,20 +12,31 @@ export default function NotificationCenter(){
  const [status,report]=useState("");
  const [filter,choose]=useState("");
  const [delay,change]=useState(usePrefs().notifications?.snooze??15);
- const generation=useRef(0);
+ const queue=useRef(Promise.resolve());
  const sync=useCallback(async(cmd="list",key="",minutes=0)=>{
- const seq=++generation.current;
+ const run=queue.current.then(async()=>{
  try{
  const {entries,badge}=await inbox(cmd,key,minutes);
- if(seq!==generation.current)return;
+ if(["read_one","unread","delete_one"].includes(cmd)){
+   const row=entries.find(entry=>entry.id===key);
+   if(cmd==="delete_one"?!!row:row && row.seen!==(cmd==="read_one")){
+     report("This inbox needs the individual notification update.");return;
+   }
+ }
  set(entries);report(cmd==="snooze"?"Snoozed for "+minutes+" minutes.":"");
  if(navigator.setAppBadge)void (badge?navigator.setAppBadge(badge):navigator.clearAppBadge()).catch(()=>{});
- }catch{if(seq===generation.current)report("Couldn’t update notifications. Check your connection and try again.");}
+ }catch{report("Couldn’t update notifications. Check your connection and try again.");}
+ });
+ queue.current=run;
+ return run;
  },[]);
  useEffect(()=>{
  const q=new URLSearchParams(location.search), id=q.get("notice");
  const refresh=()=>{if(!document.hidden)void sync()};
- const timer=window.setTimeout(()=>{if(id&&/^[0-9a-f-]{36}$/.test(id)){void sync("read",id);if(q.has("inbox"))dialog.current?.showModal()}
+ const timer=window.setTimeout(()=>{if(id&&/^[0-9a-f-]{36}$/.test(id)){if(q.has("inbox")){void sync();dialog.current?.showModal();}
+ else void sync("read_one",id);
+ q.delete("notice");q.delete("inbox");
+ window.history.replaceState(window.history.state,"",location.pathname+(q.size?"?"+q:"")+location.hash);}
  else refresh();},0);
  document.addEventListener("visibilitychange",refresh);
  const onPush=(event:MessageEvent)=>{if(event.data==="momentm:notice")refresh()};navigator.serviceWorker?.addEventListener("message",onPush);
@@ -50,9 +61,9 @@ export default function NotificationCenter(){
  <strong>{i.title}</strong><span>{i.body}</span>
  {i.detail&&<p style={{whiteSpace:"pre-line"}}>{i.detail}</p>}
  <div className="row-actions">
- <button className="btn btn-small" onClick={async()=>{await sync("read",i.id);dialog.current?.close();if(/^\/(today|nutrition|challenge|progress|workouts|profile)(\?|$)/.test(i.path))window.location.assign(i.category==="milestones"&&i.title==="Test · Milestones"?"/progress":i.path)}}>Open</button>
- {!i.seen&&<button className="link-button small" onClick={()=>sync("read",i.id)}>Mark read</button>}
- <button className="link-button small" onClick={()=>sync("delete",i.id)}>Delete</button></div>
+ <button className="btn btn-small" onClick={async()=>{await sync("read_one",i.id);dialog.current?.close();if(/^\/(today|nutrition|challenge|progress|workouts|profile)(\?|$)/.test(i.path))window.location.assign(i.category==="milestones"&&i.title==="Test · Milestones"?"/progress":i.path)}}>Open</button>
+ <button className="link-button small" onClick={()=>sync(i.seen?"unread":"read_one",i.id)}>{i.seen?"Mark unread":"Mark read"}</button>
+ <button className="link-button small" onClick={()=>sync("delete_one",i.id)}>Delete</button></div>
  {i.actionable&&<div className="row-actions"><select aria-label="Snooze duration" className="input" style={{maxWidth:115}} value={delay} onChange={e=>change(Number(e.target.value))}>{snoozes.map(n=><option key={n} value={n}>{n} min</option>)}</select>
  <button className="btn btn-small" onClick={()=>sync("snooze",i.id,delay)}>Snooze</button></div>}
  </article>)}

@@ -111,8 +111,9 @@ begin
  on conflict(owner,slot) do update set due=excluded.due where momentm_push.inbox.sent is null;
  if not found then raise exception 'Already snoozed'; end if;
  update momentm_push.inbox set seen=true where owner=u and id=item::uuid;
- elsif cmd in ('read','delete') then
- update momentm_push.inbox set seen=true,hidden=hidden or cmd='delete' where owner=u and (id=item::uuid or bundle=item::uuid);
+ elsif cmd in ('read','read_one','unread','delete','delete_one') then
+ update momentm_push.inbox set seen=(cmd<>'unread'),hidden=(cmd in ('delete','delete_one'))
+ where owner=u and id=item::uuid and sent is not null and not hidden;
  elsif cmd in ('all','clear') then
  update momentm_push.inbox set seen=true,hidden=hidden or cmd='clear' where owner=u and sent is not null;
  end if;
