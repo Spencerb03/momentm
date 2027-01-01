@@ -1,4 +1,5 @@
 "use client";
+import {HealthDetails} from "./PushHealth";
 
 import { useEffect, useState } from "react";
 import PushTest from "./PushTest";
@@ -49,6 +50,7 @@ export default function DeviceSettings({pushTest}: {pushTest:boolean}) {
 
   return <Card title="Notifications on this device">
     <div className="stack">
+      {pushTest && <HealthDetails/>}
       {pushTest && <PushTest allowed={state === "granted"} />}
       <h3>Local test</h3>
       <p>Show one alert immediately on this device. No scheduled reminders will be enabled.</p>

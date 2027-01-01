@@ -21,6 +21,7 @@ export type LandingPage =
 
 export type LayoutSettings = {
   sections: { id: SectionId; visible: boolean }[];
+  reviewTime: string;
   showReview: boolean; // end-of-day review button (top of Today)
   habitOrder: string[]; // habit ids
   density: Density;
@@ -49,6 +50,7 @@ export const LANDING_PAGES: { value: LandingPage; label: string }[] = [
 
 export const DEFAULT_LAYOUT: LayoutSettings = {
   sections: SECTIONS.map((s) => ({ id: s.id, visible: true })),
+  reviewTime: "21:00",
   showReview: true,
   habitOrder: [],
   density: "comfortable",
@@ -81,6 +83,7 @@ export function cleanLayout(raw: unknown): LayoutSettings {
 
   return {
     sections,
+    reviewTime: typeof x.reviewTime==="string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(x.reviewTime) ? x.reviewTime : "21:00",
     showReview: x.showReview !== false,
     habitOrder: Array.isArray(x.habitOrder)
       ? [

@@ -148,6 +148,12 @@ export default function LayoutSettings() {
           </ul>
         </fieldset>
 
+        {draft.showReview && <div className="form"><label className="field">
+          Highlight unfinished review after
+          <input type="time" className="input" value={draft.reviewTime}
+            onChange={e=>update({reviewTime:e.target.value||"21:00"})}/>
+          <small className="muted">Available all day. Notification times are set separately.</small>
+        </label></div>}
         <fieldset className="field">
           <legend>Habit order</legend>
           {habits === null ? (

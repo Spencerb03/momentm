@@ -1,4 +1,5 @@
 "use client";
+import {HealthDetails} from "./PushHealth";
 
 import {useEffect, useRef, useState, type ReactNode} from "react";
 import {useProfile} from "../ProfileProvider";
@@ -208,6 +209,7 @@ export default function NotificationSettings({active,pushTest}:{active:boolean;p
         {view==="home" ? <>
           <div className={css.group}>
             {row("Allow reminders",a.enabled?count+" of 10 selected":"Paused · choices kept",<Toggle label="Allow reminders" checked={a.enabled} change={enabled=>change({enabled})}/>)}
+            {pushTest && <HealthDetails compact/>}
             {link("Manage devices","Registration and test alerts","devices")}
           </div>
           <div className={css.intro}>

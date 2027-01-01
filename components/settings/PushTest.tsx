@@ -6,26 +6,15 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { devices, deviceKey, removeDevice, sameKey, type DeviceList } from "@/lib/pushDevices";
 import ConfirmButton from "../ui/ConfirmButton";
 
-function handlesPush(worker: ServiceWorker) {
-  return new Promise<boolean>(resolve => {
-    const channel = new MessageChannel();
-    function finish(ok:boolean) {
-      clearTimeout(timer);
-      channel.port1.close();
-      resolve(ok);
-    }
-    const timer = setTimeout(()=>finish(false),3000);
-    channel.port1.onmessage = event=>finish(event.data === "ready");
-    worker.postMessage("momentm:push-ready",[channel.port2]);
-  });
-}
-
+import {handlesPush} from "@/lib/pushWorker";
+import {usePushHealth} from "./PushHealth";
 const labels = {
   queued:"Scheduled", sending:"Sending", accepted:"Accepted by Apple",
   failed:"Delivery failed", expired:"Test expired",
 };
 
 export default function PushTest({allowed}:{allowed:boolean}) {
+  const {health,busy:checking}=usePushHealth();
   const {session} = useAuth();
   const token=session!.access_token;
   const user=session!.user.id;
@@ -66,7 +55,7 @@ export default function PushTest({allowed}:{allowed:boolean}) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange",refresh);
     };
-  },[token,user,busy,allowed,pending,revision]);
+  },[token,user,busy,allowed,pending,revision,health]);
 
   async function act(task:()=>Promise<void>) {
     setBusy(true);
@@ -98,10 +87,11 @@ export default function PushTest({allowed}:{allowed:boolean}) {
     const result=await devices(token,"register",{subscription,publicKey:data!.publicKey});
     if(!result.registered) throw Error("Registration failed. Try again.");
     localStorage.setItem(deviceKey(user),result.registered);
+    window.dispatchEvent(new Event("momentm:devices"));
     setCurrent(result.registered);
     setReady(undefined);
     setData(result);
-    setMessage("Registered. No recurring reminders are enabled.");
+    setMessage("Registered. Your reminder preferences are unchanged.");
   }
 
   async function test() {
@@ -113,7 +103,7 @@ export default function PushTest({allowed}:{allowed:boolean}) {
   return <div className="stack">
     <h3>Background notifications</h3>
     <p>Register this iPhone to receive alerts while MOMENTM is closed. Removing a device cancels its queued tests.</p>
-    {allowed && data?.publicKey && <button className="btn btn-primary" disabled={busy || !!data.devices.find(d=>d.id===current && (d.status==="queued" || d.status==="sending"))}
+    {allowed && data?.publicKey && <button className="btn btn-primary" disabled={checking || busy || !!data.devices.find(d=>d.id===current && (d.status==="queued" || d.status==="sending"))}
       onClick={()=>act(current ? test : ready ? register : prepare)}>
       {busy ? "Please wait…" : current ? "Send push in 30 seconds" : ready ? "Register this iPhone" : "Prepare iPhone"}
     </button>}
@@ -124,10 +114,11 @@ export default function PushTest({allowed}:{allowed:boolean}) {
       <strong>{d.id===current ? "This iPhone" : d.label} · {d.id.slice(0,6)}</strong>
       <p className="muted small">Added {new Date(d.enrolled).toLocaleString()}</p>
       {d.status && <p>Last delivery · {labels[d.status]}</p>}
-      <ConfirmButton small disabled={busy} label="Remove device" question="Stop notifications for this device?" confirmLabel="Remove"
+      <ConfirmButton small disabled={busy||checking} label="Remove device" question="Stop notifications for this device?" confirmLabel="Remove"
         onConfirm={()=>act(async()=>{
           setData(await removeDevice(token,user,d.id));
           if(d.id===current) {setCurrent("");setReady(undefined);}
+          window.dispatchEvent(new Event("momentm:devices"));
           setMessage("Device removed.");
         })}/>
     </div>)}

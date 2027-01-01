@@ -1,6 +1,7 @@
 "use client";
 import { DraftProvider } from "./drafts/Drafts";
 import {ActiveBanner} from "./workouts/LiveWorkout";
+import {PushHealthProvider} from "./settings/PushHealth";
 import BrandMark from "@/components/BrandMark";
 // The frame around every page: top header (brand + profile button),
 // main navigation (sidebar on desktop, tab bar on mobile; which side/edge is a
@@ -64,7 +65,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <MainNav collapsed={collapsed} onToggle={toggle} />
 
         <main className="app-content">
-          <DraftProvider><ActiveBanner floating/><NutritionProvider>{children}</NutritionProvider></DraftProvider>
+          <PushHealthProvider><DraftProvider><ActiveBanner floating/><NutritionProvider>{children}</NutritionProvider></DraftProvider></PushHealthProvider>
         </main>
       </div>
     </ProfileProvider>

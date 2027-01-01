@@ -18,7 +18,7 @@ import HabitLogRow from "./HabitLogRow";
 import ActiveChallengeCard from "./ActiveChallengeCard";
 import JournalCard from "./JournalCard";
 import ScheduledWorkoutsCard from "./ScheduledWorkoutsCard";
-import DayReviewCard from "./DayReviewCard";
+import DayReviewCard, {YesterdayReview} from "./DayReviewCard";
 import TodayGreeting from "./TodayGreeting";
 import { listHabits } from "@/lib/data/habits";
 import { clearLog, listLogsBetween, setLogValue } from "@/lib/data/logs";
@@ -50,47 +50,50 @@ export default function TodayHabits() {
       : todayKey();
   });
   const [journalLink, setJournalLink] = useState(() => typeof window !== "undefined" && location.hash === "#journal");
-  const [reviewLink]=useState(()=>typeof window!=="undefined"&&new URLSearchParams(window.location.search).has("review"));
+  const [reviewLink,setReviewLink]=useState(()=>typeof window!=="undefined"&&new URLSearchParams(window.location.search).has("review"));
   const [focus]=useState(()=>typeof window==="undefined"?"":new URLSearchParams(window.location.search).get("reminders")??"");
   const [habits, setHabits] = useState<Habit[] | null>(null);
   const user = useAuth().session!.user.id;
   const [loadedWeek,setLoadedWeek] = useState("");
   const [revision,setRevision] = useState(0);
-  useEffect(()=>{
-    const refresh=()=>setRevision(n=>n+1);
-    window.addEventListener("momentm:refresh",refresh);
-    return ()=>window.removeEventListener("momentm:refresh",refresh);
-  },[]);
+  const [refreshed,setRefreshed]=useState(-1);
+  const [logsRevision,setLogsRevision]=useState(-1);
   const [logs, setLogs] = useState<HabitLog[]>([]);
   const [error, setError] = useState("");
   const [challenge, setChallenge] = useState<ActiveChallenge | null>(null);
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [challengeMsg, setChallengeMsg] = useState("");
+  useEffect(()=>{
+    const refresh=()=>setRevision(n=>n+1);
+    const reviewRefresh=()=>{
+      if(navigator.onLine && !pending(user).length){
+        setError("");setChallengeMsg("");refresh();
+      }
+    };
+    window.addEventListener("momentm:refresh",refresh);
+    window.addEventListener("momentm:review-refresh",reviewRefresh);
+    return ()=>{
+      window.removeEventListener("momentm:refresh",refresh);
+      window.removeEventListener("momentm:review-refresh",reviewRefresh);
+    };
+  },[user]);
   // Settings → Dashboard & layout: section order/visibility, habit order.
   const layout = useLayout();
 
   const week = useMemo(() => weekRange(date), [date]);
 
-  // Habits load once.
-  useEffect(() => {
-    listHabits()
-      .then(setHabits)
-      .catch((err: Error) => setError(friendlyError(err)));
-  }, []);
-
-  // Workouts count toward habits that opt in (calculated live).
-  useEffect(() => {
-    listWorkouts()
-      .then(setWorkouts)
-      .catch((err: Error) => setError(friendlyError(err)));
-  }, []);
-
-  // The running challenge (if any): its goals replace linked habits' goals.
-  useEffect(() => {
-    loadActiveChallenge()
-      .then(setChallenge)
-      .catch((err: Error) => setChallengeMsg(challengeError(err)));
-  }, []);
+  // Reload the sources behind review scores together, including after resuming.
+  useEffect(()=>{
+    let live=true;
+    Promise.allSettled([listHabits(),listWorkouts(),loadActiveChallenge()] as const).then(([h,w,c])=>{
+      if(!live)return;
+      if(h.status==="fulfilled")setHabits(h.value);else setError(friendlyError(h.reason));
+      if(w.status==="fulfilled")setWorkouts(w.value);else setError(friendlyError(w.reason));
+      if(c.status==="fulfilled")setChallenge(c.value);else setChallengeMsg(challengeError(c.reason));
+      setRefreshed(revision);
+    });
+    return ()=>{live=false;};
+  },[revision]);
 
   // Logs reload whenever the selected week changes.
   useEffect(() => {
@@ -100,6 +103,7 @@ export default function TodayHabits() {
         if(cancelled) return;
         setLogs(rows);
         setLoadedWeek(week.start);
+        setLogsRevision(revision);
       })
       .catch((err: Error) => !cancelled && setError(friendlyError(err)));
     return () => {
@@ -268,12 +272,15 @@ export default function TodayHabits() {
 
   return (
     <section className="stack">
+      {layout.showReview && date===todayKey() && <YesterdayReview date={addDays(date,-1)} onResume={()=>{
+        setReviewLink(true);setDate(addDays(date,-1));
+      }}/>}
       {focus&&focused.length>0&&<Card title="Habit reminders">{renderRows(focused)}{focused.every(isDone)&&<p>All caught up!</p>}</Card>}
       {/* Top row: greeting + day picker, with the end-of-day review beside them. */}
       <div className="today-top">
         <div className="today-top-left">
           <TodayGreeting />
-          <DateSwitcher date={date} onChange={setDate} />
+          <DateSwitcher date={date} onChange={day=>{setReviewLink(false);setDate(day);}} />
         </div>
         {habits !== null && (layout.showReview||reviewLink) && (
           <DayReviewCard
@@ -285,7 +292,16 @@ export default function TodayHabits() {
             credit={credit}
             challenge={challenge}
             workouts={workouts}
-            onLogZero={(habitId) => change(habitId, 0)}
+            sourceError={error||challengeMsg}
+            ready={loadedWeek===week.start && refreshed===revision && logsRevision===revision}
+            waterId={water?.id}
+            autoOpen={reviewLink}
+            onClose={()=>setReviewLink(false)}
+            onJournal={()=>{
+              setJournalLink(true);
+              requestAnimationFrame(()=>document.getElementById("journal")?.scrollIntoView());
+            }}
+            onChange={change}
           />
         )}
       </div>

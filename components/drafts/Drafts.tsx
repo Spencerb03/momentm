@@ -55,6 +55,14 @@ export function DraftLink() {
 }
 
 function Version({row, compare = false}: {row: Row; compare?: boolean}) {
+  if(row.content?.category==="checkin" && !compare){
+    const date=row.id.slice("checkin:".length);
+    return <>
+      <strong>{formatLongDate(date)}</strong>
+      <small className="muted">Last reviewed {new Date(row.content.updated).toLocaleString()}</small>
+      <Link className="btn btn-primary" href={`/today?date=${date}&review=1`}>Resume review</Link>
+    </>;
+  }
   if(row.content?.category==="food" && !compare){
     const data=row.content.fields as MealDraft;
     const names=data.items.map(i=>i.name);
@@ -134,7 +142,7 @@ export default function Drafts() {
     <Card title="Autosave by category">
       <p className="small muted">Entries save as drafts until you submit them. Draft plans stay off your synced calendar.</p>
       {Object.entries(categories).map(([id,label]) =>
-        <div key={id} className={styles.row}><span>{label}</span>{["journal","workout","plan","food"].includes(id) ? <strong className="small">Active</strong> : <span className="badge">Coming soon</span>}</div>)}
+        <div key={id} className={styles.row}><span>{label}</span>{["journal","workout","plan","food","checkin"].includes(id) ? <strong className="small">Active</strong> : <span className="badge">Coming soon</span>}</div>)}
     </Card>
   </>;
 }

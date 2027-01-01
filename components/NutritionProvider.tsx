@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useCallback, createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { addDays, todayKey } from "@/lib/dates";
 import type { SavedMeal } from "@/lib/foodLibrary";
 import { fetchMeals, writeMeal, deleteMeal, insertMeal, loadNutrition, saveFood, saveGoal, deleteFood } from "@/lib/data/nutrition";
@@ -74,10 +74,10 @@ function useLog() {
     await saveGoal(target);
     setGoals(old => [...old.filter(g => g.effective_date !== target.effective_date), target]);
   }
-  function refresh() {
+  const refresh=useCallback(()=>{
     setStatus("Loading nutrition…");
     setRevision(n => n + 1);
-  }
+  },[]);
   return { templates, mealStatus, saveTemplate, removeTemplate, foods, goals, count, qualifies, streak, log, logMeal, remove, setTarget, status, refresh };
 }
 

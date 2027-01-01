@@ -1,5 +1,5 @@
 // End-of-day review rules (pure functions).
-// - Shown for today from 6 PM; past days can be reviewed any time.
+// - Available all day. The highlight follows the local dashboard setting.
 // - Summarizes daily habits: met, unfinished, and "at most" habits with no
 //   entry (one tap confirms "stayed within limit" by logging 0).
 
@@ -8,11 +8,8 @@ import { habitProgress, type ProgressStatus } from "./progress";
 import { combinedValue, type Credit } from "./workoutCredit";
 import type { Habit, HabitLog } from "./types";
 
-export const REVIEW_HOUR = 18; // 6 PM
-
-/** Whether the review card appears for `date` at the given hour. */
-export function reviewVisible(date: string, today: string, hour: number): boolean {
-  return date < today || (date === today && hour >= REVIEW_HOUR);
+export function reviewHighlight(date:string,today:string,clock:string,threshold="21:00") {
+  return date===today && clock>=threshold;
 }
 
 export type HabitReview = {

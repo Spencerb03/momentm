@@ -29,6 +29,7 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { label: "Secondary color", tab: "customize", target: "setting-appearance", keywords: "progress bars badges highlights colour" },
   { label: "Background and card colors", tab: "customize", target: "setting-appearance", keywords: "advanced surface colour" },
   { label: "Save a custom theme", tab: "customize", target: "setting-appearance", keywords: "my theme saved colors" },
+  { label: "End-of-day review", tab:"customize", target:"setting-layout", keywords:"evening highlight time check-in dashboard" },
   { label: "Today page sections", tab: "customize", target: "setting-layout", keywords: "dashboard layout show hide order cards" },
   { label: "Habit order", tab: "customize", target: "setting-layout", keywords: "sort arrange dashboard" },
   { label: "Compact layout", tab: "customize", target: "setting-layout", keywords: "density spacing comfortable" },
