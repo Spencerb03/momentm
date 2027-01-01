@@ -308,3 +308,27 @@
 .week button[aria-pressed="false"]:has(i[data-logged="false"]) b { color:var(--muted); }
 .calendar > .row {gap:4px}
 .calendar > .row > strong {text-align:center}
+
+.recipeDraft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+.recipeDraft > button {
+  flex: 1 1 10rem;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 4px 0;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.recipeDraft small { color: var(--color-text-muted); }

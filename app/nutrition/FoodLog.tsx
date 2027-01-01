@@ -38,6 +38,9 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
   const [edit, setEdit] = useState<Edit | null>(openGoals ? "goals" : requestedMeal ? {meal:requestedMeal}:null);
   const { foods, goals, count, qualifies, streak, status, refresh } = useNutrition();
   const [mealStart, setStart] = useState<Start>();
+  const requestedRecipe=pending.find(e=>e.id===request && e.content?.category==="recipe" && !e.conflict);
+  const [dismissed,setDismissed]=useState(false);
+  const resume=!dismissed && requestedRecipe;
   const selected = foods.filter(f => f.log_date === date);
   const sum = totals(selected);
   const eaten = sum.calories;
@@ -57,10 +60,11 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
 
   return (
     <>
-    {edit && <Editor start={mealStart} edit={edit} date={date} close={() => {
+    {(edit || resume) && <Editor start={resume?{resume}:mealStart} edit={edit??{meal:mealAt(new Date())}} date={date} close={() => {
+      setDismissed(true);
       setStart(undefined);
       setEdit(null);
-      if(requestedMeal) window.history.replaceState(null,"","/nutrition?date="+date);
+      if(requestedMeal || resume) window.history.replaceState(null,"","/nutrition?date="+date);
       if (openGoals) window.history.replaceState(null, "", "/nutrition");
     }} />}
     <div className={`stack ${styles.page}`}>
@@ -177,7 +181,7 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
       <WaterCard date={date} select={setDate}/>
       <WeeklyChart date={date} select={setDate}/>
       <Card title="Recipes">
-        <SavedMeals recipes choose={template => {setStart({template}); setEdit({meal:template.meal});}}
+        <SavedMeals recipes resume={resume=>{setStart({resume});setEdit({meal:mealAt(new Date())});}} choose={template => {setStart({template}); setEdit({meal:template.meal});}}
           create={() => {setStart({create:[],recipe:true}); setEdit({meal:mealAt(new Date())});}} />
       </Card>
       <Card title="Saved meals">

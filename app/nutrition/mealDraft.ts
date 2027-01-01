@@ -1,7 +1,7 @@
 import {useLayoutEffect,useRef,useReducer} from "react";
 import {useDrafts} from "@/components/drafts/Drafts";
 import type {Entry} from "@/lib/drafts";
-import type {Facts,FoodInput,Meal} from "@/lib/nutrition";
+import type {Facts,FoodInput,Meal,Recipe} from "@/lib/nutrition";
 import type {CatalogFood} from "@/lib/foodCatalog";
 import type {Product} from "@/lib/productSearch";
 
@@ -17,28 +17,36 @@ export const mealKey=(date:string,meal:Meal)=>"food:"+date+":"+meal;
 export const mealUrl=(date:string,meal:Meal)=>"/nutrition?date="+date+"&draft="+meal;
 
 export function useMealDraft(saved:Entry|undefined,fields:MealDraft,enabled:boolean) {
+  return useNutritionDraft(saved,fields,enabled,mealKey(fields.date,fields.meal),"food",fields.meal,!!(fields.current || fields.items.length));
+}
+
+export type RecipeDraft=MealDraft & {
+  recipe:Recipe;name:string;templateId?:string;view:"foods"|"draft";inIngredient:boolean;
+};
+
+export function useNutritionDraft(saved:Entry|undefined,fields:MealDraft | RecipeDraft,enabled:boolean,
+  id:string,category:"recipe"|"food",title:string,hasContent:boolean) {
   const {store,entries}=useDrafts();
-  const id=mealKey(fields.date,fields.meal);
   const row=entries.find(e=>e.id===id);
   const [{revision,error},acknowledge]=useReducer(
     (_:{revision:string|null;error:string},next:{revision:string|null;error:string})=>next,
     {revision:saved?.revision??null,error:""}
   );
   const done=useRef(false);
-  const hasContent=!!(fields.current || fields.items.length);
+
   const json=enabled && hasContent ? JSON.stringify(fields) : "";
   const last=useRef(saved?.content?JSON.stringify(saved.content.fields):"");
   const blocked=enabled && (!!row?.conflict || (row?.content?row.revision:null)!==revision);
   useLayoutEffect(()=>{
     if(!enabled || !store || done.current || blocked || last.current===json) return;
-    const content=json?{category:"food" as const,title:fields.meal,updated:new Date().toISOString(),fields:JSON.parse(json)}:null;
+    const content=json?{category,title,updated:new Date().toISOString(),fields:JSON.parse(json)}:null;
     const ok=store.save(id,content,revision);
     if(ok){
       last.current=json;
       acknowledge({revision:content?store.entries.get(id)!.revision:null,error:""});
     }
     else acknowledge({revision,error:"Couldn’t save the draft. Keep this window open."});
-  },[blocked,enabled,fields.meal,id,json,store,revision]);
+  },[blocked,enabled,category,title,id,json,store,revision]);
   function check(){
     const live=store?.entries.get(id);
     if(!store || live?.conflict || (live?.content?live.revision:null)!==revision)
@@ -50,6 +58,6 @@ export function useMealDraft(saved:Entry|undefined,fields:MealDraft,enabled:bool
     done.current=true;
     void store!.sync();
   }
-  return {clear,check,blocked,error:blocked?"This meal changed elsewhere. Reopen it from Drafts.":error,
+  return {clear,check,blocked,error:blocked?"This draft changed elsewhere. Reopen it from Drafts.":error,
     status:row?.content?(row.base===row.revision?"Draft saved":"Saved on device"):""};
 }
