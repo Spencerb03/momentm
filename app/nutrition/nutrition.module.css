@@ -332,3 +332,26 @@
   cursor: pointer;
 }
 .recipeDraft small { color: var(--color-text-muted); }
+
+.linkIngredient {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: .9rem;
+}
+.linkIngredient label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.linkIngredient input[type="checkbox"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}

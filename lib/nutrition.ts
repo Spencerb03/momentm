@@ -91,6 +91,7 @@ export function portionMultiplier(size: number, count: number, basis: number) {
 }
 
 export type Recipe = {
+  scaling?: {base:number;linked:boolean}[];
   yieldCount: number;
   batchGrams?: number | null;
   grams: number | null; // weight of one serving

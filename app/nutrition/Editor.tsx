@@ -10,7 +10,9 @@ import { listSavedFoods } from "@/lib/data/nutrition";
 import { formatDayLabel, parseDateKey } from "@/lib/dates";
 import { copyFood, libraryFoods, pastMeals, type LibraryFood, type PastMeal } from "@/lib/foodLibrary";
 import { meals, totals, type FoodInput, type Meal } from "@/lib/nutrition";
-import type {ImportedRecipe} from "@/lib/recipeImport";
+import RecipeImport from "./RecipeImport";
+import {scaleRecipe} from "@/lib/recipeScaling";
+import {importedFoods,type ImportedRecipe} from "@/lib/recipeImport";
 import { emptyRecipe, RecipeFields, RecipeReview, RecipeFacts } from "./Recipe";
 import SavedMeals from "./SavedMeals";
 import ConfirmButton from "@/components/ui/ConfirmButton";
@@ -189,6 +191,30 @@ function AddFood({ meal: originalMeal, date, close, start,savedRow,resume }: Omi
     setSelection(null);
     show("foods");
   }
+  function updateItem(index:number,change:FoodInput|boolean){
+    if(!draft) return;
+    if(recipe && building){
+      const scaled=scaleRecipe(draft,recipe,index,change);
+      setRecipe(scaled.recipe);
+      setDraft(scaled.items);
+    }else if(typeof change!=="boolean"){
+      setDraft(index===draft.length?[...draft,change]:draft.map((old,i)=>i===index?change:old));
+    }
+  }
+  function reorder(index:number,remove:boolean){
+    if(!draft) return;
+    const order=draft.map((_,i)=>i).filter(i=>i!==index);
+    if(!remove) order.unshift(index);
+    setDraft(order.map(i=>draft[i]));
+    if(recipe){
+      const scaling=order.map((i,j)=>{
+        const previous=recipe.scaling?.[i];
+        if(remove && index!==0 && previous) return previous;
+        return {base:draft[i].servings||1,linked:j===0 || (previous?.linked??true)};
+      });
+      setRecipe({...recipe,scaling});
+    }
+  }
   if (selection) return <FoodEditor
     restored={selection.state}
     capture={ordinary || making ? state=>{
@@ -216,8 +242,7 @@ function AddFood({ meal: originalMeal, date, close, start,savedRow,resume }: Omi
     scan={selection.scan} close={() => setSelection(null)}
     onDraft={draft ? item => {
       setCurrent(null);
-      setDraft(selection.index == null ? [...draft, item] :
-        draft.map((old, i) => i === selection.index ? item : old));
+      updateItem(selection.index??draft.length,item);
       setSelection(null);
       show("draft");
     } : undefined} />;
@@ -309,6 +334,13 @@ function AddFood({ meal: originalMeal, date, close, start,savedRow,resume }: Omi
       {template && view === "draft" && <p className="small muted">{building ? "Changes apply to future logs only." : "Changes apply only to this entry."}</p>}
       <fieldset disabled={busy} className="field stack-tight">
         {recipe && building && <RecipeFields recipe={recipe} update={setRecipe} photoBusy={setBusy}/>}
+        {recipe && building && draft.length===1 && draft[0].name==="Imported nutrition" && !current &&
+          <RecipeImport replace source={[name,recipe.yieldCount+" servings",recipe.notes].filter(Boolean).join("\n")} open={data=>{
+            if(!data.items) return;
+            setDraft(importedFoods(data,meal,date));
+            setRecipe({...recipe,scaling:undefined,yieldCount:data.recipe.yieldCount});
+          }}/>}
+        {recipe && building && draft.length>1 && <p className="small muted">Changing the main quantity scales checked ingredients. Uncheck to use the original amount. Adjust servings and cooked weight separately.</p>}
         {recipe && view === "preview" ? <RecipeReview recipe={recipe} items={draft} name={name} onLog={item=>saveMeal(false,item)}/> :
         view === "preview" ? draft.map((item,i) => <div key={i} className={styles.row}>
           <span>{item.name}<small className="muted" style={{display:"block"}}>{item.servings} × {item.serving}</small></span>
@@ -316,14 +348,20 @@ function AddFood({ meal: originalMeal, date, close, start,savedRow,resume }: Omi
         </div>) : draft.map((item, i) => <div key={i} className={styles.draftItem}>
           <div className={styles.row}>
             <button className="link-button" onClick={() => choose({initial:item, index:i})}>{item.name} · Edit</button>
-            <button className="link-button small" aria-label={"Remove " + item.name} disabled={!!current} onClick={() => setDraft(draft.filter((_, j) => j !== i))}>Remove</button>
+            <button className="link-button small" aria-label={"Remove " + item.name} disabled={!!current} onClick={() => reorder(i,true)}>Remove</button>
           </div>
-          <p className="small muted">Per serving · {item.serving}</p>
+          {recipe && building && (i===0?<strong className="small">Main ingredient</strong>:
+            <div className={styles.linkIngredient}>
+              <label><input type="checkbox" disabled={!!current} checked={recipe.scaling?.[i]?.linked??true}
+                onChange={e=>updateItem(i,e.target.checked)}/> Scale with {draft[0].name}</label>
+              <button className="link-button small" disabled={!!current} onClick={()=>reorder(i,false)}>Make main</button>
+            </div>)}
+          <p className="small muted">{recipe?"Unit":"Per serving"} · {item.serving}</p>
           <div className={styles.row}>
-            <label>Servings <input className="input" type="number" inputMode="decimal" min="0.001" step="any"
+            <label>{recipe?"Quantity":"Servings"} <input className="input" type="number" inputMode="decimal" min="0.001" step="any"
               aria-label={item.name + " servings"} value={item.servings || ""}
-              onChange={e => setDraft(draft.map((f,j) => j === i ? {...f, servings:Number(e.target.value)} : f))} /></label>
-            <span>{calories(item.calories * item.servings)}</span>
+              onChange={e => updateItem(i,{...item,servings:Number(e.target.value)})} /></label>
+            <span>{calories(item.calories * item.servings)}{recipe && <small style={{display:"block"}}>{Number((item.protein*item.servings).toFixed(1))} g protein</small>}</span>
           </div>
         </div>)}
         {view === "draft" && <button className="btn" onClick={() => show("foods")}>{recipe ? "Add ingredient" : draft.length ? "Add another food" : "Add food"}</button>}

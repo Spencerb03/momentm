@@ -5,17 +5,18 @@ import {useAuth} from "@/components/auth/AuthProvider";
 import {parseRecipe,recipeSites,type ImportedRecipe} from "@/lib/recipeImport";
 import styles from "./nutrition.module.css";
 
-export default function RecipeImport({open}:{open:(data:ImportedRecipe)=>void}){
+export default function RecipeImport({open,replace=false,source=""}:{replace?:boolean;source?:string;open:(data:ImportedRecipe)=>void}){
   const {session}=useAuth();
-  const [url,setUrl]=useState("");
+  const [url,setUrl]=useState(source);
   const [raw,setRaw]=useState("");
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
   const [preview,setPreview]=useState<ImportedRecipe>();
   const [copied,setCopied]=useState(false);
-  const prompt=`Convert this recipe to a single JSON object for MOMENTM. Use the recipe's published nutrition per serving, never the batch total. Do not invent missing values. If calories, protein, carbs, fat or serving count are missing, ask me before estimating. Omit unknown optional fields. Use numeric values in grams except calories in kcal and sodium in mg. Return only JSON, no Markdown. Use this shape (replace placeholders):
-{"name":"title","recipeYield":number,"recipeIngredient":["quantity and ingredient"],"recipeInstructions":["step"],"nutrition":{"servingSize":"number g","calories":number,"proteinContent":number,"carbohydrateContent":number,"fatContent":number,"fiberContent":number,"sugarContent":number,"saturatedFatContent":number,"addedSugarContent":number,"sodiumContent":number}}
+  const prompt=`Convert this recipe to one JSON object for MOMENTM. Put the main protein first (otherwise the main ingredient). Include EVERY ingredient separately. quantity is a number for the WHOLE batch, unit is singular without a number (g, cup, tbsp, lb, piece). Each nutrition panel MUST cover the entire quantity of that ingredient in the batch, NOT one unit or one serving. Use nutrition labels or USDA estimates matching raw/cooked state. Identify estimates in the instructions. Never use the recipe total as an ingredient. Include calories in kcal and proteinContent, carbohydrateContent, fatContent in grams for each item. Optional fiberContent, sugarContent, saturatedFatContent, addedSugarContent in grams and sodiumContent in mg. Omit unknown optional values. Return JSON only. Example structure (replace with actual data):
+{"name":"Example","recipeYield":4,"ingredients":[{"name":"Chicken breast (raw)","quantity":500,"unit":"g","nutrition":{"calories":600,"proteinContent":112,"carbohydrateContent":0,"fatContent":13}}],"recipeInstructions":["Step one"]}
 Recipe: ${url.trim() || "[paste recipe here]"}`;
+  const fmt=(value:number)=>Number(value.toFixed(2));
   async function lookup(){
     setBusy(true);setPreview(undefined);setError("");
     try{
@@ -27,14 +28,14 @@ Recipe: ${url.trim() || "[paste recipe here]"}`;
     finally{setBusy(false);}
   }
   return <details className={styles.details}>
-    <summary>Import recipe</summary>
+    <summary>{replace?"Replace combined nutrition with ingredients":"Import recipe"}</summary>
     <div className="stack-tight">
-      <label className="field">Recipe link
+      {!replace && <><label className="field">Recipe link
         <input className="input" type="url" disabled={busy} value={url} placeholder="https://…" onChange={e=>{setUrl(e.target.value);setCopied(false);setPreview(undefined);setError("");}}/>
       </label>
       <small>Try {recipeSites.join(", ")}. Availability depends on the page’s nutrition details.</small>
-      <button className="btn" disabled={busy || !url.trim()} onClick={lookup}>{busy?"Reading recipe…":"Read link"}</button>
-      <details>
+      <button className="btn" disabled={busy || !url.trim()} onClick={lookup}>{busy?"Reading recipe…":"Read link"}</button></>}
+      <details open={replace}>
         <summary>Paste from another chat</summary>
         <div className="stack-tight">
           <small>Copy the prompt with your link, send it in another chat, then paste the JSON response here.</small>
@@ -53,9 +54,9 @@ Recipe: ${url.trim() || "[paste recipe here]"}`;
       {error && <p role="alert">{error}</p>}
       {preview && <div className={styles.portion}>
         <strong>{preview.name} · {preview.recipe.yieldCount} servings</strong>
-        <p>Per serving · {preview.facts.calories} cal · {preview.facts.protein} g protein · {preview.facts.carbs} g carbs · {preview.facts.fat} g fat</p>
-        <p className="small">Check these figures against the source. Nutrition is one editable item. Ingredients go in notes and don’t count twice.</p>
-        <button className="btn btn-primary" onClick={()=>{open(preview);setPreview(undefined);setUrl("");setRaw("");setCopied(false);}}>Create recipe draft</button>
+        <p>Per serving · {fmt(preview.facts.calories)} cal · {fmt(preview.facts.protein)} g protein · {fmt(preview.facts.carbs)} g carbs · {fmt(preview.facts.fat)} g fat</p>
+        <p className="small">Check these figures against the source. {preview.items?preview.items.length+" editable ingredients. First up: "+preview.items[0].name+".": "Combined nutrition only. Use the new chat prompt for editable ingredients."}</p>
+        <button className="btn btn-primary" disabled={replace && !preview.items} onClick={()=>{open(preview);setPreview(undefined);setUrl("");setRaw("");setCopied(false);}}>{replace?"Replace nutrition in draft":"Create recipe draft"}</button>
       </div>}
     </div>
   </details>;

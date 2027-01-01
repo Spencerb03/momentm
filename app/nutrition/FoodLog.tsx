@@ -10,6 +10,7 @@ import { useNutrition } from "@/components/NutritionProvider";
 import { servingBasis, mealAt, macros, meals, totals, goalOn, extraFacts, extraTotal } from "@/lib/nutrition";
 import WaterCard from "@/components/water/WaterCard";
 import WeeklyChart, { CalendarPicker } from "./WeeklyChart";
+import {importedFoods} from "@/lib/recipeImport";
 import RecipeImport from "./RecipeImport";
 import SavedMeals from "./SavedMeals";
 
@@ -184,7 +185,7 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
       <Card title="Recipes">
         <RecipeImport open={imported=>{
           const meal=mealAt(new Date());
-          setStart({recipe:true,imported,create:[{...imported.facts,barcode:null,meal,log_date:date,servings:imported.recipe.yieldCount}]});
+          setStart({recipe:true,imported,create:importedFoods(imported,meal,date)});
           setEdit({meal});
         }}/>
         <SavedMeals recipes resume={resume=>{setStart({resume});setEdit({meal:mealAt(new Date())});}} choose={template => {setStart({template}); setEdit({meal:template.meal});}}
