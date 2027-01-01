@@ -37,3 +37,8 @@
 .bellBody { display:grid; gap:14px; }
 .bellBody h2 { font-size:1.2rem; }
 .bellBody header { display:flex; justify-content:space-between; align-items:center; }
+
+@media (max-width: 767px), (pointer: coarse) and (max-height: 520px) {
+  .day { flex-wrap: wrap; }
+  .day input[type=time] { flex: 0 1 10rem; width: 100%; }
+}
