@@ -30,10 +30,10 @@ export async function listHabits(): Promise<Habit[]> {
   return (data as Habit[]).map(toHabit);
 }
 
-export async function createHabit(input: HabitInput): Promise<Habit> {
+export async function createHabit(input: HabitInput,id?:string): Promise<Habit> {
   const { data, error } = await db()
     .from("habits")
-    .insert(normalizeHabit(input))
+    .insert({...normalizeHabit(input),...(id?{id}:{})})
     .select()
     .single();
   if (error) throw new Error(error.message);

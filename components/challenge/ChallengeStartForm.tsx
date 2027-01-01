@@ -2,6 +2,8 @@
 // Start a challenge: pick a preset (or Custom), adjust the settings and the
 // daily checklist, and optionally link checklist items to daily habits.
 
+import type {Entry} from "@/lib/drafts";
+import {useFormDraft} from "../workouts/useFormDraft";
 import Link from "next/link";
 import { usePrefs } from "@/lib/prefsStore";
 import { waterHabit } from "@/lib/water";
@@ -21,24 +23,30 @@ import type { NewChallenge, NewRequirement } from "@/lib/data/challenges";
 
 // target is kept as typed text; `source` remembers the preset item for goal suggestions.
 type Row = { key: number; label: string; habit_id: string | null; target: string; source?: PresetRequirement };
-let nextKey = 1;
+
 
 export default function ChallengeStartForm({
+  resume,planning,
   habits,
   onStart,
   onCancel,
 }: {
+  resume?:Entry;planning:boolean;
   habits: Habit[];
-  onStart: (challenge: NewChallenge, requirements: NewRequirement[]) => Promise<void>;
+  onStart: (challenge: NewChallenge, requirements: NewRequirement[],recordId:string) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [preset, setPreset] = useState<Preset | null>(null);
-  const [name, setName] = useState("");
-  const [length, setLength] = useState("");
-  const [mode, setMode] = useState<ChallengeMode>("flexible");
-  const [cheat, setCheat] = useState("0");
-  const [start, setStart] = useState(todayKey);
-  const [rows, setRows] = useState<Row[]>([]);
+  const saved=resume?.content?.fields as {preset:string;name:string;length:string;mode:ChallengeMode;cheat:string;start:string;rows:Row[]}|undefined;
+  const [preset,setPreset]=useState<Preset|null>(PRESETS.find(p=>p.key===saved?.preset)??null);
+  const [name,setName]=useState(saved?.name??"");
+  const [length,setLength]=useState(saved?.length??"");
+  const [mode,setMode]=useState<ChallengeMode>(saved?.mode??"flexible");
+  const [cheat,setCheat]=useState(saved?.cheat??"0");
+  const [start,setStart]=useState(()=>saved?.start??todayKey());
+  const [rows,setRows]=useState<Row[]>(saved?.rows??[]);
+  const draft=useFormDraft("challenge",name.trim()||"Untitled challenge",
+    {preset:preset?.key,name,length,mode,cheat,start,rows},resume);
+  const [pending,setPending]=useState<Preset>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -53,10 +61,10 @@ export default function ChallengeStartForm({
     setMode(p.mode);
     setCheat(String(p.cheat_days_allowed));
     setRows(
-      p.requirements.map((r) => {
+      p.requirements.map((r,i) => {
         const habit_id = r.category === "hydration" && water ? water.id : suggestHabit(r, linkable);
         const target = suggestTarget(r, linkable.find((h) => h.id === habit_id));
-        return { key: nextKey++, label: r.label, habit_id, target: target === null ? "" : String(target), source: r };
+        return { key: i+1, label: r.label, habit_id, target: target === null ? "" : String(target), source: r };
       }),
     );
     setError("");
@@ -81,6 +89,8 @@ export default function ChallengeStartForm({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if(planning || busy || pending || draft.disabled) return;
+    if(rows.some(r=>r.habit_id && !habitOf(r))) return setError("Relink or unlink unavailable habits before starting.");
     const challenge: NewChallenge = {
       name: name.trim(),
       length_days: Number(length),
@@ -94,7 +104,7 @@ export default function ChallengeStartForm({
     setBusy(true);
     setError("");
     try {
-      await onStart(challenge, requirements);
+      await draft.finish(()=>onStart(challenge, requirements,draft.recordId));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't start the challenge.");
       setBusy(false);
@@ -103,6 +113,8 @@ export default function ChallengeStartForm({
 
   return (
     <div className="stack">
+      {draft.status && <small role="status">{draft.status}</small>}
+      {planning && <p className="small muted">Plan ahead here. You can start this challenge when your active challenge ends.</p>}
       <div className="preset-grid" role="radiogroup" aria-label="Challenge type">
         {PRESETS.map((p) => (
           <button
@@ -111,7 +123,7 @@ export default function ChallengeStartForm({
             role="radio"
             aria-checked={preset?.key === p.key}
             className={preset?.key === p.key ? "preset-option selected" : "preset-option"}
-            onClick={() => choose(p)}
+            onClick={() => {if(!preset) choose(p); else setPending(p.key===preset.key?undefined:p);}}
           >
             <strong>{p.name}</strong>
             <span className="muted small">{p.description}</span>
@@ -119,6 +131,11 @@ export default function ChallengeStartForm({
         ))}
       </div>
 
+      {pending && <div className="row-actions">
+        <small>Replace this draft’s settings and checklist with {pending.name}?</small>
+        <button type="button" className="btn btn-small" onClick={()=>{choose(pending);setPending(undefined);}}>Replace</button>
+        <button type="button" className="btn btn-small" onClick={()=>setPending(undefined)}>Keep draft</button>
+      </div>}
       {!preset && (
         <div className="card-actions">
           <button type="button" className="btn" onClick={onCancel}>
@@ -151,6 +168,11 @@ export default function ChallengeStartForm({
               <input className="input" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
             </label>
           </div>
+
+          {start && start<todayKey() && <div className="row-actions">
+            <small>This start date has passed. Keep it or move it to today.</small>
+            <button type="button" className="btn btn-small" onClick={()=>setStart(todayKey())}>Use today</button>
+          </div>}
 
           <SegmentedControl<ChallengeMode>
             name="mode"
@@ -205,6 +227,7 @@ export default function ChallengeStartForm({
                     onChange={(e) => link(r, e.target.value || null)}
                   >
                     <option value="">Not linked</option>
+                    {r.habit_id && !habitOf(r) && <option value={r.habit_id} disabled>Unavailable · choose another habit</option>}
                     {linkable.map((h) => (
                       <option key={h.id} value={h.id}>
                         Linked: {h.name}{water?.id===h.id ? " · Water tracker" : ""}
@@ -244,7 +267,7 @@ export default function ChallengeStartForm({
             <button
               type="button"
               className="link-button"
-              onClick={() => setRows((all) => [...all, { key: nextKey++, label: "", habit_id: null, target: "" }])}
+              onClick={() => setRows((all) => [...all, { key: 1+Math.max(0,...all.map(r=>r.key)), label: "", habit_id: null, target: "" }])}
             >
               + Add requirement
             </button>
@@ -257,11 +280,11 @@ export default function ChallengeStartForm({
           )}
 
           <div className="card-actions">
-            <button type="submit" className="btn btn-primary" disabled={busy}>
+            {!planning && <button type="submit" className="btn btn-primary" disabled={busy || draft.disabled || !!pending}>
               {busy ? "Starting…" : "Start challenge"}
-            </button>
+            </button>}
             <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-              Cancel
+              {draft.status?"Close":"Cancel"}
             </button>
           </div>
         </form>

@@ -2,6 +2,8 @@
 // Create / edit form for a single habit. It only collects and checks input;
 // the parent decides what to do on save (create or update).
 
+import type {Entry} from "@/lib/drafts";
+import {useFormDraft} from "../workouts/useFormDraft";
 import HabitReminderEditor from "./HabitReminderEditor";
 import { useState } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
@@ -21,6 +23,7 @@ import type { Frequency, GoalDirection, HabitInput, TrackingType } from "@/lib/t
 const CUSTOM = "__custom";
 
 export default function HabitForm({
+  resume,editId,
   title,
   initial,
   submitLabel,
@@ -28,24 +31,28 @@ export default function HabitForm({
   onCancel,
   onDelete,
 }: {
+  resume?:Entry;editId?:string;
   title: string;
   initial: HabitInput;
   submitLabel: string;
-  onSubmit: (input: HabitInput) => Promise<void>;
+  onSubmit: (input: HabitInput,recordId:string) => Promise<void>;
   onCancel: () => void;
   onDelete?: () => Promise<void>;
 }) {
+  const saved=resume?.content?.fields as {habit:HabitInput;categoryChoice:string;targetText:string}|undefined;
+  // A test push must be explicitly requested in the current session.
   const [test,setTest]=useState(false);
-  const [habit, setHabit] = useState<HabitInput>(initial);
+  const [habit, setHabit] = useState<HabitInput>(saved?.habit??normalizeHabit(initial));
   const hydrationUnit = usePrefs().hydration_unit;
   const [categoryChoice, setCategoryChoice] = useState(
-    isPresetCategory(initial.category) ? initial.category : CUSTOM,
+    saved?.categoryChoice??(isPresetCategory(initial.category) ? initial.category : CUSTOM),
   );
   // Kept as text so the field can be temporarily empty while typing.
-  const [targetText, setTargetText] = useState(String(initial.target));
+  const [targetText, setTargetText] = useState(saved?.targetText??String(initial.target));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const draft=useFormDraft("habit",habit.name.trim()||"Untitled habit",{habit,categoryChoice,targetText},resume,editId);
   const update = (changes: Partial<HabitInput>) => setHabit((h) => ({ ...h, ...changes }));
 
   const current: HabitInput = normalizeHabit({
@@ -74,7 +81,7 @@ export default function HabitForm({
     setError("");
     setBusy(true);
     try {
-      await onSubmit({...current,reminder_test:test&&current.goal_direction==="at_least"?new Date().toISOString():undefined});
+      await draft.finish(()=>onSubmit({...current,reminder_test:test&&current.goal_direction==="at_least"?new Date().toISOString():undefined},draft.recordId));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
       setBusy(false);
@@ -85,7 +92,7 @@ export default function HabitForm({
     if (!onDelete) return;
     setBusy(true);
     try {
-      await onDelete();
+      await draft.finish(onDelete);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
       setBusy(false);
@@ -98,6 +105,7 @@ export default function HabitForm({
         <h2>{title}</h2>
       </div>
 
+      {draft.status && <small role="status">{draft.status}</small>}
       <form className="form" onSubmit={handleSubmit}>
         <label className="field">
           <span>Name</span>
@@ -277,18 +285,18 @@ export default function HabitForm({
         )}
 
         <div className="card-actions">
-          <button type="submit" className="btn btn-primary" disabled={busy}>
+          <button type="submit" className="btn btn-primary" disabled={busy || draft.disabled}>
             {busy ? "Saving…" : submitLabel}
           </button>
           <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-            Cancel
+            {draft.status?"Close":"Cancel"}
           </button>
           {onDelete && (
             <ConfirmButton
               className="push-right"
               label="Delete"
               danger
-              disabled={busy}
+              disabled={busy || draft.disabled}
               question={`Permanently delete "${habit.name}"? This also deletes its history and can't be undone. (To keep its history, archive it instead.)`}
               confirmLabel="Delete"
               onConfirm={handleDelete}

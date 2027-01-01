@@ -55,7 +55,7 @@ export function DraftProvider({children}: {children: React.ReactNode}) {
   }
   return <Context.Provider value={{...active,discardTemplate}}>{children}
     {undo && undo.store===active.store && <div className={styles.undo} role="status">
-      {undo.row.content?.category==="meal"?"Meal":"Recipe"} draft discarded
+      Draft discarded
       <button className="btn btn-small" onClick={()=>{
         if(undo.store.save(undo.row.id,undo.row.content,null)) setUndo(null);
         else window.alert("Couldn’t restore this draft. Check Drafts for changes.");
@@ -76,6 +76,14 @@ export function DraftLink() {
 }
 
 function Version({row, compare = false}: {row: Row; compare?: boolean}) {
+  if(row.content && !compare && (row.content.category==="habit" || row.content.category==="challenge")){
+    const page=row.content.category==="habit"?"/habits":"/challenge";
+    return <>
+      <strong>{row.content.title}</strong>
+      <small>{new Date(row.content.updated).toLocaleString()}</small>
+      <Link className="btn btn-primary" href={page+"?draft="+encodeURIComponent(row.id)}>Resume</Link>
+    </>;
+  }
   if(row.content?.category==="recipe" || row.content?.category==="meal"){
     const data=row.content.fields as TemplateDraft;
     return <>
@@ -156,8 +164,8 @@ export default function Drafts() {
         </> : e.content && <>
           <strong>{categories[e.content.category]}</strong>
           <Version row={e}/>
-          <ConfirmButton danger small label="Discard" question="Permanently discard this draft?"
-            confirmLabel="Discard" onConfirm={() => {if(e.content?.category==="recipe" || e.content?.category==="meal") discardTemplate(e); else store?.save(e.id,null,e.revision);}}/>
+          <ConfirmButton danger small label="Discard" question="Discard this draft?"
+            confirmLabel="Discard" onConfirm={() => {discardTemplate(e);}}/>
         </>}
       </div>)}
       <div className={styles.row}>
@@ -173,7 +181,7 @@ export default function Drafts() {
     <Card title="Autosave by category">
       <p className="small muted">Entries save as drafts until you submit them. Draft plans stay off your synced calendar.</p>
       {Object.entries(categories).map(([id,label]) =>
-        <div key={id} className={styles.row}><span>{label}</span>{["journal","workout","plan","food","recipe","meal","checkin"].includes(id) ? <strong className="small">Active</strong> : <span className="badge">Coming soon</span>}</div>)}
+        <div key={id} className={styles.row}><span>{label}</span>{["journal","workout","plan","food","recipe","meal","checkin","habit","challenge"].includes(id) ? <strong className="small">Active</strong> : <span className="badge">Coming soon</span>}</div>)}
     </Card>
   </>;
 }

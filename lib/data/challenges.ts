@@ -64,9 +64,10 @@ export type NewRequirement = { label: string; habit_id: string | null; target: n
 export async function createChallenge(
   input: NewChallenge,
   requirements: NewRequirement[],
+  id?:string,
 ): Promise<Challenge> {
   const challenge: Challenge = check(
-    await db().from("challenges").insert(input).select().single(),
+    await db().from("challenges").insert({...input,...(id?{id}:{})}).select().single(),
   );
   const rows = requirements.map((r, i) => ({
     challenge_id: challenge.id,

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import Card from "@/components/Card";
 import DateSwitcher from "@/components/today/DateSwitcher";
 import ChallengeChecklist from "./ChallengeChecklist";
+import SetupDrafts,{useSetupDrafts} from "../drafts/SetupDrafts";
 import ChallengeStartForm from "./ChallengeStartForm";
 import ConfirmButton from "@/components/ui/ConfirmButton";
 import {
@@ -55,7 +56,7 @@ export default function ChallengeManager() {
   const [logs, setLogs] = useState<HabitLog[]>([]);
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [starting, setStarting] = useState(false);
+  const {rows,opening,open,close}=useSetupDrafts("challenge");
   const [date, setDate] = useState(todayKey);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -100,9 +101,9 @@ export default function ChallengeManager() {
     }
   }
 
-  async function start(challenge: NewChallenge, requirements: NewRequirement[]) {
-    await createChallenge(challenge, requirements);
-    setStarting(false);
+  async function start(challenge: NewChallenge, requirements: NewRequirement[],recordId:string) {
+    await createChallenge(challenge, requirements,recordId);
+    close();
     setDate(todayKey());
     await load();
   }
@@ -116,25 +117,25 @@ export default function ChallengeManager() {
     </p>
   );
 
-  // ---------- No active challenge ----------
-  if (!active) {
+  const planner=opening?<Card title={active?"Plan a challenge":"Start a challenge"}>
+    <ChallengeStartForm key={opening.row?.id??"new"} habits={habits} resume={opening.row}
+      planning={!!active} onStart={start} onCancel={close}/>
+  </Card>:<>
+    <SetupDrafts kind="challenge" rows={rows} open={open}/>
+    {active?<button className="btn" onClick={()=>open()}>Plan another challenge</button>:
+      <Card title="No active challenge">
+        <p>Challenges are optional. Pick a preset or build your own daily checklist.</p>
+        <div className="card-actions">
+          <button type="button" className="btn btn-primary" onClick={()=>open()}>Start a challenge</button>
+        </div>
+      </Card>}
+  </>;
+
+  if (!active || opening) {
     return (
       <div className="stack">
         {errorBox}
-        <Card title={starting ? "Start a challenge" : "No active challenge"}>
-          {starting ? (
-            <ChallengeStartForm habits={habits} onStart={start} onCancel={() => setStarting(false)} />
-          ) : (
-            <>
-              <p>Challenges are optional. Pick a preset or build your own daily checklist.</p>
-              <div className="card-actions">
-                <button type="button" className="btn btn-primary" onClick={() => setStarting(true)}>
-                  Start a challenge
-                </button>
-              </div>
-            </>
-          )}
-        </Card>
+        {planner}
         <History list={history} pauses={historyPauses} />
       </div>
     );
@@ -420,6 +421,7 @@ export default function ChallengeManager() {
         />
       </div>
 
+      {planner}
       <History list={history} pauses={historyPauses} />
     </div>
   );

@@ -3,6 +3,7 @@
 // edit, archive, restore and delete them. All saving goes through lib/data.
 
 import { useEffect, useState } from "react";
+import SetupDrafts,{useSetupDrafts} from "../drafts/SetupDrafts";
 import HabitForm from "./HabitForm";
 import Card from "@/components/Card";
 import ConfirmButton from "@/components/ui/ConfirmButton";
@@ -17,13 +18,13 @@ import {
 import { EMPTY_HABIT, PRESET_CATEGORIES, categoryLabel, describeGoal } from "@/lib/habits";
 import type { Habit, HabitInput } from "@/lib/types";
 
-type Editing = null | "new" | string; // string = id of the habit being edited
-
 export default function HabitsManager() {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [editing, setEditing] = useState<Editing>(null);
+  const {opening,rows,open,close}=useSetupDrafts("habit");
+  const original=habits.find(h=>h.id===opening?.editId);
+  const editing=opening?.editId;
 
   useEffect(() => {
     listHabits()
@@ -58,63 +59,45 @@ export default function HabitsManager() {
         </p>
       )}
 
-      {editing === "new" ? (
-        <HabitForm
-          title="New habit"
-          initial={EMPTY_HABIT}
-          submitLabel="Create habit"
-          onCancel={() => setEditing(null)}
-          onSubmit={async (input: HabitInput) => {
-            const saved = await createHabit(input);
-            setHabits((list) => [...list, saved]);
-            setEditing(null);
+      {opening ? (editing && (!original || original.archived_at) ?
+        <Card><p>Restore the archived habit before resuming. If it was deleted, the draft is still in Drafts.</p>
+          <button className="btn" onClick={close}>Close</button></Card> :
+        <HabitForm key={opening.row?.id??editing??"new"} resume={opening.row} editId={editing}
+          title={original?"Edit habit":"New habit"} initial={original??EMPTY_HABIT}
+          submitLabel={original?"Save changes":"Create habit"} onCancel={close}
+          onSubmit={async(input:HabitInput,recordId)=>{
+            if(original) replace(await updateHabit(original,input));
+            else {
+              const saved=await createHabit(input,recordId);
+              setHabits(list=>[...list,saved]);
+            }
+            close();
           }}
-        />
-      ) : (
-        <div>
-          <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
-            + New habit
-          </button>
-        </div>
-      )}
-
-      {active.length === 0 && editing !== "new" && (
-        <Card>
-          <p>No active habits yet. Create your first one to get started.</p>
-        </Card>
-      )}
-
+          onDelete={original?async()=>{
+            await deleteHabit(original.id);
+            setHabits(list=>list.filter(h=>h.id!==original.id));
+            close();
+          }:undefined}/>
+      ) : <>
+        <SetupDrafts kind="habit" rows={rows} open={open}/>
+        <div><button type="button" className="btn btn-primary" onClick={()=>open()}>+ New habit</button></div>
+      </>}
+      {!active.length && !opening && <Card><p>No active habits yet. Create your first one to get started.</p></Card>}
       {groupByCategory(active).map(([category, items]) => (
         <section key={category} className="habit-group">
           <h2 className="group-title">{categoryLabel(category)}</h2>
           <ul className="habit-list">
             {items.map((habit) =>
-              editing === habit.id ? (
-                <li key={habit.id}>
-                  <HabitForm
-                    title="Edit habit"
-                    initial={habit}
-                    submitLabel="Save changes"
-                    onCancel={() => setEditing(null)}
-                    onSubmit={async (input) => {
-                      replace(await updateHabit(habit, input));
-                      setEditing(null);
-                    }}
-                    onDelete={async () => {
-                      await deleteHabit(habit.id);
-                      setHabits((list) => list.filter((h) => h.id !== habit.id));
-                      setEditing(null);
-                    }}
-                  />
-                </li>
-              ) : (
                 <li key={habit.id} className="habit-row">
                   <HabitSummary habit={habit} />
                   <div className="row-actions">
-                    <button type="button" className="btn btn-small" onClick={() => setEditing(habit.id)}>
+                    <button type="button" className="btn btn-small" disabled={!!opening} onClick={()=>{
+                      open(rows.find(row=>row.content?.fields.editId===habit.id),habit.id);
+                      window.scrollTo(0,0);
+                    }}>
                       Edit
                     </button>
-                    <button
+                    <button disabled={!!opening}
                       type="button"
                       className="btn btn-small"
                       onClick={() => run(async () => replace(await archiveHabit(habit.id)))}
@@ -122,8 +105,7 @@ export default function HabitsManager() {
                       Archive
                     </button>
                   </div>
-                </li>
-              ),
+                </li>,
             )}
           </ul>
         </section>

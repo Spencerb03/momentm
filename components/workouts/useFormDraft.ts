@@ -4,7 +4,7 @@ import { useDrafts } from "@/components/drafts/Drafts";
 import { draftId, type Entry } from "@/lib/drafts";
 
 // A form owns its starting revision. Never overwrite an edit received while open.
-export function useFormDraft(category:"workout"|"plan",title:string,fields:Record<string,unknown>,resume?:Entry,editId?:string,clear=false) {
+export function useFormDraft(category:"workout"|"plan"|"habit"|"challenge",title:string,fields:Record<string,unknown>,resume?:Entry,editId?:string,clear=false) {
   const {store,entries}=useDrafts();
   const [id]=useState(()=>resume?.id??draftId(category,editId));
   const row=entries.find(e=>e.id===id);
