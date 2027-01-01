@@ -1,13 +1,15 @@
 "use client";
 
+import PasteRecipe from "./PasteRecipe";
 import {useState} from "react";
 import {useAuth} from "@/components/auth/AuthProvider";
-import {parseRecipe,recipeSites,type ImportedRecipe} from "@/lib/recipeImport";
+import {parseRecipe,type ImportedRecipe} from "@/lib/recipeImport";
 import styles from "./nutrition.module.css";
 
 export default function RecipeImport({open,replace=false,source=""}:{replace?:boolean;source?:string;open:(data:ImportedRecipe)=>void}){
   const {session}=useAuth();
   const [url,setUrl]=useState(source);
+  const [paste,setPaste]=useState(false);
   const [raw,setRaw]=useState("");
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
@@ -18,13 +20,13 @@ export default function RecipeImport({open,replace=false,source=""}:{replace?:bo
 Recipe: ${url.trim() || "[paste recipe here]"}`;
   const fmt=(value:number)=>Number(value.toFixed(2));
   async function lookup(){
-    setBusy(true);setPreview(undefined);setError("");
+    setPaste(false);setBusy(true);setPreview(undefined);setError("");
     try{
       const res=await fetch("/api/recipe",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session?.access_token},body:JSON.stringify({url:url.trim()})});
       const data=await res.json();
       if(!res.ok) throw Error(data.error);
       setPreview(data);
-    }catch(err){setError((err as Error).message);}
+    }catch(err){setPaste(true);setError((err as Error).message);}
     finally{setBusy(false);}
   }
   return <details className={styles.details}>
@@ -33,8 +35,13 @@ Recipe: ${url.trim() || "[paste recipe here]"}`;
       {!replace && <><label className="field">Recipe link
         <input className="input" type="url" disabled={busy} value={url} placeholder="https://…" onChange={e=>{setUrl(e.target.value);setCopied(false);setPreview(undefined);setError("");}}/>
       </label>
-      <small>Try {recipeSites.join(", ")}. Availability depends on the page’s nutrition details.</small>
-      <button className="btn" disabled={busy || !url.trim()} onClick={lookup}>{busy?"Reading recipe…":"Read link"}</button></>}
+      <small>Try Budget Bytes, Skinnytaste or RecipeTin Eats. EatingWell and Allrecipes may require pasted text.</small>
+      <button className="btn" disabled={busy || !url.trim()} onClick={lookup}>{busy?"Reading recipe…":"Read link"}</button>
+      {error && paste && <p role="alert">{error}</p>}
+      <details open={paste} onToggle={e=>setPaste(e.currentTarget.open)}>
+        <summary>Paste recipe page text</summary>
+        <PasteRecipe key={url} source={url.trim()} onRead={data=>{setError("");setPreview(data);}}/>
+      </details></>}
       <details open={replace}>
         <summary>Paste from another chat</summary>
         <div className="stack-tight">
@@ -51,12 +58,12 @@ Recipe: ${url.trim() || "[paste recipe here]"}`;
           }}>Review pasted recipe</button>
         </div>
       </details>
-      {error && <p role="alert">{error}</p>}
+      {error && !paste && <p role="alert">{error}</p>}
       {preview && <div className={styles.portion}>
         <strong>{preview.name} · {preview.recipe.yieldCount} servings</strong>
         <p>Per serving · {fmt(preview.facts.calories)} cal · {fmt(preview.facts.protein)} g protein · {fmt(preview.facts.carbs)} g carbs · {fmt(preview.facts.fat)} g fat</p>
         <p className="small">Check these figures against the source. {preview.items?preview.items.length+" editable ingredients. First up: "+preview.items[0].name+".": "Combined nutrition only. Use the new chat prompt for editable ingredients."}</p>
-        <button className="btn btn-primary" disabled={replace && !preview.items} onClick={()=>{open(preview);setPreview(undefined);setUrl("");setRaw("");setCopied(false);}}>{replace?"Replace nutrition in draft":"Create recipe draft"}</button>
+        <button className="btn btn-primary" disabled={replace && !preview.items} onClick={()=>{open(preview);setPreview(undefined);setUrl("");setRaw("");setCopied(false);setPaste(false);}}>{replace?"Replace nutrition in draft":"Create recipe draft"}</button>
       </div>}
     </div>
   </details>;
