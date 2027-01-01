@@ -1,5 +1,6 @@
 "use client";
 
+import IngredientMatch from "./IngredientMatch";
 import PasteRecipe from "./PasteRecipe";
 import {useState} from "react";
 import {useAuth} from "@/components/auth/AuthProvider";
@@ -62,8 +63,11 @@ Recipe: ${url.trim() || "[paste recipe here]"}`;
       {preview && <div className={styles.portion}>
         <strong>{preview.name} · {preview.recipe.yieldCount} servings</strong>
         <p>Per serving · {fmt(preview.facts.calories)} cal · {fmt(preview.facts.protein)} g protein · {fmt(preview.facts.carbs)} g carbs · {fmt(preview.facts.fat)} g fat</p>
-        <p className="small">Check these figures against the source. {preview.items?preview.items.length+" editable ingredients. First up: "+preview.items[0].name+".": "Combined nutrition only. Use the new chat prompt for editable ingredients."}</p>
-        <button className="btn btn-primary" disabled={replace && !preview.items} onClick={()=>{open(preview);setPreview(undefined);setUrl("");setRaw("");setCopied(false);setPaste(false);}}>{replace?"Replace nutrition in draft":"Create recipe draft"}</button>
+        <p className="small">Check these figures against the source. {preview.items?preview.items.length+" editable ingredients. First up: "+preview.items[0].name+".": "Use the published totals or match individual ingredients below."}</p>
+        {!preview.items && !replace && <IngredientMatch key={preview.recipe.notes} source={preview.recipe.notes??""} count={preview.recipe.yieldCount} apply={items=>{
+          open({...preview,items});setPreview(undefined);setUrl("");setRaw("");setCopied(false);setPaste(false);
+        }}/>}
+        <button className="btn btn-primary" disabled={replace && !preview.items} onClick={()=>{open(preview);setPreview(undefined);setUrl("");setRaw("");setCopied(false);setPaste(false);}}>{replace?"Replace nutrition in draft":preview.items?"Create recipe draft":"Use published totals"}</button>
       </div>}
     </div>
   </details>;

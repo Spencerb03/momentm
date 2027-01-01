@@ -10,6 +10,7 @@ import { listSavedFoods } from "@/lib/data/nutrition";
 import { formatDayLabel, parseDateKey } from "@/lib/dates";
 import { copyFood, libraryFoods, pastMeals, type LibraryFood, type PastMeal } from "@/lib/foodLibrary";
 import { meals, totals, type FoodInput, type Meal } from "@/lib/nutrition";
+import IngredientMatch from "./IngredientMatch";
 import RecipeImport from "./RecipeImport";
 import {scaleRecipe} from "@/lib/recipeScaling";
 import {importedFoods,type ImportedRecipe} from "@/lib/recipeImport";
@@ -332,30 +333,49 @@ function AddFood({ meal: originalMeal, date, close, start,savedRow,resume }: Omi
       </label>}
       {!building && !template && <p className="muted small">{from && <>Copied from {from}. </>}Saving adds these foods to {meal} on {target}.</p>}
       {template && view === "draft" && <p className="small muted">{building ? "Changes apply to future logs only." : "Changes apply only to this entry."}</p>}
-      <fieldset disabled={busy} className="field stack-tight">
+      <fieldset disabled={busy} className={"field stack-tight "+(recipe && building?styles.recipeForm:"")}>
         {recipe && building && <RecipeFields recipe={recipe} update={setRecipe} photoBusy={setBusy}/>}
         {recipe && building && draft.length===1 && draft[0].name==="Imported nutrition" && !current &&
+          <><IngredientMatch source={recipe.notes??""} count={recipe.yieldCount} apply={items=>{
+            setDraft(items.map(item=>({...item,barcode:null,meal,log_date:date})));
+            setRecipe({...recipe,scaling:undefined});
+          }}/>
           <RecipeImport replace source={[name,recipe.yieldCount+" servings",recipe.notes].filter(Boolean).join("\n")} open={data=>{
             if(!data.items) return;
             setDraft(importedFoods(data,meal,date));
             setRecipe({...recipe,scaling:undefined,yieldCount:data.recipe.yieldCount});
-          }}/>}
-        {recipe && building && draft.length>1 && <p className="small muted">Changing the main quantity scales checked ingredients. Uncheck to use the original amount. Adjust servings and cooked weight separately.</p>}
+          }}/></>}
+        {recipe && building && draft.length>1 && <p className="small muted">Checked ingredients scale with the main ingredient.</p>}
         {recipe && view === "preview" ? <RecipeReview recipe={recipe} items={draft} name={name} onLog={item=>saveMeal(false,item)}/> :
         view === "preview" ? draft.map((item,i) => <div key={i} className={styles.row}>
           <span>{item.name}<small className="muted" style={{display:"block"}}>{item.servings} × {item.serving}</small></span>
           <strong>{calories(item.calories*item.servings)}</strong>
-        </div>) : draft.map((item, i) => <div key={i} className={styles.draftItem}>
+        </div>) : recipe && building ? <div className={styles.ingredients}>
+          {draft.map((item,i)=><div className={styles.ingredient} key={i}>
+            {i===0?<strong className="small">Main</strong>:<label>
+              <input aria-label={"Scale "+item.name+" with "+draft[0].name} type="checkbox" disabled={!!current}
+                checked={recipe.scaling?.[i]?.linked??true} onChange={e=>updateItem(i,e.target.checked)}/>
+            </label>}
+            <button className="link-button" aria-label={"Edit "+item.name} onClick={()=>choose({initial:item,index:i})}>
+              {item.name}<small>{calories(item.calories*item.servings)} · {Number((item.protein*item.servings).toFixed(1))} g protein</small>
+            </button>
+            <label>
+              <input className="input" type="number" inputMode="decimal" min="0.001" step="any" aria-label={item.name+" quantity"}
+                value={item.servings || ""} onChange={e=>updateItem(i,{...item,servings:Number(e.target.value)})}/>
+              <small>{/^1\s/.test(item.serving)?item.serving.slice(2):"× "+item.serving}</small>
+            </label>
+            <details><summary aria-label={"Actions for "+item.name}>•••</summary>
+              <div className={styles.actions}>
+                {i>0 && <button className="btn" disabled={!!current} onClick={e=>{e.currentTarget.closest("details")?.removeAttribute("open");reorder(i,false);}}>Make main</button>}
+                <button className="btn" disabled={!!current} onClick={e=>{e.currentTarget.closest("details")?.removeAttribute("open");reorder(i,true);}}>Remove</button>
+              </div>
+            </details>
+          </div>)}
+        </div> : draft.map((item, i) => <div key={i} className={styles.draftItem}>
           <div className={styles.row}>
             <button className="link-button" onClick={() => choose({initial:item, index:i})}>{item.name} · Edit</button>
             <button className="link-button small" aria-label={"Remove " + item.name} disabled={!!current} onClick={() => reorder(i,true)}>Remove</button>
           </div>
-          {recipe && building && (i===0?<strong className="small">Main ingredient</strong>:
-            <div className={styles.linkIngredient}>
-              <label><input type="checkbox" disabled={!!current} checked={recipe.scaling?.[i]?.linked??true}
-                onChange={e=>updateItem(i,e.target.checked)}/> Scale with {draft[0].name}</label>
-              <button className="link-button small" disabled={!!current} onClick={()=>reorder(i,false)}>Make main</button>
-            </div>)}
           <p className="small muted">{recipe?"Unit":"Per serving"} · {item.serving}</p>
           <div className={styles.row}>
             <label>{recipe?"Quantity":"Servings"} <input className="input" type="number" inputMode="decimal" min="0.001" step="any"
