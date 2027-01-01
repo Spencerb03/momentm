@@ -326,6 +326,11 @@ function AddFood({ meal: originalMeal, date, close, start,savedRow,resume }: Omi
       {building && <label className="field">{recipe ? "Recipe name" : "Meal name"}
         <input className="input" maxLength={100} placeholder={recipe?"Homemade chili":"Weekday breakfast"} value={name} disabled={busy} onChange={e=>setName(e.target.value)} />
       </label>}
+      {recipe && building && <IngredientMatch source={recipe.notes??""} count={recipe.yieldCount}
+        replace={draft.length>0} blocked={busy || !!current || autosave.blocked} apply={items=>{
+          setDraft(items.map(item=>({...item,barcode:null,meal,log_date:date})));
+          setRecipe({...recipe,scaling:undefined});
+        }}/>}
       {(building || template) && <label className="field">{building ? "Usual meal" : "Log on " + target}
         <select className="input" disabled={busy} value={meal} onChange={e => setMeal(e.target.value as Meal)}>
           {meals.map(m => <option key={m} value={m}>{m}{!building && template?.meal === m ? " (usual)" : ""}</option>)}
@@ -336,15 +341,11 @@ function AddFood({ meal: originalMeal, date, close, start,savedRow,resume }: Omi
       <fieldset disabled={busy} className={"field stack-tight "+(recipe && building?styles.recipeForm:"")}>
         {recipe && building && <RecipeFields recipe={recipe} update={setRecipe} photoBusy={setBusy}/>}
         {recipe && building && draft.length===1 && draft[0].name==="Imported nutrition" && !current &&
-          <><IngredientMatch source={recipe.notes??""} count={recipe.yieldCount} apply={items=>{
-            setDraft(items.map(item=>({...item,barcode:null,meal,log_date:date})));
-            setRecipe({...recipe,scaling:undefined});
-          }}/>
           <RecipeImport replace source={[name,recipe.yieldCount+" servings",recipe.notes].filter(Boolean).join("\n")} open={data=>{
             if(!data.items) return;
             setDraft(importedFoods(data,meal,date));
             setRecipe({...recipe,scaling:undefined,yieldCount:data.recipe.yieldCount});
-          }}/></>}
+          }}/>}
         {recipe && building && draft.length>1 && <p className="small muted">Checked ingredients scale with the main ingredient.</p>}
         {recipe && view === "preview" ? <RecipeReview recipe={recipe} items={draft} name={name} onLog={item=>saveMeal(false,item)}/> :
         view === "preview" ? draft.map((item,i) => <div key={i} className={styles.row}>

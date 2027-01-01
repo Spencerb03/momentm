@@ -5,10 +5,12 @@ import {indexCatalog} from "@/lib/foodCatalog";
 import {ingredientLine,matchedFood,suggest,type Index} from "@/lib/ingredientMatch";
 import {totals} from "@/lib/nutrition";
 import type {ImportedRecipe} from "@/lib/recipeImport";
+import ConfirmButton from "@/components/ui/ConfirmButton";
 import styles from "./nutrition.module.css";
 
 type Match=ReturnType<typeof suggest>;
-export default function IngredientMatch({source,count,apply}:{source:string;count:number;apply:(items:NonNullable<ImportedRecipe["items"]>)=>void}){
+export default function IngredientMatch({source,count,apply,replace=false,blocked=false}:{replace?:boolean;blocked?:boolean;source:string;count:number;apply:(items:NonNullable<ImportedRecipe["items"]>)=>void}){
+  const [expanded,setExpanded]=useState(false);
   const [text,setText]=useState(()=>source.split(/(?:^|\n)Ingredients\s*\n/i).pop()?.trim()??"");
   const [index,setIndex]=useState<Index>([]);
   const [rows,setRows]=useState<Match[]>([]);
@@ -29,9 +31,19 @@ export default function IngredientMatch({source,count,apply}:{source:string;coun
   const items=active.map(matchedFood).filter(item=>item!==null);
   const sum=totals(items);
   function update(i:number,next:Match){setRows(rows.map((r,j)=>j===i?next:r));}
-  return <details className={styles.details}>
-    <summary>Split into editable ingredients</summary>
-    <div className="stack-tight">
+  const disabled=blocked || !items.length || items.length!==active.length || !(count>0);
+  function useItems(){
+    if(disabled) return;
+    apply(items);
+    setExpanded(false);
+    setRows([]);
+  }
+  return <div className="stack-tight">
+    <button type="button" className="btn" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+      {expanded?"Hide ingredient matching":"Split into editable ingredients"}
+    </button>
+    {expanded && <div className="stack-tight">
+      {blocked && <small>Finish any open food edits and resolve draft conflicts before replacing ingredients.</small>}
       <small>Keep one ingredient per line. Put the main protein first. USDA estimates replace the published totals.</small>
       <textarea className="input" rows={5} aria-label="Ingredients to match" disabled={busy} value={text} onChange={e=>{setText(e.target.value);setRows([]);}}/>
       <button className="btn" disabled={busy} onClick={match}>{busy?"Matching…":"Match ingredients"}</button>
@@ -53,8 +65,10 @@ export default function IngredientMatch({source,count,apply}:{source:string;coun
         </div>)}
         {items.length!==active.length?<small>Choose a food and enter grams for each included line.</small>:!!items.length &&
           <small>Estimated per serving · {Math.round(sum.calories/count)} cal · {Math.round(sum.protein/count)} g protein · {Math.round(sum.carbs/count)} g carbs · {Math.round(sum.fat/count)} g fat</small>}
-        <button className="btn btn-primary" disabled={!items.length || items.length!==active.length || !(count>0)} onClick={()=>apply(items)}>Use {items.length} ingredients</button>
+        {replace?<ConfirmButton label={"Use "+items.length+" ingredients"} disabled={disabled}
+          question="Replace all ingredients in this draft and reset scaling?" confirmLabel="Replace" onConfirm={useItems}/>:
+          <button className="btn btn-primary" disabled={disabled} onClick={useItems}>Use {items.length} ingredients</button>}
       </>}
-    </div>
-  </details>;
+    </div>}
+  </div>;
 }
