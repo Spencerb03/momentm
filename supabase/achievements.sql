@@ -163,13 +163,63 @@ begin
     select k,tier,goals[i] target from (values (1,array[25,100,365,1000]),(2,array[7,14,30,75]),(3,array[5,10,50,100]),
       (4,array[1,6,12,36]),(5,array[100,1000,5000,10000]),(6,array[30,100,365,1000]),(7,array[1,2,3,5])) t(k,goals)
       cross join (values(1,'bronze'),(2,'silver'),(3,'gold'),(4,'platinum')) tiers(i,tier)
+  ), water_rows as (
+    select dt,case when h.id::text=water->>'habitId' and water->>'separate'='true'
+      then coalesce(amount>=own_goal,false) else met end hit,
+      amount*case
+        when lower(trim(b.unit)) in ('oz','fl oz','fl. oz.','ounce','ounces') then 29.5735295625
+        when lower(trim(b.unit)) in ('cup','cups') then 236.5882365
+        when lower(trim(b.unit)) in ('gal','gallon','gallons') then 3785.411784
+        when lower(trim(b.unit)) in ('ml','milliliter','milliliters') then 1
+        when lower(trim(b.unit)) in ('l','liter','liters','litre','litres') then 1000 end ml,
+      case when h.id::text=water->>'habitId' then 1 else 2 end priority
+    from habits h join public.habits b on b.id=h.id cross join account
+    where (h.category='hydration' or h.id::text=water->>'habitId') and h.frequency='daily' and not limited
+    union all select dt,met,null,3 from checks where hid is null and not weekly and label ~* '\m(water|hydration)\M'
+  ), hydration as (
+    select dt,bool_or(hit) hit,sum(ml) ml from (
+      select *,min(priority) over(partition by dt) preferred from water_rows
+    ) w where priority=preferred group by dt
+  ), food_days as (
+    select log_date dt,count(distinct meal) slots,sum(servings*calories) kcal,
+      sum(servings*protein) protein_g,sum(servings*carbs) carbs_g,sum(servings*fat) fat_g
+    from public.food_entries where user_id=uid and log_date<=d group by log_date
+  ), budgets as (
+    -- Match calorieSchedule's Sunday-first allocation of leftover calories.
+    select f.*,g.protein,g.carbs,g.fat,g.calories+case
+      when bonus_day then bonus
+      when weekly_plan->>'mode'='average' then
+        -floor(bonus*(7-regular)/nullif(regular,0))-(idx<mod(bonus*(7-regular),nullif(regular,0)))::int
+      else 0 end budget
+    from food_days f left join lateral (
+      select * from public.nutrition_goals where user_id=uid and effective_date<=dt order by effective_date desc limit 1
+    ) g on true
+    cross join lateral (
+      select coalesce((weekly_plan->>'bonus')::numeric,0) bonus, bool_or(special and n=wd) bonus_day,
+        count(*) filter(where not special) regular,count(*) filter(where not special and n<wd) idx
+      from (select n,extract(dow from dt) wd,coalesce(weekly_plan->'days' @> to_jsonb(n),false) special
+        from generate_series(0,6) n) weekdays
+    ) allocation
+  ), nutrition as materialized (
+    select dt,slots,round(kcal,1)<=budget cal_ok,round(protein_g,1)>=protein protein_ok,
+      round(carbs_g,1)<=carbs carbs_ok,round(fat_g,1)<=fat fat_ok from budgets
+  ), diary as (
+    select dt,dt-row_number() over(order by dt)::int island from nutrition where slots>=2
+  ), nutrition_scores(k,dt,val) as (
+    select 1,dt,count(*) over(order by dt) from nutrition where protein_ok
+    union all select 2,dt,count(*) over(order by dt) from hydration where hit
+    union all select 3,dt,count(*) over(order by dt) from nutrition where cal_ok and protein_ok and carbs_ok and fat_ok
+    union all select 4,dt,sum(slots) over(order by dt) from nutrition
+    union all select 5,dt,row_number() over(partition by island order by dt) from diary
+  ), nutrition_limits as (
+    select k,tier,goals[i] target from (values
+      (1,array[25,100,365,1000]),(2,array[25,100,365,1000]),(3,array[10,50,100,365]),
+      (4,array[100,500,1000,5000]),(5,array[7,30,100,365])) t(k,goals)
+      cross join (values(1,'bronze'),(2,'silver'),(3,'gold'),(4,'platinum')) tiers(i,tier)
   ), phase3(id,earned) as (
     select 'm13_1',min(dt) from events where k=5
     union all select 'm13_2',min(dt) from days where state='perfect'
-    union all select 'm13_14',min(dt) from (
-      select dt from habits,account where (category='hydration' or id::text=water->>'habitId') and frequency='daily'
-        and case when id::text=water->>'habitId' and water->>'separate'='true' then amount>=own_goal else met end
-      union all select dt from checks where hid is null and not weekly and met and label ~* '\m(water|hydration)\M') hydration
+    union all select 'm13_14',min(dt) from hydration where hit
     union all select 'm13_18',min(dt) from completed where category='reading' or name ~* '\m(read|reading)\M'
     union all select 'm13_19',min(weigh_date) from public.weigh_ins where user_id=uid and weigh_date<=d
     union all select 'm13_20',min(dt) from completed where name ~* '\m(no alcohol|alcohol[- ]free|sober|avoid alcohol|no drinking)\M'
@@ -223,6 +273,9 @@ begin
       (14,array[4,12,52,104]),(15,array[2,4,12,26])) t(k,goals)
       cross join (values(1,'bronze'),(2,'silver'),(3,'gold'),(4,'platinum')) tiers(i,tier)
   ), awards(id,edition,earned) as (
+    select 'm17_'||k||'_'||tier,'once',min(dt) from nutrition_scores join nutrition_limits using(k)
+      where val>=target group by k,tier
+    union all
     select (case when k>=14 then 'm15_'||(k-6) else 'm16_'||k end)||'_'||tier,'once',min(dt)
       from performances join targets using(k) where val>=target group by k,tier
     union all select 'm21_2',ending::text,ending from schedule_weeks where ok
@@ -239,6 +292,9 @@ begin
   )
   select coalesce((select jsonb_agg(jsonb_build_object('id',id,'edition',edition,'earned',earned)) from awards where earned is not null),'[]'),
     jsonb_build_object(
+      'nutrition',coalesce((select jsonb_object_agg(k,val) from (select k,max(val) val from nutrition_scores group by k) best),'{}'),
+      'foodGoals',coalesce((select jsonb_object_agg(dt,jsonb_build_array(cal_ok,protein_ok,carbs_ok,fat_ok)) from nutrition where cal_ok is not null),'{}'),
+      'water',coalesce((select jsonb_object_agg(dt,jsonb_build_array(hit,round(ml,4))) from hydration),'{}'),
       'performance',coalesce((select jsonb_object_agg(k,val) from (select k,max(val) val from performances group by k) best),'{}'),
       'schedule',coalesce((select jsonb_object_agg(ending,ok) from schedule_weeks),'{}'),
       'consistency',coalesce((select jsonb_object_agg(k,val) from (select k,max(val) val from scores group by k) best),'{}'),

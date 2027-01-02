@@ -1,4 +1,6 @@
 "use client";
+import NutritionStats from "./NutritionStats";
+import {useNutrition} from "@/components/NutritionProvider";
 import WorkoutRecords from "./WorkoutRecords";
 import {useRef,useState,useSyncExternalStore} from "react";
 import Image from "next/image";
@@ -19,11 +21,17 @@ function Badge({award,earned}:{award:Award;earned:boolean}){
 }
 export default function Achievements(){
   const {earned,history,summary,dismiss,metrics,message,user}=useAwards();
+  const {streak}=useNutrition();
   const [filter,setFilter]=useState("All");
   const [query,setQuery]=useState("");
   function progress(a:Award){
     const series=a.id.match(/^m15_([1-7])_/i)?.[1];
     const goal=Number(a.threshold?.replaceAll(",",""));
+    const nutrition=a.id.match(/^m17_([1-5])_/);
+    if(nutrition && goal){
+      const k=nutrition[1];
+      return {value:metrics?.nutrition?.[k]??0,goal,unit:k==="4"?"meals":k==="5"?"consecutive days":"days"};
+    }
     const performance=a.id.match(/^m16_(\d+)_/);
     const schedule=a.id.match(/^m15_([89])_/);
     if(performance || schedule){
@@ -124,6 +132,9 @@ export default function Achievements(){
           <Badge award={selected} earned={!!earned[selected.id]}/>
           <h2>{selected.name}</h2>
           <p>{selected.requirement}</p>
+          {selected.id.startsWith("m17_5_") && <small>Log two different meal categories each day. Current streak {streak} · Best {metrics?.nutrition?.[5]??0} days</small>}
+          {selected.id.startsWith("m17_4_") && <small>Each meal category, including Snacks, counts once per day.</small>}
+          {selected.id.startsWith("m17_3_") && <small>Meet your protein minimum and stay within your calorie, carb and fat budgets. Hydration is tracked separately.</small>}
           {selected.id.startsWith("m14_2_") && <small>Current streak {metrics?.current??0} · Best {metrics?.consistency?.[2]??0} days</small>}
           {selectedProgress && <>
             <progress className={styles.meter} max={selectedProgress.goal} value={Math.min(selectedProgress.goal,selectedProgress.value)}/>
@@ -161,9 +172,6 @@ function Statistics(){
   for(const f of food)protein.set(f.log_date,(protein.get(f.log_date)??0)+f.protein*f.servings);
   const best=[...protein].sort((a,b)=>b[1]-a[1])[0];
   if(best)rows.push(["Highest protein day",Math.round(best[1]*10)/10+" g · "+best[0]]);
-  if(dates.size) for(const k of ["calories","protein","carbs","fat"] as const){
-    rows.push(["Average daily "+k,Math.round(food.reduce((n,f)=>n+f[k]*f.servings,0)/dates.size)+(k==="calories"?" cal":" g")]);
-  }
   return <>
     <WorkoutRecords/>
     <ConsistencyCalendar/>
@@ -175,6 +183,7 @@ function Statistics(){
       {rows.map(([label,value])=><div className={styles.heading} key={label}>{label}<strong>{value}</strong></div>)}
       <small>Nutrition averages include only days with food logged.</small>
     </details>}
+    {start<=end && end && (period!=="Custom" || from) && <NutritionStats food={food} start={start} end={end}/>}
   </>;
 }
 

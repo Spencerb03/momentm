@@ -10,6 +10,7 @@ import type {Challenge,Workout} from "@/lib/types";
 import {loadAwards,type AwardSnapshot} from "@/lib/data/awards";
 
 export const tracked=new Set([
+  ...Array.from({length:5},(_,i)=>["bronze","silver","gold","platinum"].map(t=>"m17_"+(i+1)+"_"+t)).flat(),
   "m21_2","m21_5",
   ...Array.from({length:15},(_,i)=>["bronze","silver","gold","platinum"].map(t=>(i<13?"m16_"+(i+1):"m15_"+(i-5))+"_"+t)).flat(),
   "m13_1","m13_2","m13_14","m13_18","m13_19","m13_20",
@@ -19,7 +20,7 @@ export const tracked=new Set([
 
 function useAwardState(){
   const user=useAuth().session?.user.id;
-  const {foods,status}=useNutrition();
+  const {foods,goals,status}=useNutrition();
   const viewing=usePathname()==="/achievements";
   const [snapshot,setSnapshot]=useState<AwardSnapshot>();
   const [summary,setSummary]=useState(false);
@@ -53,7 +54,7 @@ function useAwardState(){
     const events=["momentm:awards","momentm:activity","focus","online"];
     events.forEach(event=>window.addEventListener(event,queueRefresh));
     return ()=>{active=false;clearTimeout(timer);clearTimeout(midnight);events.forEach(event=>window.removeEventListener(event,queueRefresh));};
-  },[user,foods,status,viewing]);
+  },[user,foods,goals,status,viewing]);
   const earned:Record<string,string>={};
   const history:Record<string,string[]>={};
   const unread:string[]=[];
