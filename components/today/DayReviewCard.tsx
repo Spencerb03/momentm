@@ -10,7 +10,7 @@ import {finishDay,getReview,reopenDay,reviewError} from "@/lib/data/reviews";
 import {getEntry} from "@/lib/data/journal";
 import {loadSchedule,type Schedule} from "@/lib/data/schedule";
 import type {ActiveChallenge} from "@/lib/data/challenges";
-import {endDate,isPausedOn,requirementMet} from "@/lib/challenges";
+import {endDate,isPausedOn,requirementMet,requirementOn} from "@/lib/challenges";
 import {formatDayLabel,formatTimestamp,todayKey,toDateKey} from "@/lib/dates";
 import {reviewHabits,reviewHighlight} from "@/lib/review";
 import {usePrefs} from "@/lib/prefsStore";
@@ -190,8 +190,9 @@ export default function DayReviewCard(props:Props){
   if(challenge){
     const c=challenge.challenge;
     if(date>=c.start_date && date<=endDate(c,challenge.pauses) && !isPausedOn(date,challenge.pauses)){
-      for(const req of challenge.requirements){
-        const met=requirementMet(req,date,{...challenge,habits:allHabits,logs,credit});
+      for(const row of challenge.requirements){
+        const req=requirementOn(row,date);
+        const met=requirementMet(req,date,{...challenge,habits:allHabits,logs,credit,workouts});
         const linked=goals.find(g=>g.id===req.habit_id);
         if(linked && linked.met===met && (req.target==null || req.target===daily.find(h=>h.id===linked.id)?.target)){
           linked.detail+=" · Challenge";

@@ -1,5 +1,6 @@
 "use client";
 
+import {quantity,displayQuantity,household,spoons} from "@/lib/foodQuantity";
 import type {PortionState} from "./mealDraft";
 import { useLayoutEffect, useRef, useState } from "react";
 import { extraFacts, macros, portionMultiplier, servingBasis, type Facts } from "@/lib/nutrition";
@@ -24,10 +25,24 @@ export default function Portion({ facts, count, setCount, barcode, manual, resto
   const [editing, setEditing] = useState(restored?.editing ?? (!label || !facts.name || required.some(({key}) => facts[key] == null)));
   const basis = servingBasis(label);
   const [size, setSize] = useState(restored?.size ?? String(basis.size));
+  const [customCup,setCustomCup]=useState(restored?.customCup??"");
+  const measure=household(label)??(!manual && quantity(customCup)?{unit:"cup",amount:(basis.unit==="g"?basis.size:1)/quantity(customCup)}:null);
+  const units:Record<string,number>={servings:1};
+  if(!manual && measure){
+    for(const u of Object.keys(spoons)) units[u]=spoons[u]/(measure.amount*spoons[measure.unit]);
+  }
+  if(!manual && ["g","ml"].includes(basis.unit)) units[basis.unit]=1/basis.size;
+  const [selected,setSelected]=useState(restored?.unit??(!manual && measure?measure.unit:"servings"));
+  const unit=Object.hasOwn(units,selected)?selected:"servings";
+  const [raw,setRaw]=useState(()=>restored?.amount??displayQuantity(portionMultiplier(Number(size),quantity(count),basis.size)/units[unit]));
+  const multiplier=quantity(raw)*units[unit];
   useLayoutEffect(()=>{
-    changed?.({facts:{...values,name,serving:label},size,count,editing});
-  },[changed,values,name,label,size,count,editing]);
-  const multiplier = portionMultiplier(Number(size), Number(count), basis.size);
+    changed?.({facts:{...values,name,serving:label},size,count,editing,unit,customCup,amount:raw});
+  },[changed,values,name,label,size,count,editing,unit,raw,customCup]);
+  function changeAmount(value:string,next=unit){
+    setRaw(value);
+    setCount(String(quantity(value)*units[next]));
+  }
 
   function toggleFacts() {
     if (editing) {
@@ -57,6 +72,7 @@ export default function Portion({ facts, count, setCount, barcode, manual, resto
       <input className="input" name="serving" required placeholder="e.g. 1 egg" value={label}
         onChange={e => {
           setLabel(e.target.value);
+          setSelected("servings");setRaw(count);setCustomCup("");
           setSize(String(servingBasis(e.target.value).size));
         }} />
     </label>
@@ -83,18 +99,32 @@ export default function Portion({ facts, count, setCount, barcode, manual, resto
     <label className="field">Food name
       <input className="input" name="name" placeholder="e.g. Scrambled eggs" required value={name} onChange={e=>setName(e.target.value)} />
     </label>
-    <div className={singleServing ? undefined : styles.factGrid}>
-      {manual ? labelInput : !singleServing && (
-        <label className="field">Serving size ({basis.unit})
-          <input className="input" type="number" inputMode="decimal" min="0.001" step="any" required
-            value={size} onChange={e => setSize(e.target.value)} />
-        </label>
-      )}
-      <label className="field">Servings eaten
-        <input className="input" type="number" inputMode="decimal" min="0.001" step="any" required
-          value={count} onChange={e => setCount(e.target.value)} />
+    {manual && labelInput}
+    <div className={styles.factGrid}>
+      <label className="field">Amount
+        <input className="input" type="text" required placeholder="e.g. 3/4" value={raw}
+          onChange={e=>changeAmount(e.target.value)}/>
+      </label>
+      <label className="field">Unit
+        <select className="input" value={unit} onChange={e=>{
+          const next=e.target.value;
+          setSelected(next);changeAmount(displayQuantity(multiplier/units[next]),next);
+        }}>
+          {Object.keys(units).map(u=><option key={u} value={u}>{u==="servings"?"Servings":u}</option>)}
+        </select>
       </label>
     </div>
+    {!manual && !household(label) && <details className={styles.details}>
+      <summary>Set a cup conversion</summary>
+      <label className="field">One cup equals how many {basis.unit==="g"?"grams":"label servings"}?
+        <input className="input" type="text" placeholder="From the label or a kitchen scale"
+          value={customCup} onChange={e=>{
+            setCustomCup(e.target.value);setSelected("servings");setRaw(count);
+          }}/>
+      </label>
+      <small>For this entry only. Select cup, tbsp or tsp above after entering the conversion.</small>
+    </details>}
+    {!multiplier && <small role="alert">Enter an amount like 3/4, 1 1/2 or 0.75.</small>}
     {/* Persist the equivalent label servings so portion edits never rewrite saved facts. */}
     <input type="hidden" name="servings" value={multiplier} />
     {manual && <>
@@ -105,9 +135,7 @@ export default function Portion({ facts, count, setCount, barcode, manual, resto
       <section className={styles.portion} aria-label="Nutrition for your portion">
         <div aria-live="polite">
           <div className={styles.row}>
-            <span>Your portion{multiplier > 0 && (manual || singleServing
-              ? ` · ${format(multiplier)} ${multiplier === 1 ? "serving" : "servings"}`
-              : ` · ${format(Number(size) * Number(count))} ${basis.unit}`)}</span>
+            <span>Your portion{multiplier>0 && " · "+raw+" "+(unit==="servings" && multiplier===1?"serving":unit)}</span>
             <strong>{amount(values.calories, " cal")}</strong>
           </div>
           <dl className={styles.portionMacros}>

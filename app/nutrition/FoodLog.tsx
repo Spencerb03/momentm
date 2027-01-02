@@ -1,5 +1,6 @@
 "use client";
 
+import {household,displayQuantity} from "@/lib/foodQuantity";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { addDays, parseDateKey, todayKey, weekRange } from "@/lib/dates";
@@ -160,7 +161,7 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
               {!entries.length && <p>Nothing logged yet.</p>}
               {entries.map(food => <div key={food.id}><button className={styles.entry} onClick={() => setEdit({ meal, food })}>
                 {food.name} · {pretty(food.calories * food.servings)} cal
-                <small>{food.ingredients && servingBasis(food.serving).unit === "g" && `${pretty(servingBasis(food.serving).size*food.servings)} g · `}{food.servings.toLocaleString("en-US",{maximumFractionDigits:2})} × {food.serving} · Edit</small>
+                <small>{food.ingredients && servingBasis(food.serving).unit === "g" && `${pretty(servingBasis(food.serving).size*food.servings)} g · `}{household(food.serving)?displayQuantity(food.servings*household(food.serving)!.amount)+" "+household(food.serving)!.unit:displayQuantity(food.servings)+" × "+food.serving} · Edit</small>
               </button>
               {food.ingredients && <details className={styles.ingredients}>
                 <summary>Ingredients for this portion</summary>

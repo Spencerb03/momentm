@@ -10,6 +10,7 @@ import type {
   ChallengePause,
   ChallengeRequirement,
   ChallengeStatus,
+  RequirementSettings,
 } from "@/lib/types";
 
 function db() {
@@ -41,6 +42,20 @@ export async function listRequirements(challengeId: string): Promise<ChallengeRe
   return rows.map((r) => ({ ...r, target: r.target === null || r.target === undefined ? null : Number(r.target) }));
 }
 
+export async function editRequirement(row:ChallengeRequirement,next:RequirementSettings,start:string){
+  if(row.previous_rules?.some(h=>h.until>start))throw Error("Check your local date before replacing a later rule.");
+  const history=(row.previous_rules??[]).filter(h=>h.until<start);
+  if(!row.previous_rules?.some(h=>h.until===start)){
+    history.push({until:start,label:row.label,habit_id:row.habit_id,target:row.target,workout_rule:row.workout_rule??null});
+  }else history.push(row.previous_rules.find(h=>h.until===start)!);
+  const version=row.rule_version??0;
+  const {data,error}=await db().from("challenge_requirements")
+    .update({...next,previous_rules:history,rule_version:version+1})
+    .eq("id",row.id).eq("rule_version",version).select("id").maybeSingle();
+  if(error)throw Error(error.message);
+  if(!data)throw Error("This challenge changed elsewhere. Reload before editing.");
+}
+
 export async function listChecks(requirementIds: string[]): Promise<ChallengeCheck[]> {
   if (requirementIds.length === 0) return [];
   return check(
@@ -58,7 +73,7 @@ export type NewChallenge = Pick<
   Challenge,
   "name" | "length_days" | "mode" | "cheat_days_allowed" | "start_date"
 >;
-export type NewRequirement = { label: string; habit_id: string | null; target: number | null };
+export type NewRequirement = RequirementSettings;
 
 /** Creates a challenge and its checklist. Fails if one is already active. */
 export async function createChallenge(
@@ -75,6 +90,7 @@ export async function createChallenge(
     habit_id: r.habit_id,
     target: r.target,
     sort_order: i,
+    ...(r.workout_rule?{workout_rule:r.workout_rule}:{}),
   }));
   const { error } = await db().from("challenge_requirements").insert(rows);
   if (error) {
@@ -82,6 +98,7 @@ export async function createChallenge(
     await db().from("challenges").delete().eq("id", challenge.id);
     throw new Error(error.message);
   }
+  if(typeof window!=="undefined")window.dispatchEvent(new Event("momentm:activity"));
   return challenge;
 }
 

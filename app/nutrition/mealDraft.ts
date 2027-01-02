@@ -5,7 +5,7 @@ import type {Facts,FoodInput,Meal,Recipe} from "@/lib/nutrition";
 import type {CatalogFood} from "@/lib/foodCatalog";
 import type {Product} from "@/lib/productSearch";
 
-export type PortionState={facts:Partial<Facts>;size:string;count:string;editing:boolean};
+export type PortionState={customCup?:string;unit?:string;amount?:string;facts:Partial<Facts>;size:string;count:string;editing:boolean};
 export type FoodState=PortionState & {code:string;matched:string;source:string;portion:string};
 export type Selection={product?:Product;catalog?:CatalogFood;initial?:FoodInput;index?:number;scan?:boolean;state?:FoodState};
 export type Matches={query:string;items:Product[];more:boolean;limit:number;menuLimit:number};
@@ -21,7 +21,7 @@ export function useMealDraft(saved:Entry|undefined,fields:MealDraft,enabled:bool
 }
 
 export type TemplateDraft=MealDraft & {
-  recipe:Recipe|null;name:string;templateId?:string;view:"foods"|"draft";inIngredient:boolean;
+  swap?:number;recipe:Recipe|null;name:string;templateId?:string;view:"foods"|"draft";inIngredient:boolean;
 };
 
 export function useNutritionDraft(saved:Entry|undefined,fields:MealDraft | TemplateDraft,enabled:boolean,

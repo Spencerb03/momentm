@@ -71,9 +71,11 @@ export default function TodayHabits() {
         setError("");setChallengeMsg("");refresh();
       }
     };
+    window.addEventListener("momentm:activity",refresh);
     window.addEventListener("momentm:refresh",refresh);
     window.addEventListener("momentm:review-refresh",reviewRefresh);
     return ()=>{
+      window.removeEventListener("momentm:activity",refresh);
       window.removeEventListener("momentm:refresh",refresh);
       window.removeEventListener("momentm:review-refresh",reviewRefresh);
     };
@@ -238,6 +240,7 @@ export default function TodayHabits() {
             <ActiveChallengeCard
               date={date}
               active={challenge}
+              workouts={workouts}
               onActiveChange={setChallenge}
               habits={habits}
               logs={logs}

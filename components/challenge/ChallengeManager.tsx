@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Card from "@/components/Card";
 import DateSwitcher from "@/components/today/DateSwitcher";
+import EditRequirement from "./EditRequirement";
 import ChallengeChecklist from "./ChallengeChecklist";
 import SetupDrafts,{useSetupDrafts} from "../drafts/SetupDrafts";
 import ChallengeStartForm from "./ChallengeStartForm";
@@ -57,6 +58,7 @@ export default function ChallengeManager() {
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [loaded, setLoaded] = useState(false);
   const {rows,opening,open,close}=useSetupDrafts("challenge");
+  const [editing,setEditing]=useState("");
   const [date, setDate] = useState(todayKey);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -143,7 +145,7 @@ export default function ChallengeManager() {
 
   // ---------- Active challenge ----------
   const { challenge } = active;
-  const data: ChallengeData = { ...active, habits, logs, credit: buildCredit(habits, workouts) };
+  const data: ChallengeData = { ...active, habits, logs, workouts, credit: buildCredit(habits, workouts) };
   const s = summarize(challenge, data, today);
   const pauses = active.pauses;
   const ongoingPause = pauses.find((p) => p.end_date === null);
@@ -208,7 +210,7 @@ export default function ChallengeManager() {
       await setChallengeStatus(challenge.id, "failed", today);
       await createChallenge(
         { ...pickSettings(challenge), start_date: today },
-        active.requirements.map((r) => ({ label: r.label, habit_id: r.habit_id, target: r.target })),
+        active.requirements.map((r) => ({ label: r.label, habit_id: r.habit_id, target: r.target,workout_rule:r.workout_rule })),
       );
       setDate(today);
       await load();
@@ -259,6 +261,14 @@ export default function ChallengeManager() {
           {s.pausedDays > 0 && ` · ${s.pausedDays} paused ${s.pausedDays === 1 ? "day" : "days"}`}
           {s.exemptionsUsed > 0 && ` · ${s.exemptionsUsed} ${s.exemptionsUsed === 1 ? "exemption" : "exemptions"} used`}
         </p>
+        {!s.finished && <details className="stack-tight">
+          <summary className="link-button">Edit challenge</summary>
+          <p className="small muted">Choose a requirement to change its name, linked habit or workout goal.</p>
+          {active.requirements.map(r=><div key={r.id} className="stack-tight">
+            <button type="button" className="btn" onClick={()=>setEditing(editing===r.id?"":r.id)}>{editing===r.id?"Cancel edit":r.label}</button>
+            {editing===r.id && <EditRequirement row={r} habits={habits} done={async()=>{await load();setEditing("");setDate(todayKey());}}/>}
+          </div>)}
+        </details>}
         {ongoingPause ? (
           <div className="pause-row">
             <p className="small">

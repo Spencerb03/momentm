@@ -100,7 +100,12 @@ export type Challenge = {
 };
 
 /** One item on a challenge's daily checklist. habit_id links it to a habit. */
+export type ChallengeWorkoutRule={frequency:"daily"|"weekly";minutes:number;days:number;distinctDays:boolean};
+export type RequirementSettings={label:string;habit_id:string|null;target:number|null;workout_rule?:ChallengeWorkoutRule|null};
 export type ChallengeRequirement = {
+  workout_rule?:ChallengeWorkoutRule|null;
+  previous_rules?:(RequirementSettings & {until:string})[];
+  rule_version?:number;
   id: string;
   challenge_id: string;
   label: string;

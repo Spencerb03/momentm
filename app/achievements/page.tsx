@@ -1,0 +1,108 @@
+"use client";
+import {useRef,useState} from "react";
+import Image from "next/image";
+import {Trophy,tracked,useAwards} from "@/components/Awards";
+import {todayKey,weekRange,formatLongDate} from "@/lib/dates";
+import {workoutStats} from "@/lib/stats";
+import catalog from "./catalog.json";
+import styles from "./awards.module.css";
+
+const groups=Array.from(new Set(catalog.map(r=>r.category)));
+type Award=typeof catalog[number];
+function Badge({award,earned}:{award:Award;earned:boolean}){
+  if(award.hidden)return <Image alt="" src="/secret_locked.svg" width={65} height={65}/>;
+  if(earned)return <span className={styles.medal}><Trophy size={32}/></span>;
+  return <svg aria-hidden width="65" height="65" viewBox="0 0 70 70" fill="none" stroke="currentColor" strokeWidth="2.3" strokeDasharray="1 6" strokeLinecap="round">
+    {award.type==="tier"?<path d="M35 3L63 19V51L35 67L7 51V19Z"/>:award.category.startsWith("Journey")?<path d="M7 11Q35 -2 63 11V32Q61 54 35 67Q9 54 7 32Z"/>:<circle cx="35" cy="35" r="30"/>}
+  </svg>;
+}
+export default function Achievements(){
+  const {earned,unread,message,user}=useAwards();
+  const [stats,setStats]=useState(false);
+  const [selected,select]=useState<Award>();
+  const modal=useRef<HTMLDialogElement>(null);
+  const key="momentm.awards.open."+user;
+  const [open,setOpen]=useState<string[]>(()=>{
+    try{return JSON.parse(localStorage.getItem(key)??"[]");}catch{return [];}
+  });
+  function expand(next:string[]){
+    setOpen(next);
+    try{localStorage.setItem(key,JSON.stringify(next));}catch{}
+  }
+  const count=Object.keys(earned).length;
+  return <div className="stack">
+    <h1>{stats?"Statistics":"Achievements"}</h1>
+    <div className={styles.tabs}>{["Achievements","Statistics"].map((label,i)=><button key={label} className={stats===!!i?"btn btn-primary":"btn"} aria-pressed={stats===!!i} onClick={()=>setStats(!!i)}>{label}</button>)}</div>
+    {message?<p role="status">{message}</p>:stats?<Statistics/>:<>
+      <section className={styles.hero}>
+        <Trophy size={42}/><div><strong>{count} earned</strong><p>{tracked.size} awards tracking · {catalog.length} in the catalog</p></div>
+  
+      </section>
+      <small className="muted">Preview · Tracking first workouts, activities, meals and challenge starts. Other awards and final artwork are coming later.</small>
+      <div className="row-actions"><button className="link-button" onClick={()=>expand(groups)}>Expand all</button><button className="link-button" onClick={()=>expand([])}>Collapse all</button></div>
+      {groups.map(group=>{
+        const awards=catalog.filter(a=>a.category===group);
+        const expanded=open.includes(group);
+        return <section key={group} className={styles.section}>
+          <button className={styles.heading} aria-expanded={expanded} onClick={()=>expand(expanded?open.filter(x=>x!==group):[...open,group])}>
+            <strong>{group.replace(" achievements","")}</strong>
+            <span>{awards.some(a=>unread.includes(a.id))?"● ":""}{awards.length} {expanded?"−":"+"}</span>
+          </button>
+          {expanded && <div className={styles.grid}>{awards.map(a=><button key={a.id} onClick={()=>{
+            select(a);modal.current?.showModal();
+          }}>
+            <Badge award={a} earned={!!earned[a.id]}/>
+            <strong>{a.name}</strong>
+            <small>{unread.includes(a.id)?"New":earned[a.id]?"Earned":a.tier??(tracked.has(a.id)?"Locked":"")}</small>
+          </button>)}</div>}
+        </section>;
+      })}
+      <dialog ref={modal} className="sync-sheet">
+        {selected && <div className={styles.detail}>
+          <Badge award={selected} earned={!!earned[selected.id]}/>
+          <h2>{selected.name}</h2>
+          <p>{selected.requirement}</p>
+          {!selected.hidden && <small>{earned[selected.id]?"Earned "+formatLongDate(earned[selected.id]):tracked.has(selected.id)?"Locked":"Tracking coming later"}</small>}
+          <button className="btn" onClick={()=>modal.current?.close()}>Close</button>
+        </div>}
+      </dialog>
+    </>}
+  </div>;
+}
+function Statistics(){
+  const {workouts,foods,challenges}=useAwards();
+  const today=todayKey();
+  const [period,setPeriod]=useState("All time");
+  const [from,setFrom]=useState(weekRange(today).start);
+  const [to,setTo]=useState(today);
+  const start=period==="This week"?weekRange(today).start:period==="This month"?today.slice(0,7)+"-01":period==="This year"?today.slice(0,4)+"-01-01":period==="Custom"?from:"";
+  const end=period==="Custom"?to:today;
+  const inside=(day:string)=>day>=start && day<=end;
+  const activity=workouts.filter(w=>inside(w.workout_date));
+  const stats=workoutStats(activity,end,"all");
+  const food=foods.filter(f=>inside(f.log_date));
+  const dates=new Set(food.map(f=>f.log_date));
+  const started=challenges.filter(c=>inside(c.start_date));
+  const rows=[
+    ["Workouts",stats.count],["Workout time",stats.minutes+" min"],["Workout days",new Set(activity.map(w=>w.workout_date)).size],
+    ["Days with food logged",dates.size],["Challenges started",started.length],
+    ["Challenges completed",challenges.filter(c=>c.status==="completed" && c.ended_on && inside(c.ended_on)).length]
+  ];
+  const protein=new Map<string,number>();
+  for(const f of food)protein.set(f.log_date,(protein.get(f.log_date)??0)+f.protein*f.servings);
+  const best=[...protein].sort((a,b)=>b[1]-a[1])[0];
+  if(best)rows.push(["Highest protein day",Math.round(best[1]*10)/10+" g · "+best[0]]);
+  if(dates.size) for(const k of ["calories","protein","carbs","fat"] as const){
+    rows.push(["Average daily "+k,Math.round(food.reduce((n,f)=>n+f[k]*f.servings,0)/dates.size)+(k==="calories"?" cal":" g")]);
+  }
+  return <>
+    <select className="input" aria-label="Time period" value={period} onChange={e=>setPeriod(e.target.value)}>
+      {["This week","This month","This year","All time","Custom"].map(o=><option key={o}>{o}</option>)}
+    </select>
+    {period==="Custom" && <div className="field-row"><label className="field">From<input type="date" className="input" value={from} onChange={e=>setFrom(e.target.value)}/></label><label className="field">Through<input type="date" className="input" value={to} max={today} onChange={e=>setTo(e.target.value)}/></label></div>}
+    {start>end || !end || (period==="Custom" && !from)?<p>Choose a valid date range.</p>:<details className="card" open><summary>Overview</summary>
+      {rows.map(([label,value])=><div className={styles.heading} key={label}>{label}<strong>{value}</strong></div>)}
+      <small>Nutrition averages include only days with food logged.</small>
+    </details>}
+  </>;
+}

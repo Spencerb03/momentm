@@ -25,6 +25,7 @@ import type {
   ChallengeRequirement,
   Habit,
   HabitLog,
+  Workout,
 } from "./types";
 
 /** `targets` suggests a goal by the linked habit's unit (lowercase), e.g. { oz: 128 }. */
@@ -146,8 +147,9 @@ export function applyChallengeGoals(
   ) {
     return { habits, overridden };
   }
+  const effective=active.requirements.map(r=>requirementOn(r,date));
   const result = habits.map((h) => {
-    const req = active.requirements.find((r) => r.habit_id === h.id && r.target !== null);
+    const req = effective.find((r) => r.habit_id === h.id && r.target !== null);
     if (!req || h.tracking_type !== "numeric" || h.frequency !== "daily") return h;
     overridden.add(h.id);
     return { ...h, target: req.target as number, goal_history: [] };
@@ -203,11 +205,18 @@ export function pausedDayCount(pauses: PauseSpan[], today: string = todayKey()):
   return n;
 }
 
+export function requirementOn(row:ChallengeRequirement,date:string):ChallengeRequirement{
+  const saved=row.previous_rules?.find(h=>date<h.until);
+  return saved?{...row,...saved,rule_version:0,previous_rules:undefined}:row;
+}
+
 export type ChallengeData = {
+  challenge?:Challenge;
   requirements: ChallengeRequirement[];
   checks: ChallengeCheck[];
   cheatDays: ChallengeCheatDay[];
   habits: Habit[];
+  workouts?: Workout[];
   logs: HabitLog[]; // hand-logged entries
   credit?: Credit; // what workouts add (see lib/workoutCredit.ts)
   pauses?: PauseSpan[];
@@ -218,7 +227,46 @@ export function isExempt(req: ChallengeRequirement, date: string, d: ChallengeDa
   return (d.exemptions ?? []).some((e) => e.requirement_id === req.id && e.exempt_date === date);
 }
 
+// Only infer rules for unlinked, built-in workout labels. Preserve custom and manual checks.
+export function workoutRequirement(req:ChallengeRequirement,date:string,d:ChallengeData){
+  if(req.habit_id || !d.workouts) return null;
+  const rule=req.workout_rule;
+  if(rule){
+    const weekly=rule.frequency==="weekly";
+    const start=weekly?addDays(date,-((parseDateKey(date).getDay()+6)%7)):date;
+    const limit=weekly?addDays(start,6):date;
+    const end=d.challenge?endDate(d.challenge,d.pauses):limit;
+    const first=d.challenge && d.challenge.start_date>start?d.challenge.start_date:start;
+    const due=end<limit?end:limit;
+    const valid=(day:string)=>day>=first && day<=due && !isPausedOn(day,d.pauses??[]);
+    const days=Array.from({length:weekly?7:1},(_,i)=>addDays(start,i)).filter(valid);
+    const sessions=d.workouts.filter(w=>valid(w.workout_date) && w.workout_date<=date && w.duration_minutes>=rule.minutes);
+    const count=rule.distinctDays?new Set(sessions.map(w=>w.workout_date)).size:sessions.length;
+    const target=Math.min(rule.days,Math.max(1,days.length));
+    const pending=weekly && date<due && count<target;
+    return {met:count>=target,pending,text:count+" / "+target+" workouts · "+rule.minutes+"+ min"+(pending?" · Week in progress":"")};
+  }
+  if(req.rule_version || req.previous_rules?.length) return null;
+  const label=req.label.trim().toLowerCase();
+  const hard=label==="two 45-minute workouts (one outdoors)";
+  const minutes=label==="45 minutes of activity";
+  const single=label.match(/^(?:(?:1|one|a) )?(\d+)\s*[- ]?\s*min(?:ute)?s?\s*(?:workout|exercise)(?: (?:per day|daily|a day))?$/);
+  if(!hard && !minutes && !single) return null;
+  const sessions=d.workouts.filter(w=>w.workout_date===date);
+  if(minutes){
+    const total=sessions.reduce((sum,w)=>sum+w.duration_minutes,0);
+    return {met:total>=45,text:total+" / 45 minutes"};
+  }
+  const threshold=hard?45:Number(single?.[1]);
+  const eligible=sessions.filter(w=>w.duration_minutes>=threshold);
+  const outside=eligible.some(w=>w.setting==="outdoor");
+  const target=hard?2:1;
+  return {met:eligible.length>=target && (!hard || outside),
+    text:Math.min(target,eligible.length)+" / "+target+" workouts of "+threshold+"+ min"+(hard?(outside?" · Outdoor done":" · Outdoor needed"):"")};
+}
+
 export function requirementMet(req: ChallengeRequirement, date: string, d: ChallengeData): boolean {
+  req=requirementOn(req,date);
   if (isExempt(req, date, d)) return true;
   if (req.habit_id) {
     const habit = goalHabit(req, d.habits);
@@ -229,7 +277,9 @@ export function requirementMet(req: ChallengeRequirement, date: string, d: Chall
       return status === "done" || status === "within_limit";
     }
   }
-  return d.checks.some((c) => c.requirement_id === req.id && c.check_date === date);
+  const activity=workoutRequirement(req,date,d);
+  if(req.workout_rule)return !!activity?.met || !!activity?.pending;
+  return !!activity?.met || d.checks.some((c) => c.requirement_id === req.id && c.check_date === date);
 }
 
 export function isCheatDay(date: string, d: ChallengeData): boolean {

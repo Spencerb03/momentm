@@ -12,6 +12,7 @@ import { copyFood, libraryFoods, pastMeals, type LibraryFood, type PastMeal } fr
 import { meals, totals, type FoodInput, type Meal } from "@/lib/nutrition";
 import IngredientMatch from "./IngredientMatch";
 import RecipeImport from "./RecipeImport";
+import {equivalentServings} from "@/lib/foodQuantity";
 import {scaleRecipe} from "@/lib/recipeScaling";
 import {importedFoods,type ImportedRecipe} from "@/lib/recipeImport";
 import { emptyRecipe, RecipeFields, RecipeReview, RecipeFacts } from "./Recipe";
@@ -43,6 +44,8 @@ function AddFood({ meal: originalMeal, date, close, start,savedRow,resume }: Omi
   const {entries,discardTemplate}=useDrafts();
   const [templateRow]=useState(start && "resume" in start?start.resume:undefined);
   const restoredTemplate=templateRow?.content?.fields as TemplateDraft|undefined;
+  const [swap,setSwap]=useState<number|undefined>(restoredTemplate?.swap);
+  const [undo,setUndo]=useState<(()=>void)|null>(null);
   const [opening]=useState(templateRow??savedRow);
   const restored=opening?.content?.fields as MealDraft|undefined;
   const [batch]=useState(()=>restored?.batch??crypto.randomUUID());
@@ -79,7 +82,7 @@ function AddFood({ meal: originalMeal, date, close, start,savedRow,resume }: Omi
     JSON.stringify(recipe)!==JSON.stringify(template?.recipe??(recipe?emptyRecipe():null)) ||
     JSON.stringify(draft)!==JSON.stringify(template?.items.map(f=>copyFood(f,date,originalMeal,f.servings))??[]));
   const templateSave=useNutritionDraft(templateRow,{
-    recipe,templateId:template?.id??restoredTemplate?.templateId,name,meal,date:restoredTemplate?.date??date,
+    recipe,swap,templateId:template?.id??restoredTemplate?.templateId,name,meal,date:restoredTemplate?.date??date,
     items:draft??[],current,query,from,batch,view:view==="foods"?"foods":"draft",inIngredient:!!selection
   },making,templateId,kind,name.trim()||"Untitled "+kind,changed || !!templateRow);
   const autosave=making?templateSave:foodSave;
@@ -184,6 +187,11 @@ function AddFood({ meal: originalMeal, date, close, start,savedRow,resume }: Omi
   function choose(next:Selection){
     if((ordinary || making) && current && !window.confirm("Replace the unfinished food? Other meal items will stay.")) return;
     setCurrent(null);
+    if(swap!=null && draft?.[swap]){
+      const old=draft[swap];
+      next={...next,index:swap};
+      if(next.initial) next.initial={...next.initial,servings:equivalentServings(old.serving,old.servings,next.initial.serving)};
+    }
     setSelection(next);
   }
   function keep(item:FoodInput){
@@ -194,7 +202,14 @@ function AddFood({ meal: originalMeal, date, close, start,savedRow,resume }: Omi
   }
   function updateItem(index:number,change:FoodInput|boolean){
     if(!draft) return;
+    setUndo(null);
     if(recipe && building){
+      if(swap===index && typeof change!=="boolean"){
+        setDraft(draft.map((old,i)=>i===index?change:old));
+        setRecipe({...recipe,scaling:recipe.scaling?.map((r,i)=>({...r,base:i===index?change.servings:draft[i].servings}))});
+        setSwap(undefined);
+        return;
+      }
       const scaled=scaleRecipe(draft,recipe,index,change);
       setRecipe(scaled.recipe);
       setDraft(scaled.items);
@@ -204,6 +219,12 @@ function AddFood({ meal: originalMeal, date, close, start,savedRow,resume }: Omi
   }
   function reorder(index:number,remove:boolean){
     if(!draft) return;
+    setSwap(undefined);
+    setUndo(remove?()=>()=>{setDraft(draft);setRecipe(recipe);setCurrent(current);setUndo(null);}:null);
+    if(current?.index!=null){
+      const j=current.index;
+      setCurrent(j===index?null:{...current,index:j>index?j-1:j});
+    }
     const order=draft.map((_,i)=>i).filter(i=>i!==index);
     if(!remove) order.unshift(index);
     setDraft(order.map(i=>draft[i]));
@@ -240,7 +261,13 @@ function AddFood({ meal: originalMeal, date, close, start,savedRow,resume }: Omi
       await logMeal([item],batch);
       autosave.clear();
     }:undefined} ingredient={!!recipe} product={selection.product} catalog={selection.catalog} edit={{meal}} date={date} initial={selection.initial}
-    scan={selection.scan} close={() => setSelection(null)}
+    scan={selection.scan} close={() => {
+      if(recipe && selection.index!=null){
+        if(swap!=null){setCurrent(null);setSwap(undefined);}
+        show("draft");
+      }
+      setSelection(null);
+    }}
     onDraft={draft ? item => {
       setCurrent(null);
       updateItem(selection.index??draft.length,item);
@@ -282,7 +309,8 @@ function AddFood({ meal: originalMeal, date, close, start,savedRow,resume }: Omi
     {status && <p className="small muted">{status}</p>}
     {libraryError && <p className="small error-text">{libraryError}</p>}
     {view === "foods" && <>
-      {draft && <button className="link-button" onClick={() => show("draft")}>‹ {ordinary ? "Review "+meal+" · "+calories(totals(draft).calories) : recipe ? "Back to recipe" : "Back to meal draft"}</button>}
+      {swap!=null && draft?.[swap] && <small>Replacing {draft[swap].name} · check the new amount before saving.</small>}
+      {draft && <button className="link-button" onClick={() => {setSwap(undefined);show("draft");}}>‹ {ordinary ? "Review "+meal+" · "+calories(totals(draft).calories) : recipe ? "Back to recipe" : "Back to meal draft"}</button>}
       <input type="search" className="input" placeholder="Search foods, brands or restaurants" aria-label="Search foods or barcode"
         value={query} onChange={e => setQuery(e.target.value)} />
       <div className={styles.actions}>
@@ -339,13 +367,14 @@ function AddFood({ meal: originalMeal, date, close, start,savedRow,resume }: Omi
       {!building && !template && <p className="muted small">{from && <>Copied from {from}. </>}Saving adds these foods to {meal} on {target}.</p>}
       {template && view === "draft" && <p className="small muted">{building ? "Changes apply to future logs only." : "Changes apply only to this entry."}</p>}
       <fieldset disabled={busy} className={"field stack-tight "+(recipe && building?styles.recipeForm:"")}>
-        {recipe && building && <RecipeFields recipe={recipe} update={setRecipe} photoBusy={setBusy}/>}
+        {recipe && building && <RecipeFields recipe={recipe} update={value=>{setUndo(null);setRecipe(value);}} photoBusy={setBusy}/>}
         {recipe && building && draft.length===1 && draft[0].name==="Imported nutrition" && !current &&
           <RecipeImport replace source={[name,recipe.yieldCount+" servings",recipe.notes].filter(Boolean).join("\n")} open={data=>{
             if(!data.items) return;
             setDraft(importedFoods(data,meal,date));
             setRecipe({...recipe,scaling:undefined,yieldCount:data.recipe.yieldCount});
           }}/>}
+        {recipe && undo && <button type="button" className="link-button" onClick={undo}>Undo ingredient removal</button>}
         {recipe && building && draft.length>1 && <p className="small muted">Checked ingredients scale with the main ingredient.</p>}
         {recipe && view === "preview" ? <RecipeReview recipe={recipe} items={draft} name={name} onLog={item=>saveMeal(false,item)}/> :
         view === "preview" ? draft.map((item,i) => <div key={i} className={styles.row}>
@@ -357,20 +386,24 @@ function AddFood({ meal: originalMeal, date, close, start,savedRow,resume }: Omi
               <input aria-label={"Scale "+item.name+" with "+draft[0].name} type="checkbox" disabled={!!current}
                 checked={recipe.scaling?.[i]?.linked??true} onChange={e=>updateItem(i,e.target.checked)}/>
             </label>}
-            <button className="link-button" aria-label={"Edit "+item.name} onClick={()=>choose({initial:item,index:i})}>
-              {item.name}<small>{calories(item.calories*item.servings)} · {Number((item.protein*item.servings).toFixed(1))} g protein</small>
-            </button>
+            <div className={styles.ingredientName}>
+              <button className="link-button" onClick={()=>choose({initial:item,index:i})}>{item.name}</button>
+              <small>{calories(item.calories*item.servings)} · {Number((item.protein*item.servings).toFixed(1))} g protein</small>
+              <button className="link-button small" onClick={()=>{setUndo(null);setSwap(i);show("foods");}}>Swap</button>
+            </div>
             <label>
               <input className="input" type="number" inputMode="decimal" min="0.001" step="any" aria-label={item.name+" quantity"}
                 value={item.servings || ""} onChange={e=>updateItem(i,{...item,servings:Number(e.target.value)})}/>
               <small>{/^1\s/.test(item.serving)?item.serving.slice(2):"× "+item.serving}</small>
             </label>
-            <details><summary aria-label={"Actions for "+item.name}>•••</summary>
-              <div className={styles.actions}>
-                {i>0 && <button className="btn" disabled={!!current} onClick={e=>{e.currentTarget.closest("details")?.removeAttribute("open");reorder(i,false);}}>Make main</button>}
-                <button className="btn" disabled={!!current} onClick={e=>{e.currentTarget.closest("details")?.removeAttribute("open");reorder(i,true);}}>Remove</button>
-              </div>
-            </details>
+            <div className={styles.ingredientTools}>
+              <button type="button" aria-label={"Make "+item.name+" main ingredient"} aria-pressed={i===0} disabled={i===0 || !!current} onClick={()=>reorder(i,false)}>
+                <svg width="19" height="19" viewBox="0 0 24 24" fill={i===0?"currentColor":"none"} stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M12 2l3 6.5 7 1-5 5 1.2 7-6.2-3.4-6.2 3.4L7 14.5l-5-5 7-1Z"/></svg>
+              </button>
+              <button type="button" aria-label={"Remove "+item.name} onClick={()=>reorder(i,true)}>
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>
+              </button>
+            </div>
           </div>)}
         </div> : draft.map((item, i) => <div key={i} className={styles.draftItem}>
           <div className={styles.row}>

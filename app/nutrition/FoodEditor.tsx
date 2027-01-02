@@ -121,6 +121,7 @@ export default function FoodEditor({ edit, date, close, initial, scan, onDraft, 
       const raw = form.get(key);
       return [key, raw === "" || raw == null ? null : Number(raw)];
     }));
+    if(!(Number(form.get("servings"))>0 && Number.isFinite(Number(form.get("servings"))))) return setError("Enter a valid amount.");
     const item = { ...values, ...extras, ...(initial?.ingredients ? {ingredients:initial.ingredients} : {}), name, serving, meal: edit.meal, log_date: date,
       barcode: barcode || null, servings: Number(form.get("servings")) };
     if (blocked || busy) return;

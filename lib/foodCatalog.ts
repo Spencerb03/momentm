@@ -17,7 +17,7 @@ export function indexCatalog(rows: CatalogFood[]) {
 // A few ubiquitous foods have unusually verbose USDA descriptions. Promote
 // these records for generic searches only, after matching every search term.
 const common: Record<string, number[]> = {
-  egg: [171287], "chicken breast": [171477], salmon: [175168],
+  "whipped cream":[170860], egg: [171287], "chicken breast": [171477], salmon: [175168],
   rice: [168878, 169704], "white rice": [168878], "brown rice": [169704],
   milk: [171265, 171267], avocado: [171705], potato: [170026, 170093],
   pasta: [169737], bread: [174924],

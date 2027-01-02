@@ -1237,6 +1237,10 @@ textarea.input {
 }
 
 .check-button.static {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  line-height: 1;
   cursor: default;
 }
 
@@ -2588,3 +2592,7 @@ html:has(dialog[open]) { overflow: hidden; }
   .app-header:has(.app-status) .brand-tagline { display:none; }
   .app-header:has(.app-status) .brand-name { font-size:1rem; }
 }
+
+.trophy-link {display:grid;place-items:center;position:relative;width:44px;height:44px;flex:none;color:var(--color-text-muted);margin-right:4px;}
+.trophy-link small {position:absolute;top:0;right:0;border-radius:14px;padding:1px 5px;background:var(--color-accent-fill);color:var(--color-on-accent);}
+@media(max-width:380px){.app-header .brand-tagline{display:none}.app-header .brand-name{font-size:1rem}}

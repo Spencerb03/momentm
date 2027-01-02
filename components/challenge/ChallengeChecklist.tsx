@@ -8,7 +8,7 @@
 
 import { useState } from "react";
 import HabitLogRow from "@/components/today/HabitLogRow";
-import { goalHabit, isExempt, requirementMet, type ChallengeData } from "@/lib/challenges";
+import { requirementOn, workoutRequirement, goalHabit, isExempt, requirementMet, type ChallengeData } from "@/lib/challenges";
 import { formatAmount, habitProgress } from "@/lib/progress";
 import { combinedValue } from "@/lib/workoutCredit";
 import type { ChallengeRequirement } from "@/lib/types";
@@ -31,7 +31,8 @@ export default function ChallengeChecklist({
 }) {
   return (
     <ul className="log-list">
-      {data.requirements.map((req) => {
+      {data.requirements.map((row) => {
+        const req=requirementOn(row,date);
         // The linked habit, with the challenge's goal applied (e.g. 128 oz).
         const habit = goalHabit(req, data.habits);
         const exempt = isExempt(req, date, data);
@@ -40,6 +41,17 @@ export default function ChallengeChecklist({
           onExempt && (exempt || !requirementMet(req, date, data)) ? (
             <ExemptControl exempt={exempt} onExempt={(on) => onExempt(req.id, on)} />
           ) : null;
+        if(req.workout_rule){
+          const activity=workoutRequirement(req,date,data);
+          return <li key={req.id} className="log-row">
+            <div className="log-main">
+              <span className={"check-button static"+(activity?.met || exempt?" checked":"")} aria-hidden>{activity?.met || exempt?"✓":activity?.pending?"–":""}</span>
+              <div className="log-info"><span className="habit-name">{req.label}</span>
+                <span className="muted small">{exempt?"Excused":activity?.text}</span>
+              </div>
+            </div>{exemptControl}
+          </li>;
+        }
         if (habit && !compact && onHabitChange) {
           return (
             <HabitLogRow
@@ -88,6 +100,7 @@ export default function ChallengeChecklist({
           <CheckItem
             key={`${req.id}-${date}`}
             req={req}
+            activity={workoutRequirement(req,date,data)}
             checked={requirementMet(req, date, data)}
             exempt={exempt}
             onCheck={onCheck}
@@ -132,6 +145,7 @@ function ExemptControl({ exempt, onExempt }: { exempt: boolean; onExempt: (on: b
 }
 
 function CheckItem({
+  activity,
   req,
   checked,
   exempt,
@@ -140,6 +154,7 @@ function CheckItem({
 }: {
   exempt: boolean;
   footer: React.ReactNode;
+  activity:ReturnType<typeof workoutRequirement>;
   req: ChallengeRequirement;
   checked: boolean;
   onCheck: (requirementId: string, on: boolean) => Promise<void>;
@@ -167,7 +182,7 @@ function CheckItem({
           className={checked ? "check-button checked" : "check-button"}
           aria-pressed={checked}
           aria-label={checked ? `Mark "${req.label}" not done` : `Mark "${req.label}" done`}
-          disabled={busy || exempt}
+          disabled={busy || exempt || activity?.met}
           onClick={toggle}
         >
           {checked ? "✓" : ""}
@@ -175,7 +190,7 @@ function CheckItem({
         <div className="log-info">
           <span className="habit-name">{req.label}</span>
           <span className="muted small">
-            {exempt ? <span className="excused-text">Excused</span> : checked ? "Done" : "Not done"}
+            {exempt ? <span className="excused-text">Excused</span> : activity?.met ? activity.text : checked ? "Done" : activity?.text??"Not done"}
           </span>
         </div>
       </div>

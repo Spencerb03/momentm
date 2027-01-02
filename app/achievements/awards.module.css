@@ -1,0 +1,16 @@
+.tabs {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.hero,.section {border-radius:18px;background:var(--color-surface);border:1px solid var(--color-border);overflow:hidden}
+.hero {display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:20px;background:var(--color-accent-soft)}
+.hero strong {font-size:1.45rem}
+.hero p {font-size:.85rem;margin:3px 0}
+.heading,.grid button {border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.heading {display:flex;justify-content:space-between;align-items:center;text-align:left;width:100%;padding:16px;gap:10px}
+.heading span {white-space:nowrap;color:var(--color-accent)}
+.grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(92px,33.3%),1fr));padding:6px 10px 16px;row-gap:12px}
+.grid button,.detail {display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:5px;overflow-wrap:anywhere;min-width:0}
+.grid button {font-size:.8rem}
+.grid small {text-transform:capitalize;color:var(--color-accent)}
+.grid svg,.detail svg {color:var(--color-text-muted)}
+.medal {display:grid;place-items:center;border-radius:50%;height:65px;width:65px;background:linear-gradient(140deg,#f6f4c4,#cf9b52 68%,#ffdf98);border:4px double #986329}
+.medal svg {color:#24483c}
+.detail {gap:16px;padding:24px}

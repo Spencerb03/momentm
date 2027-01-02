@@ -9,7 +9,7 @@ import ChallengeChecklist from "@/components/challenge/ChallengeChecklist";
 import { setCheck, type ActiveChallenge } from "@/lib/data/challenges";
 import { dayComplete, dayNumber, endDate, isPausedOn } from "@/lib/challenges";
 import type { Credit } from "@/lib/workoutCredit";
-import type { Habit, HabitLog } from "@/lib/types";
+import type { Habit, HabitLog, Workout } from "@/lib/types";
 
 export default function ActiveChallengeCard({
   date,
@@ -17,8 +17,10 @@ export default function ActiveChallengeCard({
   onActiveChange,
   habits,
   logs,
+  workouts,
   credit,
 }: {
+  workouts:Workout[];
   credit: Credit;
   date: string;
   active: ActiveChallenge;
@@ -44,7 +46,7 @@ export default function ActiveChallengeCard({
     );
   }
 
-  const data = { ...active, habits, logs, credit };
+  const data = { ...active, habits, logs, credit, workouts };
   const done = active.requirements.filter((r) => dayComplete(challenge, date, { ...data, requirements: [r] })).length;
   const complete = dayComplete(challenge, date, data);
 

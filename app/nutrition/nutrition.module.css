@@ -361,10 +361,8 @@
 .ingredient label small { text-align:center; }
 .dialog .ingredient input[type=checkbox] { width:20px;height:20px;min-height:0;accent-color:var(--color-accent); }
 .dialog .ingredient input[type=number] { min-height:38px;padding:4px;text-align:center;min-width:0;width:100%; }
-.ingredient summary { cursor:pointer;list-style:none;color:var(--color-accent); }
-.ingredient summary::-webkit-details-marker { display:none; }
-.ingredient details[open] .actions {
-  position:absolute;right:0;top:calc(50% + 20px);z-index:2;
-  background:var(--color-surface);padding:6px;
-  border:1px solid var(--color-border);border-radius:12px;
-}
+.ingredientName { min-width:0; overflow-wrap:anywhere; }
+.ingredientName button { text-align:left; padding:3px 0; }
+.ingredientTools {display:flex;flex-direction:column;}
+.ingredientTools button {display:grid;place-items:center;background:transparent;border:0;min-height:38px;color:var(--color-accent);cursor:pointer;}
+.ingredientTools button:last-child {color:var(--color-text-muted);}

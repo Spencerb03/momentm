@@ -1,5 +1,6 @@
 "use client";
 
+import {quantity,displayQuantity} from "@/lib/foodQuantity";
 import { useState } from "react";
 import Image from "next/image";
 import { macros, recipeServing, type Recipe, type FoodInput, type NutritionTotals } from "@/lib/nutrition";
@@ -96,7 +97,7 @@ export function RecipeReview({recipe,items,name,onLog}:{
   const [whole,setWhole]=useState(false);
   const [grams,setGrams]=useState(!!recipe.grams);
   const [amount,setAmount]=useState(String(recipe.grams??1));
-  const portion=Number(amount)/(grams ? recipe.grams || 1 : 1);
+  const portion=quantity(amount)/(grams ? recipe.grams || 1 : 1);
   const food=recipeServing(items,recipe,name);
   return <>
     {recipe.photo && <Photo src={recipe.photo}/>}
@@ -116,11 +117,11 @@ export function RecipeReview({recipe,items,name,onLog}:{
       <p style={{whiteSpace:"pre-wrap"}}>{recipe.notes}</p>
     </details>}
     <div className={styles.actions}>
-      <label className="field">Amount eaten<input className="input" type="number" inputMode="decimal" min="0.001" step="any"
+      <label className="field">Amount eaten<input className="input" type="text" placeholder="e.g. 3/4"
         value={amount} onChange={e=>setAmount(e.target.value)}/></label>
       <label className="field">Unit<select className="input" value={grams?"g":"servings"} disabled={!recipe.grams} onChange={e=>{
         const weight=e.target.value==="g";
-        setAmount(String(portion*(weight?recipe.grams || 1:1)));
+        setAmount(displayQuantity(portion*(weight?recipe.grams || 1:1)));
         setGrams(weight);
       }}><option value="servings">Servings</option>{recipe.grams && <option value="g">Grams</option>}</select></label>
     </div>

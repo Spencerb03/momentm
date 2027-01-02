@@ -1,4 +1,5 @@
 "use client";
+import {AwardsProvider,TrophyLink} from "./Awards";
 import { DraftProvider } from "./drafts/Drafts";
 import {ActiveBanner} from "./workouts/LiveWorkout";
 import {PushHealthProvider} from "./settings/PushHealth";
@@ -45,6 +46,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <ProfileProvider>
       <ThemeSync />
+      <NutritionProvider><AwardsProvider>
       <div className={collapsed ? "app-shell nav-collapsed" : "app-shell"}>
         <header className="app-header">
           <Link href="/" className="brand">
@@ -53,6 +55,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
           <AppStatus />
           <NotificationCenter />
+          <TrophyLink/>
           <Link
             href={PROFILE_HREF}
             className="profile-button"
@@ -65,9 +68,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <MainNav collapsed={collapsed} onToggle={toggle} />
 
         <main className="app-content">
-          <PushHealthProvider><DraftProvider><ActiveBanner floating/><NutritionProvider>{children}</NutritionProvider></DraftProvider></PushHealthProvider>
+          <PushHealthProvider><DraftProvider><ActiveBanner floating/>{children}</DraftProvider></PushHealthProvider>
         </main>
       </div>
+      </AwardsProvider></NutritionProvider>
     </ProfileProvider>
   );
 }

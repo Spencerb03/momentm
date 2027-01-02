@@ -35,6 +35,7 @@ export async function createWorkout(input: WorkoutInput, recordId?:string): Prom
     .select()
     .single();
   if (error) throw new Error(error.message);
+  if(typeof window!=="undefined")window.dispatchEvent(new Event("momentm:activity"));
   return toWorkout(data as Workout);
 }
 
@@ -46,12 +47,14 @@ export async function updateWorkout(id: string, input: WorkoutInput): Promise<Wo
     .select()
     .single();
   if (error) throw new Error(error.message);
+  if(typeof window!=="undefined")window.dispatchEvent(new Event("momentm:activity"));
   return toWorkout(data as Workout);
 }
 
 export async function deleteWorkout(id: string): Promise<void> {
   const { error } = await db().from("workouts").delete().eq("id", id);
   if (error) throw new Error(error.message);
+  if(typeof window!=="undefined")window.dispatchEvent(new Event("momentm:activity"));
 }
 
 /** Star or unstar a workout (Favorites). */
