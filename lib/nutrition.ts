@@ -169,3 +169,13 @@ export function weekNutrition(foods: Food[], goals: Goal[], dates: string[], key
     within:compared.filter(d=>d.value! <= d.target!).length, compared:compared.length,
     budget,used,targetDays:targeted.length, partial:known.some(d=>d.partial)};
 }
+
+// Overrides are absolute amounts on this plate, never changes to the saved batch.
+export function recipePlate(items:FoodInput[],recipe:Recipe,name:string,portion:number,overrides:Record<number,number>){
+  const adjusted=items.map((item,index)=>({...item,servings:overrides[index]??item.servings*portion/recipe.yieldCount}));
+  if(!(portion>0) || !Number.isFinite(portion) || adjusted.some(f=>!Number.isFinite(f.servings)||f.servings<0))return null;
+  const included=adjusted.filter(f=>f.servings>0);
+  if(!included.length)return null;
+  const facts=recipeServing(included,{yieldCount:1,grams:null},name);
+  return {...facts,serving:"1 adjusted portion"};
+}

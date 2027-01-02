@@ -1,9 +1,9 @@
 "use client";
 
-import {quantity,displayQuantity} from "@/lib/foodQuantity";
+import {quantity,displayQuantity,household} from "@/lib/foodQuantity";
 import { useState } from "react";
 import Image from "next/image";
-import { macros, recipeServing, type Recipe, type FoodInput, type NutritionTotals } from "@/lib/nutrition";
+import { macros, recipeServing, recipePlate, servingBasis, type Recipe, type FoodInput, type NutritionTotals } from "@/lib/nutrition";
 import styles from "./nutrition.module.css";
 
 const fmt = (n:number) => n.toLocaleString("en-US",{maximumFractionDigits:2});
@@ -98,6 +98,26 @@ export function RecipeReview({recipe,items,name,onLog}:{
   const [grams,setGrams]=useState(!!recipe.grams);
   const [amount,setAmount]=useState(String(recipe.grams??1));
   const portion=quantity(amount)/(grams ? recipe.grams || 1 : 1);
+  const [edits,setEdits]=useState<Record<number,string>>({});
+  const customized=Object.keys(edits).length>0;
+  const measures=items.map(f=>{
+    const volume=household(f.serving);
+    const basis=servingBasis(f.serving);
+    if(volume)return volume;
+    if(basis.unit==="label serving")return {amount:1,unit:"× "+f.serving};
+    return {amount:basis.size,unit:basis.unit};
+  });
+  const overrides:Record<number,number>={};
+  for(const [index,value] of Object.entries(edits)){
+    const n=quantity(value);
+    overrides[Number(index)]=n>0?n/measures[Number(index)].amount:/^0+([.,]0+)?$/.test(value.trim())?0:NaN;
+  }
+  const plate=recipePlate(items,recipe,name,portion,overrides);
+  function adjust(i:number,value?:string){
+    const next={...edits};
+    if(value==null)delete next[i];else next[i]=value;
+    setEdits(next);
+  }
   const food=recipeServing(items,recipe,name);
   return <>
     {recipe.photo && <Photo src={recipe.photo}/>}
@@ -106,10 +126,6 @@ export function RecipeReview({recipe,items,name,onLog}:{
       <button className={whole?"btn btn-primary":"btn"} aria-pressed={whole} onClick={()=>setWhole(true)}>Full recipe</button>
     </div>
     <RecipeFacts sum={food} factor={whole?recipe.yieldCount:1} label={whole?`${fmt(recipe.yieldCount)} servings`:food.serving}/>
-    <details className={styles.details}>
-      <summary>Ingredients ({items.length})</summary>
-      {items.map((f,i)=><p key={i}>{f.name} · {fmt(f.servings/(whole?1:recipe.yieldCount))} × {f.serving}</p>)}
-    </details>
     {(recipe.instructions || recipe.notes || recipe.prep != null || recipe.cook != null) && <details className={styles.details}>
       <summary>Cooking details &amp; notes</summary>
       <p>{recipe.prep != null && `Prep ${recipe.prep} min `}{recipe.cook != null && `Cook ${recipe.cook} min`}</p>
@@ -125,9 +141,30 @@ export function RecipeReview({recipe,items,name,onLog}:{
         setGrams(weight);
       }}><option value="servings">Servings</option>{recipe.grams && <option value="g">Grams</option>}</select></label>
     </div>
-    {portion>0 && <RecipeFacts sum={food} factor={portion} label={fmt(portion)+(portion===1?" serving":" servings")}/>}
-    <button className="btn btn-primary" disabled={!(portion>0 && Number.isFinite(portion))} onClick={()=>onLog({
-      ...food, barcode:null, meal:items[0].meal, log_date:items[0].log_date, servings:portion,
+    {items.length===1 && items[0].name==="Imported nutrition"?
+      <small>To adjust toppings, open Edit recipe and split the combined nutrition into ingredients first.</small>:
+      <details className={styles.details}>
+        <summary>Adjust ingredients &amp; toppings ({items.length})</summary>
+        <p className="small muted">For this plate only. Enter fractions or 0 to skip. Edited amounts stay fixed when you change portion size.</p>
+        {items.map((f,i)=>{
+          const m=measures[i];
+          const value=edits[i]??displayQuantity(f.servings*portion*m.amount/recipe.yieldCount);
+          return <div className={styles.plateRow} key={i}>
+            <label>{f.name}<small>{m.unit}</small>
+              <input className="input" type="text" value={value} onFocus={e=>e.target.select()}
+                onChange={e=>adjust(i,e.target.value)} aria-label={f.name+" amount in "+m.unit}/>
+            </label>
+            <button type="button" className="link-button small" onClick={()=>adjust(i,edits[i]===undefined?"0":undefined)}>
+              {edits[i]===undefined?"Skip":"Reset"}
+            </button>
+          </div>;
+        })}
+        {customized && <button className="link-button small" type="button" onClick={()=>setEdits({})}>Reset all ingredients</button>}
+      </details>}
+    {plate?<RecipeFacts sum={plate} factor={1} label={customized?"Your adjusted portion":fmt(portion)+(portion===1?" serving":" servings")}/>:
+      <small role="alert">Enter a positive portion and valid amounts. Include at least one ingredient.</small>}
+    <button className="btn btn-primary" disabled={!plate} onClick={()=>plate && onLog({
+      ...(customized?plate:food), barcode:null, meal:items[0].meal, log_date:items[0].log_date, servings:customized?1:portion,
     })}>Log recipe</button>
   </>;
 }

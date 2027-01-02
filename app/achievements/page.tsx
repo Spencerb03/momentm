@@ -17,7 +17,31 @@ function Badge({award,earned}:{award:Award;earned:boolean}){
   </svg>;
 }
 export default function Achievements(){
-  const {earned,unread,message,user}=useAwards();
+  const {earned,history,summary,dismiss,metrics,message,user}=useAwards();
+  const [filter,setFilter]=useState("All");
+  const [query,setQuery]=useState("");
+  function progress(a:Award){
+    const series=a.id.match(/^m15_([1-7])_/i)?.[1];
+    const goal=Number(a.threshold?.replaceAll(",",""));
+    if(series && goal){
+      const total=metrics?.series[series]??0;
+      return {value:series==="2"?total/60:total,goal,unit:series==="2"?"hours":"workouts"};
+    }
+    if(a.id==="m21_3")return {value:metrics?.week??0,goal:3,unit:"types this week"};
+    if(a.id==="m15_month" || a.id==="m21_6")return {value:metrics?.month??0,goal:a.id==="m15_month"?5:4,unit:"types this month"};
+    return null;
+  }
+  function ratio(a:Award){const p=progress(a);return p?p.value/p.goal:0;}
+  function show(a:Award){select(a);modal.current?.showModal();}
+  const visible=catalog.filter(a=>{
+    if(![a.name,a.category,a.requirement,a.tier].join(" ").toLowerCase().includes(query.trim().toLowerCase()))return false;
+    if(filter==="Earned")return !!earned[a.id];
+    if(filter==="Locked")return tracked.has(a.id) && !earned[a.id];
+    if(filter==="In progress")return ratio(a)>0 && (!earned[a.id] || a.repeatable);
+    return true;
+  });
+  const recent=catalog.filter(a=>earned[a.id]).sort((a,b)=>earned[b.id].localeCompare(earned[a.id])).slice(0,6);
+  const next=catalog.filter(a=>!earned[a.id] && ratio(a)>0).sort((a,b)=>ratio(b)-ratio(a)).slice(0,6);
   const [stats,setStats]=useState(false);
   const [selected,select]=useState<Award>();
   const modal=useRef<HTMLDialogElement>(null);
@@ -30,30 +54,52 @@ export default function Achievements(){
     try{localStorage.setItem(key,JSON.stringify(next));}catch{}
   }
   const count=Object.keys(earned).length;
+  const selectedProgress=selected && progress(selected);
+  const dates=selected?history[selected.id]??[]:[];
+  function strip(title:string,list:Award[],recent:boolean){
+    return list.length>0 && <section className="stack-tight"><h2>{title}</h2>
+      <div className={styles.strip}>{list.map(a=><button key={a.id} onClick={()=>show(a)}>
+        <Badge award={a} earned={!!earned[a.id]}/><strong>{a.name}</strong>
+        <small>{recent?earned[a.id]:Math.min(100,Math.floor(100*ratio(a)))+"%"}</small>
+      </button>)}</div>
+    </section>;
+  }
   return <div className="stack">
     <h1>{stats?"Statistics":"Achievements"}</h1>
     <div className={styles.tabs}>{["Achievements","Statistics"].map((label,i)=><button key={label} className={stats===!!i?"btn btn-primary":"btn"} aria-pressed={stats===!!i} onClick={()=>setStats(!!i)}>{label}</button>)}</div>
     {message?<p role="status">{message}</p>:stats?<Statistics/>:<>
       <section className={styles.hero}>
-        <Trophy size={42}/><div><strong>{count} earned</strong><p>{tracked.size} awards tracking · {catalog.length} in the catalog</p></div>
-  
+        <Trophy size={42}/><div><strong>{count} of {tracked.size} earned</strong><p>{Math.round(100*count/tracked.size)}% of active awards · {catalog.length} in the catalog</p></div>
+        <progress className={styles.meter} value={count} max={tracked.size}/>
       </section>
-      <small className="muted">Preview · Tracking first workouts, activities, meals and challenge starts. Other awards and final artwork are coming later.</small>
+      {summary && <div className="card" role="status">Your history unlocked {count} awards. <button className="link-button" onClick={dismiss}>Dismiss</button></div>}
+      {strip("Recently earned",recent,true)}
+      {strip("Closest to unlocking",next,false)}
+      <small className="muted">Preview · Progress includes active awards only. Weekly and monthly awards finalize after the period ends. Artwork is temporary.</small>
+      <input className="input" type="search" aria-label="Search awards" placeholder="Search awards" value={query} onChange={e=>setQuery(e.target.value)}/>
+      <select className="input" aria-label="Filter awards" value={filter} onChange={e=>setFilter(e.target.value)}>
+        {["All","Earned","Locked","In progress"].map(f=><option key={f}>{f}</option>)}
+      </select>
+      {!visible.length && <small>No matching awards.</small>}
       <div className="row-actions"><button className="link-button" onClick={()=>expand(groups)}>Expand all</button><button className="link-button" onClick={()=>expand([])}>Collapse all</button></div>
       {groups.map(group=>{
-        const awards=catalog.filter(a=>a.category===group);
+        const awards=visible.filter(a=>a.category===group);
+        if(!awards.length)return null;
+        const live=catalog.filter(a=>a.category===group && tracked.has(a.id));
+        const done=live.filter(a=>earned[a.id]).length;
         const expanded=open.includes(group);
         return <section key={group} className={styles.section}>
           <button className={styles.heading} aria-expanded={expanded} onClick={()=>expand(expanded?open.filter(x=>x!==group):[...open,group])}>
             <strong>{group.replace(" achievements","")}</strong>
-            <span>{awards.some(a=>unread.includes(a.id))?"● ":""}{awards.length} {expanded?"−":"+"}</span>
+            <span>{live.length?done+" / "+live.length:awards.length+" planned"} {expanded?"−":"+"}</span>
           </button>
+          {!!live.length && <progress className={styles.meter} max={live.length} value={done}/>}
           {expanded && <div className={styles.grid}>{awards.map(a=><button key={a.id} onClick={()=>{
-            select(a);modal.current?.showModal();
+            show(a);
           }}>
             <Badge award={a} earned={!!earned[a.id]}/>
             <strong>{a.name}</strong>
-            <small>{unread.includes(a.id)?"New":earned[a.id]?"Earned":a.tier??(tracked.has(a.id)?"Locked":"")}</small>
+            <small>{earned[a.id]?(a.repeatable?"× "+history[a.id].length:"Earned"):a.tier??(tracked.has(a.id)?"Locked":"")}</small>
           </button>)}</div>}
         </section>;
       })}
@@ -62,7 +108,13 @@ export default function Achievements(){
           <Badge award={selected} earned={!!earned[selected.id]}/>
           <h2>{selected.name}</h2>
           <p>{selected.requirement}</p>
-          {!selected.hidden && <small>{earned[selected.id]?"Earned "+formatLongDate(earned[selected.id]):tracked.has(selected.id)?"Locked":"Tracking coming later"}</small>}
+          {selectedProgress && <>
+            <progress className={styles.meter} max={selectedProgress.goal} value={Math.min(selectedProgress.goal,selectedProgress.value)}/>
+            <small>{Number(selectedProgress.value.toFixed(2))} / {selectedProgress.goal} {selectedProgress.unit}</small>
+          </>}
+          {selected.repeatable && dates.length>0?<><strong>Earned × {dates.length}</strong>
+            <ol className={styles.history}>{dates.map(date=><li key={date}>{formatLongDate(date)}</li>)}</ol></>:
+          !selected.hidden && <small>{earned[selected.id]?"Earned "+formatLongDate(earned[selected.id]):tracked.has(selected.id)?"Locked":"Tracking coming later"}</small>}
           <button className="btn" onClick={()=>modal.current?.close()}>Close</button>
         </div>}
       </dialog>

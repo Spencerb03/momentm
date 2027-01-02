@@ -12,7 +12,7 @@ import { copyFood, libraryFoods, pastMeals, type LibraryFood, type PastMeal } fr
 import { meals, totals, type FoodInput, type Meal } from "@/lib/nutrition";
 import IngredientMatch from "./IngredientMatch";
 import RecipeImport from "./RecipeImport";
-import {equivalentServings} from "@/lib/foodQuantity";
+import {equivalentServings,quantity,displayQuantity} from "@/lib/foodQuantity";
 import {scaleRecipe} from "@/lib/recipeScaling";
 import {importedFoods,type ImportedRecipe} from "@/lib/recipeImport";
 import { emptyRecipe, RecipeFields, RecipeReview, RecipeFacts } from "./Recipe";
@@ -28,6 +28,13 @@ export type Start = {resume:Entry} | { template: SavedMeal } | { create: FoodInp
 type Props = { start?: Start; edit: Edit; date: string; close: () => void };
 type View = "foods" | "history" | "draft" | "saved" | "preview";
 const calories = (value: number) => Math.round(value).toLocaleString() + " cal";
+
+function IngredientQuantity({value,name,change}:{value:number;name:string;change:(n:number)=>void}){
+  const [raw,setRaw]=useState<string|null>(null);
+  return <input className="input" type="text" aria-label={name+" quantity"} placeholder="1/2"
+    value={raw??(value?displayQuantity(value):"")} onBlur={()=>setRaw(null)}
+    onChange={e=>{setRaw(e.target.value);change(quantity(e.target.value));}}/>;
+}
 
 export default function Editor(props: Props) {
   const { edit } = props;
@@ -392,8 +399,7 @@ function AddFood({ meal: originalMeal, date, close, start,savedRow,resume }: Omi
               <button className="link-button small" onClick={()=>{setUndo(null);setSwap(i);show("foods");}}>Swap</button>
             </div>
             <label>
-              <input className="input" type="number" inputMode="decimal" min="0.001" step="any" aria-label={item.name+" quantity"}
-                value={item.servings || ""} onChange={e=>updateItem(i,{...item,servings:Number(e.target.value)})}/>
+              <IngredientQuantity value={item.servings} name={item.name} change={servings=>updateItem(i,{...item,servings})}/>
               <small>{/^1\s/.test(item.serving)?item.serving.slice(2):"× "+item.serving}</small>
             </label>
             <div className={styles.ingredientTools}>

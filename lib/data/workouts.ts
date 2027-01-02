@@ -19,13 +19,15 @@ function db() {
 
 /** All workouts, newest first. */
 export async function listWorkouts(): Promise<Workout[]> {
-  const { data, error } = await db()
-    .from("workouts")
-    .select("*")
-    .order("workout_date", { ascending: false })
-    .order("created_at", { ascending: false });
-  if (error) throw new Error(error.message);
-  return (data as Workout[]).map(toWorkout);
+  const rows:Workout[]=[];
+  for(let offset=0;;offset+=500){
+    const { data,error }=await db().from("workouts").select("*")
+      .order("workout_date",{ascending:false}).order("created_at",{ascending:false})
+      .order("id").range(offset,offset+499);
+    if(error)throw Error(error.message);
+    rows.push(...(data as Workout[]).map(toWorkout));
+    if(data.length<500)return rows;
+  }
 }
 
 export async function createWorkout(input: WorkoutInput, recordId?:string): Promise<Workout> {

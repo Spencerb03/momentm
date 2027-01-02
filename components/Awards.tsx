@@ -7,52 +7,59 @@ import {useNutrition} from "./NutritionProvider";
 import {listWorkouts} from "@/lib/data/workouts";
 import {listChallenges} from "@/lib/data/challenges";
 import type {Challenge,Workout} from "@/lib/types";
-import {todayKey} from "@/lib/dates";
+import {loadAwards,type AwardSnapshot} from "@/lib/data/awards";
 
-const firsts={walk:"m13_7",run:"m13_8",swim:"m13_9",cycle:"m13_10",strength:"m13_11"};
-export const tracked=new Set(["m13_4","m13_6","m13_12",...Object.values(firsts)]);
+export const tracked=new Set([
+  "m13_4","m13_6","m13_7","m13_8","m13_9","m13_10","m13_11","m13_12","m15_month","m21_3","m21_6",
+  ...Array.from({length:7},(_,i)=>["bronze","silver","gold","platinum"].map(t=>"m15_"+(i+1)+"_"+t)).flat()
+]);
+
 function useAwardState(){
   const user=useAuth().session?.user.id;
   const {foods,status}=useNutrition();
-  const key="momentm.seenAwards."+user;
-  const [seen,setSeen]=useState<string[]>([]);
+  const viewing=usePathname()==="/achievements";
+  const [snapshot,setSnapshot]=useState<AwardSnapshot>();
+  const [summary,setSummary]=useState(false);
   const [workouts,setWorkouts]=useState<Workout[]>([]);
   const [challenges,setChallenges]=useState<Challenge[]>([]);
   const [message,setMessage]=useState("Loading activity…");
   useEffect(()=>{
-    if(!user)return;
-    let active=true;
-    function refresh(){
-      Promise.all([listWorkouts(),listChallenges()]).then(([ws,cs])=>{
-        if(!active)return;
-        setWorkouts(ws);setChallenges(cs);setMessage("");
-        try{setSeen(JSON.parse(localStorage.getItem(key)??"[]"));}catch{}
-      }).catch(()=>{if(active)setMessage("Couldn’t load activity. Reopen when online.");});
+    if(!user || status)return;
+    let active=true,version=0;
+    async function refresh(){
+      const seq=++version;
+      try{
+        const [result,ws,cs]=await Promise.all([loadAwards(viewing),viewing?listWorkouts():null,viewing?listChallenges():null]);
+        if(!active || seq!==version)return;
+        setSnapshot(result);
+        if(ws)setWorkouts(ws);
+        if(cs)setChallenges(cs);
+        if(viewing && result.summary)setSummary(true);
+        if(!viewing)setSummary(false);
+        setMessage("");
+      }catch(e){if(active && seq===version)setMessage((e as Error).message);}
     }
-    refresh();
-    window.addEventListener("momentm:activity",refresh);
-    window.addEventListener("focus",refresh);
-    return ()=>{active=false;window.removeEventListener("momentm:activity",refresh);window.removeEventListener("focus",refresh);};
-  },[user,key]);
+    const timer=setTimeout(refresh,100);
+    let midnight:number;
+    function schedule(){
+      const next=new Date();next.setHours(24,0,1,0);
+      midnight=window.setTimeout(()=>{void refresh();schedule();},next.getTime()-Date.now());
+    }
+    schedule();
+    const events=["momentm:activity","focus","online"];
+    events.forEach(event=>window.addEventListener(event,refresh));
+    return ()=>{active=false;clearTimeout(timer);clearTimeout(midnight);events.forEach(event=>window.removeEventListener(event,refresh));};
+  },[user,foods,status,viewing]);
   const earned:Record<string,string>={};
-  const today=todayKey();
-  function first(id:string,date:string){
-    if(date<=today && (!earned[id] || date<earned[id])) earned[id]=date;
+  const history:Record<string,string[]>={};
+  const unread:string[]=[];
+  for(const row of snapshot?.history??[]){
+    earned[row.id]??=row.date;
+    (history[row.id]??=[]).push(row.date);
+    if(!row.seen)unread.push(row.id);
   }
-  for(const w of workouts){first("m13_6",w.workout_date);first(firsts[w.activity],w.workout_date);}
-  for(const c of challenges)first("m13_4",c.start_date);
-  for(const f of foods)first("m13_12",f.log_date);
-  const path=usePathname();
-  const unread=Object.keys(earned).filter(id=>!seen.includes(id));
-  const ids=JSON.stringify(unread);
-  useEffect(()=>{
-    if(path!=="/achievements" || message || status || ids==="[]")return;
-    const next=[...seen,...JSON.parse(ids)];
-    try{localStorage.setItem(key,JSON.stringify(next));}catch{}
-    const timer=setTimeout(()=>setSeen(next),0);
-    return ()=>clearTimeout(timer);
-  },[path,ids,seen,key,message,status]);
-  return {workouts,challenges,foods,earned,unread,message:message||status,user};
+  return {workouts,challenges,foods,earned,unread,history,summary,dismiss:()=>setSummary(false),
+    metrics:snapshot?.metrics,message:message||status,user};
 }
 const Context=createContext<ReturnType<typeof useAwardState>|null>(null);
 export function AwardsProvider({children}:{children:ReactNode}){
