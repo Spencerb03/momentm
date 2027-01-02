@@ -1,3 +1,4 @@
+import type {Lift} from "./liveStrength";
 import { planLabel } from "./workouts";
 import type { WorkoutInput, PlannedWorkoutInput } from "./types";
 import type { Content, Entry } from "./drafts";
@@ -9,6 +10,7 @@ export type Clock = {
   planned:number|null; planId?:string;
 };
 export type LogState = {
+  lifts?:Lift[];
   w:WorkoutInput; durationText:string; distanceText:string; lapsText:string;
   timer:Clock|null;
 };

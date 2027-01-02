@@ -153,6 +153,9 @@ export default function WorkoutsManager() {
           {!active && <button className="btn btn-primary" disabled={!ready} onClick={()=>{
             try {start();} catch(err){setError((err as Error).message);}
           }}>Start workout</button>}
+          {!active && <button type="button" className="btn" disabled={!ready} onClick={()=>{
+            try {start({...emptyWorkout(todayKey(),workoutDefaults()),activity:"strength"});} catch(err){setError((err as Error).message);}
+          }}>Start strength</button>}
           <button type="button" className="btn" onClick={() => setEditing("new")}>
             Log past workout
           </button>

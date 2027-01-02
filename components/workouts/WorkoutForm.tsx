@@ -1,4 +1,6 @@
 "use client";
+import LiveStrength from "./LiveStrength";
+import {completed,validSet,type Lift} from "@/lib/liveStrength";
 import SetEditor from "./SetEditor";
 import { useFormDraft } from "./useFormDraft";
 import { planLabel } from "@/lib/workouts";
@@ -10,7 +12,7 @@ import styles from "./live.module.css";
 // Log / edit form for one workout. Collects and checks input; the parent
 // decides whether to create or update.
 
-import { useState } from "react";
+import { useState,useRef } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import ConfirmButton from "@/components/ui/ConfirmButton";
 import { useProfile } from "@/components/ProfileProvider";
@@ -46,8 +48,23 @@ export default function WorkoutForm({
   const [lapsText, setLapsText] = useState(restored ? restored.lapsText : "");
   const [timer,setTimer]=useState(restored?.timer??null);
   const [expanded,setExpanded]=useState(false);
+  const [lifts,setLifts]=useState<Lift[]>(restored?.lifts??[]);
+  const review=useRef<HTMLDialogElement>(null);
+  const [pendingEnd,setPendingEnd]=useState<typeof timer>(null);
+  const strength=!!timer && w.activity==="strength";
+  const unfinished=strength?lifts.flatMap(l=>l.rows.filter(r=>!r.done)):[];
+  function applyTimer(next:NonNullable<typeof timer>){
+    setTimer(next);
+    if(next.end)setDurationText(String(Math.max(1,Math.round(elapsed(next,next.end)/60000))));
+  }
+  function resolveSets(all:boolean){
+    setLifts(lifts.map(l=>({...l,rows:all?l.rows.map(r=>({...r,done:true})):l.rows.filter(r=>r.done)})).filter(l=>l.rows.length));
+    if(pendingEnd)applyTimer(pendingEnd);
+    setPendingEnd(null);
+    review.current?.close();
+  }
   const running=timer && !timer.end;
-  const draft=useFormDraft("workout",planLabel(w),{initial,log:{w,durationText,distanceText,lapsText,timer}},resume,editId);
+  const draft=useFormDraft("workout",planLabel(w),{initial,log:{w,durationText,distanceText,lapsText,timer,lifts}},resume,editId);
   // Swims: laps × pool length (Settings → General) fills in the distance.
   const poolLength = usePrefs().pool_length;
 
@@ -61,6 +78,7 @@ export default function WorkoutForm({
   function current(): WorkoutInput {
     return {
       ...w,
+      ...(strength && lifts.length?{completed_sets:[...(w.completed_sets??[]),...completed(lifts)]}:{}),
       duration_minutes: durationText.trim() === "" ? NaN : Number(durationText),
       distance: distanceText.trim() === "" ? null : Number(distanceText),
       distance_unit: w.distance_unit ?? defaultUnit,
@@ -81,6 +99,7 @@ export default function WorkoutForm({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (running || busy) return;
+    if(unfinished.length){setPendingEnd(null);review.current?.showModal();return;}
     const input = current();
     const problem = validateWorkout(input, today);
     if (problem) return setError(problem);
@@ -107,28 +126,42 @@ export default function WorkoutForm({
   );
 
   return (
-    <div data-live-workout={timer?"true":undefined} className={expanded?styles.full:undefined}><section className="card">
+    <div data-live-workout={timer?"true":undefined} className={[expanded?styles.full:"",strength?styles.lifting:""].join(" ")}><section className="card">
       <div className="card-header">
-        <h2>{title}</h2>
+        <h2>{strength?"Strength training":title}</h2>
       </div>
 
       <form className="form" onSubmit={handleSubmit}>
         {resume && <small className="muted">Draft restored</small>}
         {timer && <Timer timer={timer} expanded={expanded} expand={()=>setExpanded(v=>!v)} change={next=>{
-          setTimer(next);
-          if (next.end) setDurationText(String(Math.max(1,Math.round(elapsed(next,next.end)/60000))));
+          if(next.end && unfinished.length){setPendingEnd(next);review.current?.showModal();return;}
+          applyTimer(next);
         }}/>}
         <SegmentedControl<Activity>
           name="activity"
           label="Activity"
           value={w.activity}
           onChange={(v) => {
+            if(strength && lifts.length && v!=="strength"){
+              setError("Remove your exercises before switching activity so no sets are lost.");return;
+            }
+            setError("");
             // Switching activity: pick that activity's default distance unit.
             update({ activity: v, distance_unit: preferredUnit(v, profile) ?? activityInfo(v).units[0] ?? null });
           }}
           options={ACTIVITIES.map((a) => ({ value: a.key, label: a.label }))}
         />
 
+        {strength && <LiveStrength lifts={lifts} change={setLifts} date={w.workout_date}/>}
+        <dialog ref={review} className="sync-sheet" onCancel={()=>setPendingEnd(null)}>
+          <div className="stack" style={{padding:20}}>
+            <h2>{unfinished.length} unfinished {unfinished.length===1?"set":"sets"}</h2>
+            <button type="button" className="btn btn-primary" onClick={()=>resolveSets(false)}>Discard unfinished sets</button>
+            <button type="button" className="btn" disabled={!unfinished.every(validSet)} onClick={()=>resolveSets(true)}>Mark all complete</button>
+            {!unfinished.every(validSet) && <small>Enter valid reps and weights before marking all complete.</small>}
+            <button type="button" className="btn" onClick={()=>{setPendingEnd(null);review.current?.close();}}>Back to workout</button>
+          </div>
+        </dialog>
         <div className="field-row">
           <label className="field">
             <span>Date</span>
@@ -226,7 +259,7 @@ export default function WorkoutForm({
           {ratingSelect("enjoyment", "Enjoyment")}
         </div>
 
-        {w.activity==="strength" && <SetEditor rows={w.completed_sets??[]} change={completed_sets=>update({completed_sets})}/>}
+        {w.activity==="strength" && (!timer || !!w.completed_sets?.length) && <SetEditor rows={w.completed_sets??[]} change={completed_sets=>update({completed_sets})}/>}
         <label className="field">
           <span>Notes (optional)</span>
           <textarea
