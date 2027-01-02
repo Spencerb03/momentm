@@ -13,7 +13,7 @@ import {pendingPlan,draftUrl,planDay} from "@/lib/workoutDrafts";
 import {emptyWorkout} from "@/lib/workouts";
 import {useStartWorkout} from "./LiveWorkout";
 import PlanForm from "./PlanForm";
-import { addDays, formatDayLabel, formatLongDate, todayKey, weekRange } from "@/lib/dates";
+import { addDays, formatDayLabel, formatLongDate, parseDateKey, todayKey, weekRange } from "@/lib/dates";
 import {
   createPlan,
   deletePlan,
@@ -232,6 +232,9 @@ export default function WeeklySchedule({
               date >= p.start_date &&
               skips.some((s) => s.plan_id === p.id && s.skip_date === date),
           );
+          const relative = date === today ? "Today" : date === addDays(today, 1) ? "Tomorrow" : date === addDays(today, -1) ? "Yesterday" : null;
+          const label = relative ?? formatDayLabel(date);
+          const shortDate = parseDateKey(date).toLocaleDateString(undefined, {month:"short",day:"numeric"});
           const rest = restDays.some((r) => r.rest_date === date);
           return (
             <li
@@ -240,7 +243,8 @@ export default function WeeklySchedule({
               className={date === today ? "schedule-day today" : "schedule-day"}
             >
               <div className="schedule-date">
-                <strong>{formatDayLabel(date)}</strong>
+                <strong>{label}</strong>
+                {relative && <time className="small muted" dateTime={date}>{shortDate}</time>}
               </div>
               <div className="schedule-items">
                 {entries.map(row=>{
@@ -331,7 +335,7 @@ export default function WeeklySchedule({
                           <button
                             type="button"
                             className="btn btn-small"
-                            aria-label={`Add workout for ${formatDayLabel(date)}`}
+                            aria-label={`Add workout for ${label}`}
                             onClick={() => {
                               setPlanDate(date);
                               setEditing("new");

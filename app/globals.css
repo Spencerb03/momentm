@@ -1426,6 +1426,13 @@ textarea.input {
   border-top: 1px solid var(--color-border);
 }
 
+.schedule-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
 .schedule-day:first-child {
   border-top: none;
 }
