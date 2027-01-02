@@ -32,3 +32,8 @@
 :is(.legend,.calendar) [data-state=pending] {border:2px solid var(--color-accent)}
 :is(.legend,.calendar) [data-state=unknown] {border:1px dashed var(--color-text-muted)}
 .calendar [data-state=future] {opacity:.42}
+.records {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr));gap:8px;padding:0 10px 12px}
+.records > div {background:var(--color-accent-soft);padding:12px;display:grid;gap:5px;border-radius:12px;align-content:start}
+.records svg {color:var(--color-accent)}
+.records small:last-child {color:var(--color-text-muted)}
+.heading strong {overflow-wrap:anywhere;min-width:0}

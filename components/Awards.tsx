@@ -10,6 +10,8 @@ import type {Challenge,Workout} from "@/lib/types";
 import {loadAwards,type AwardSnapshot} from "@/lib/data/awards";
 
 export const tracked=new Set([
+  "m21_2","m21_5",
+  ...Array.from({length:15},(_,i)=>["bronze","silver","gold","platinum"].map(t=>(i<13?"m16_"+(i+1):"m15_"+(i-5))+"_"+t)).flat(),
   "m13_1","m13_2","m13_14","m13_18","m13_19","m13_20",
   "m13_4","m13_6","m13_7","m13_8","m13_9","m13_10","m13_11","m13_12","m15_month","m21_3","m21_6",
   ...["m14_","m15_"].flatMap(prefix=>Array.from({length:7},(_,i)=>["bronze","silver","gold","platinum"].map(t=>prefix+(i+1)+"_"+t)).flat())

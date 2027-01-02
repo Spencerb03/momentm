@@ -1,4 +1,5 @@
 "use client";
+import SetEditor from "./SetEditor";
 import { useFormDraft } from "./useFormDraft";
 import { planLabel } from "@/lib/workouts";
 import type { Entry } from "@/lib/drafts";
@@ -225,6 +226,7 @@ export default function WorkoutForm({
           {ratingSelect("enjoyment", "Enjoyment")}
         </div>
 
+        {w.activity==="strength" && <SetEditor rows={w.completed_sets??[]} change={completed_sets=>update({completed_sets})}/>}
         <label className="field">
           <span>Notes (optional)</span>
           <textarea

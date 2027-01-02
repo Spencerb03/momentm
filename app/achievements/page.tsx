@@ -1,5 +1,6 @@
 "use client";
-import {useRef,useState} from "react";
+import WorkoutRecords from "./WorkoutRecords";
+import {useRef,useState,useSyncExternalStore} from "react";
 import Image from "next/image";
 import {Trophy,tracked,useAwards} from "@/components/Awards";
 import {parseDateKey,toDateKey,todayKey,weekRange,formatLongDate} from "@/lib/dates";
@@ -23,6 +24,14 @@ export default function Achievements(){
   function progress(a:Award){
     const series=a.id.match(/^m15_([1-7])_/i)?.[1];
     const goal=Number(a.threshold?.replaceAll(",",""));
+    const performance=a.id.match(/^m16_(\d+)_/);
+    const schedule=a.id.match(/^m15_([89])_/);
+    if(performance || schedule){
+      const k=performance?Number(performance[1]):Number(schedule?.[1])+6;
+      const target=k===9?({bronze:5,silver:10,gold:21.0975,platinum:42.195}[a.tier??""]??0):goal;
+      const unit=["","mi","mi","yd","mi","lb","reps","exercises","mi","km","yd","mi","lb","min","weeks","consecutive weeks"][k];
+      return {value:metrics?.performance?.[k]??0,goal:target,unit};
+    }
     const group=a.id.match(/^m14_([1-7])_/i)?.[1];
     if(group && goal){
       const unit=["","perfect days","consecutive days","perfect weeks","perfect months","habit completions","active days","years"][Number(group)];
@@ -47,7 +56,9 @@ export default function Achievements(){
   });
   const recent=catalog.filter(a=>earned[a.id]).sort((a,b)=>earned[b.id].localeCompare(earned[a.id])).slice(0,6);
   const next=catalog.filter(a=>!earned[a.id] && ratio(a)>0).sort((a,b)=>ratio(b)-ratio(a)).slice(0,6);
-  const [stats,setStats]=useState(false);
+  const recordsLink=useSyncExternalStore(()=>()=>{},()=>window.location.hash==="#records",()=>false);
+  const [tab,setStats]=useState<boolean>();
+  const stats=tab??recordsLink;
   const [selected,select]=useState<Award>();
   const modal=useRef<HTMLDialogElement>(null);
   const key="momentm.awards.open."+user;
@@ -154,6 +165,7 @@ function Statistics(){
     rows.push(["Average daily "+k,Math.round(food.reduce((n,f)=>n+f[k]*f.servings,0)/dates.size)+(k==="calories"?" cal":" g")]);
   }
   return <>
+    <WorkoutRecords/>
     <ConsistencyCalendar/>
     <select className="input" aria-label="Time period" value={period} onChange={e=>setPeriod(e.target.value)}>
       {["This week","This month","This year","All time","Custom"].map(o=><option key={o}>{o}</option>)}

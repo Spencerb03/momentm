@@ -60,7 +60,9 @@ export type DistanceUnit = "mi" | "km" | "yd" | "m";
 export type Setting = "indoor" | "outdoor";
 
 /** A manually logged workout (see workouts in schema.sql). */
+export type SetGroup={name:string;sets:number;reps:number;weight:number;unit:"lb"|"kg";seconds?:number};
 export type Workout = {
+  completed_sets?:SetGroup[];
   id: string;
   user_id: string;
   workout_date: string; // "YYYY-MM-DD", local date

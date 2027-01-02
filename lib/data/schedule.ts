@@ -1,3 +1,4 @@
+import {awardsChanged} from "./awards";
 // Database reads/writes for the workout schedule.
 
 import { supabase } from "@/lib/supabase";
@@ -33,7 +34,7 @@ export async function loadSchedule(): Promise<Schedule> {
 }
 
 export async function markRestDay(date: string): Promise<RestDay> {
-  return check(
+  return scheduleChange(
     await db()
       .from("rest_days")
       .upsert({ rest_date: date }, { onConflict: "user_id,rest_date" })
@@ -43,23 +44,23 @@ export async function markRestDay(date: string): Promise<RestDay> {
 }
 
 export async function unmarkRestDay(date: string): Promise<void> {
-  check(await db().from("rest_days").delete().eq("rest_date", date));
+  scheduleChange(await db().from("rest_days").delete().eq("rest_date", date));
 }
 
 export async function createPlan(input: PlannedWorkoutInput, recordId?:string): Promise<PlannedWorkout> {
-  return check(await db().from("planned_workouts").insert({...normalizePlan(input),id:recordId}).select().single());
+  return scheduleChange(await db().from("planned_workouts").insert({...normalizePlan(input),id:recordId}).select().single());
 }
 
 export async function updatePlan(id: string, input: PlannedWorkoutInput): Promise<PlannedWorkout> {
-  return check(await db().from("planned_workouts").update(normalizePlan(input)).eq("id", id).select().single());
+  return scheduleChange(await db().from("planned_workouts").update(normalizePlan(input)).eq("id", id).select().single());
 }
 
 export async function deletePlan(id: string): Promise<void> {
-  check(await db().from("planned_workouts").delete().eq("id", id));
+  scheduleChange(await db().from("planned_workouts").delete().eq("id", id));
 }
 
 export async function skipPlan(planId: string, date: string): Promise<PlanSkip> {
-  return check(
+  return scheduleChange(
     await db()
       .from("planned_workout_skips")
       .upsert({ plan_id: planId, skip_date: date }, { onConflict: "plan_id,skip_date" })
@@ -69,7 +70,13 @@ export async function skipPlan(planId: string, date: string): Promise<PlanSkip> 
 }
 
 export async function unskipPlan(planId: string, date: string): Promise<void> {
-  check(await db().from("planned_workout_skips").delete().eq("plan_id", planId).eq("skip_date", date));
+  scheduleChange(await db().from("planned_workout_skips").delete().eq("plan_id", planId).eq("skip_date", date));
+}
+
+function scheduleChange<T>(result:Parameters<typeof check<T>>[0]):T{
+  const row=check(result);
+  awardsChanged();
+  return row;
 }
 
 export function scheduleError(err: Error): string {

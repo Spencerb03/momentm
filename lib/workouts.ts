@@ -53,6 +53,11 @@ export function emptyWorkout(
 
 /** Returns an error message, or null if the input is valid. */
 export function validateWorkout(w: WorkoutInput, today: string): string | null {
+  if(w.activity==="strength" && w.completed_sets?.some(s=>!s.name.trim() || !Number.isInteger(s.sets) || s.sets<1 || s.sets>999 ||
+    !Number.isInteger(s.reps) || s.reps<0 || s.reps>99999 || (!s.reps && !s.seconds) ||
+    !Number.isFinite(s.weight) || s.weight<0 || s.weight>99999 || (s.weight>0 && !s.reps) ||
+    !Number.isInteger(s.seconds??0) || (s.seconds??0)<0 || (s.seconds??0)>86400))
+    return "Check each exercise name, set count and reps or hold time. Weighted sets need reps.";
   if (!w.workout_date) return "Pick a date.";
   if (w.workout_date > today) return "Workouts can't be logged in the future.";
   if (!Number.isInteger(w.duration_minutes) || w.duration_minutes < 1 || w.duration_minutes > 600)
@@ -69,6 +74,7 @@ export function normalizeWorkout(w: WorkoutInput): WorkoutInput {
   const units = activityInfo(w.activity).units;
   const hasDistance = units.length > 0 && w.distance !== null;
   return {
+    ...(w.completed_sets!==undefined?{completed_sets:w.activity==="strength"?w.completed_sets.map(s=>({...s,name:s.name.trim()})):[]}:{}),
     workout_date: w.workout_date,
     activity: w.activity,
     duration_minutes: w.duration_minutes,

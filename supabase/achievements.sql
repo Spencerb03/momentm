@@ -1,4 +1,20 @@
 begin;
+-- Completed set groups only. Never interpret free-form plans or notes as completed sets.
+alter table public.workouts add column if not exists completed_sets jsonb not null default '[]'
+  check(jsonb_typeof(completed_sets)='array');
+create table if not exists public.workout_bests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  achieved date not null,
+  event text not null check(length(event) between 1 and 120),
+  value numeric not null check(value>0 and value<1000000000),
+  unit text not null check(unit in ('s','lb','kg','reps','sets'))
+);
+alter table public.workout_bests enable row level security;
+drop policy if exists "Own workout bests" on public.workout_bests;
+create policy "Own workout bests" on public.workout_bests for all to authenticated
+  using (user_id=(select auth.uid())) with check (user_id=(select auth.uid()));
+grant select,insert,delete on public.workout_bests to authenticated;
 create table if not exists public.award_history (
   user_id uuid not null references auth.users(id) on delete cascade,
   award_id text not null,
@@ -34,7 +50,7 @@ begin
   -- Preserve old targets and challenge links. A weekly goal is due on Sunday
   -- and cannot break a daily streak. Unscheduled days have no daily row.
   with sessions as materialized (
-    select activity,workout_date day_key,duration_minutes mins
+    select id,completed_sets,distance,distance_unit,activity,workout_date day_key,duration_minutes mins
     from public.workouts where user_id=uid and workout_date<=d
   ), series as (
     select day_key,k, sum(amount) over(partition by k order by day_key) total
@@ -158,8 +174,61 @@ begin
     union all select 'm13_19',min(weigh_date) from public.weigh_ins where user_id=uid and weigh_date<=d
     union all select 'm13_20',min(dt) from completed where name ~* '\m(no alcohol|alcohol[- ]free|sober|avoid alcohol|no drinking)\M'
     union all select 'm14_'||k||'_'||tier,min(dt) from milestones join scores using(k) where val>=target group by k,tier
+  ), planned as (
+    select dt,p.activity,count(*) needed
+    from public.planned_workouts p
+    cross join lateral (select p.plan_date dt where p.plan_date<=d
+      union all select p.start_date+i from generate_series(0,case when p.plan_date is null then d-p.start_date else -1 end) i
+      where (extract(isodow from p.start_date+i)::int-1)=any(p.weekdays)
+        and not exists(select from public.planned_workout_skips x where x.plan_id=p.id and x.skip_date=p.start_date+i)) dates
+    where p.user_id=uid and not exists(select from public.rest_days r where r.user_id=uid and r.rest_date=dt)
+    group by dt,p.activity
+  ), schedule_days as (
+    select dt,bool_and(coalesce(done,0)>=needed) met from planned p
+    left join (select day_key,activity,count(*) done from sessions group by day_key,activity) w
+      on w.day_key=p.dt and w.activity=p.activity group by dt
+  ), schedule_weeks as (
+    select date_trunc('week',dt)::date+6 ending,bool_and(met) ok
+    from schedule_days group by 1 having date_trunc('week',dt)::date+6<d
+  ), streaks as (
+    select *,count(*) filter(where not ok) over(order by ending) grp from schedule_weeks
+  ), goals as (
+    select ending,count(*) over(order by ending) total,count(*) over(partition by grp order by ending) streak
+    from streaks where ok
+  ), lifts as (
+    select id,day_key,lower(trim(s.name)) exercise,s.sets*s.reps::numeric reps,
+      s.sets*s.reps::numeric*s.weight/(case when s.unit='kg' then 0.45359237 else 1 end) lbs
+    from sessions cross join lateral jsonb_to_recordset(completed_sets) s(name text,sets int,reps int,weight numeric,unit text)
+    where activity='strength' and trim(s.name)<>'' and s.sets>0
+  ), distances as (
+    select day_key,mins,case activity when 'walk' then 1 when 'run' then 2 when 'swim' then 3 when 'cycle' then 4 end k,
+      distance*case distance_unit when 'mi' then 1609.344 when 'km' then 1000 when 'yd' then 0.9144 when 'm' then 1 end meters
+    from sessions
+  ), performances(k,dt,val) as (
+    select k,day_key,sum(meters) over(partition by k order by day_key)/case when k=3 then .9144 else 1609.344 end from distances where meters>0 and k is not null
+    union all select k+7,day_key,meters/case when k=3 then .9144 when k=2 then 1000 else 1609.344 end from distances where meters>0 and k is not null
+    union all select 5,day_key,sum(lbs) over(order by day_key) from lifts
+    union all select 6,day_key,sum(reps) over(order by day_key) from lifts
+    union all select 7,dt,count(*) over(order by dt) from (select min(day_key) dt from lifts group by exercise) firsts
+    union all select 12,day_key,sum(lbs) from lifts group by id,day_key
+    union all select 13,day_key,mins from distances
+    union all select 14,ending,total from goals
+    union all select 15,ending,streak from goals
+  ), targets as (
+    select k,tier,goals[i] target from (values
+      (1,array[25,250,1000,2500]),(2,array[25,100,500,1000]),(3,array[10000,100000,500000,1000000]),
+      (4,array[50,500,2500,5000]),(5,array[100000,500000,2500000,10000000]),(6,array[1000,10000,50000,100000]),
+      (7,array[10,25,50,100]),(8,array[5,10,15,26.2]),(9,array[5,10,21.0975,42.195]),(10,array[1000,2500,5000,10000]),
+      (11,array[10,25,50,100]),(12,array[5000,15000,25000,50000]),(13,array[30,60,90,120]),
+      (14,array[4,12,52,104]),(15,array[2,4,12,26])) t(k,goals)
+      cross join (values(1,'bronze'),(2,'silver'),(3,'gold'),(4,'platinum')) tiers(i,tier)
   ), awards(id,edition,earned) as (
-    select id,'once',earned from phase3 union all select 'm13_4','once',min(start_date) from public.challenges where user_id=uid and start_date<=d
+    select (case when k>=14 then 'm15_'||(k-6) else 'm16_'||k end)||'_'||tier,'once',min(dt)
+      from performances join targets using(k) where val>=target group by k,tier
+    union all select 'm21_2',ending::text,ending from schedule_weeks where ok
+    union all select 'm21_5',date_trunc('month',dt)::date::text,(date_trunc('month',dt)+interval '1 month')::date-1
+      from schedule_days group by date_trunc('month',dt) having bool_and(met) and date_trunc('month',dt)+interval '1 month'<=d
+    union all select id,'once',earned from phase3 union all select 'm13_4','once',min(start_date) from public.challenges where user_id=uid and start_date<=d
     union all select 'm13_12','once',min(log_date) from public.food_entries where user_id=uid and log_date<=d
     union all select 'm13_6','once',min(day_key) from sessions
     union all select 'm13_'||(k+4),'once',min(day_key) from series where k between 3 and 7 group by k
@@ -170,6 +239,8 @@ begin
   )
   select coalesce((select jsonb_agg(jsonb_build_object('id',id,'edition',edition,'earned',earned)) from awards where earned is not null),'[]'),
     jsonb_build_object(
+      'performance',coalesce((select jsonb_object_agg(k,val) from (select k,max(val) val from performances group by k) best),'{}'),
+      'schedule',coalesce((select jsonb_object_agg(ending,ok) from schedule_weeks),'{}'),
       'consistency',coalesce((select jsonb_object_agg(k,val) from (select k,max(val) val from scores group by k) best),'{}'),
       'current',(select count(*) from runs where state='perfect' and grp=(select max(grp) from runs)),
       'joined',(select joined from account),
