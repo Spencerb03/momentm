@@ -1,3 +1,4 @@
+import {awardsChanged} from "./awards";
 // Database reads/writes for end-of-day reviews.
 
 import { supabase } from "@/lib/supabase";
@@ -21,12 +22,14 @@ export async function finishDay(date: string): Promise<DayReview> {
     .select()
     .single();
   if (error) throw new Error(error.message);
+  awardsChanged();
   return data as DayReview;
 }
 
 export async function reopenDay(date: string): Promise<void> {
   const { error } = await db().from("day_reviews").delete().eq("review_date", date);
   if (error) throw new Error(error.message);
+  awardsChanged();
 }
 
 export function reviewError(err: Error): string {

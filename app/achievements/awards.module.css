@@ -20,3 +20,15 @@
 .section > .meter {width:calc(100% - 32px);margin:0 16px 14px}
 .history {padding:0;list-style:none;display:grid;gap:8px}
 .detail {max-height:78dvh;overflow:auto}
+.calendar {display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center;font-variant-numeric:tabular-nums}
+.calendar span {display:grid;place-items:center;height:36px;border-radius:10px;font-size:.87rem}
+.calendar [aria-current] {outline:2px solid var(--color-accent)}
+.legend {display:flex;gap:6px 14px;flex-wrap:wrap;margin:8px 0}
+.legend i {display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}
+:is(.legend,.calendar) [data-state=perfect] {background:#16734e;color:white}
+:is(.legend,.calendar) [data-state=partial] {background:#f4c261;color:#342400}
+:is(.legend,.calendar) [data-state=missed] {background:#a6414c;color:white}
+:is(.legend,.calendar) [data-state=rest] {background:var(--color-border)}
+:is(.legend,.calendar) [data-state=pending] {border:2px solid var(--color-accent)}
+:is(.legend,.calendar) [data-state=unknown] {border:1px dashed var(--color-text-muted)}
+.calendar [data-state=future] {opacity:.42}

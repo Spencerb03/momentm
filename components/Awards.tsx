@@ -10,8 +10,9 @@ import type {Challenge,Workout} from "@/lib/types";
 import {loadAwards,type AwardSnapshot} from "@/lib/data/awards";
 
 export const tracked=new Set([
+  "m13_1","m13_2","m13_14","m13_18","m13_19","m13_20",
   "m13_4","m13_6","m13_7","m13_8","m13_9","m13_10","m13_11","m13_12","m15_month","m21_3","m21_6",
-  ...Array.from({length:7},(_,i)=>["bronze","silver","gold","platinum"].map(t=>"m15_"+(i+1)+"_"+t)).flat()
+  ...["m14_","m15_"].flatMap(prefix=>Array.from({length:7},(_,i)=>["bronze","silver","gold","platinum"].map(t=>prefix+(i+1)+"_"+t)).flat())
 ]);
 
 function useAwardState(){
@@ -39,16 +40,17 @@ function useAwardState(){
         setMessage("");
       }catch(e){if(active && seq===version)setMessage((e as Error).message);}
     }
-    const timer=setTimeout(refresh,100);
+    let timer=window.setTimeout(refresh,100);
+    function queueRefresh(){clearTimeout(timer);timer=window.setTimeout(refresh,180);}
     let midnight:number;
     function schedule(){
       const next=new Date();next.setHours(24,0,1,0);
       midnight=window.setTimeout(()=>{void refresh();schedule();},next.getTime()-Date.now());
     }
     schedule();
-    const events=["momentm:activity","focus","online"];
-    events.forEach(event=>window.addEventListener(event,refresh));
-    return ()=>{active=false;clearTimeout(timer);clearTimeout(midnight);events.forEach(event=>window.removeEventListener(event,refresh));};
+    const events=["momentm:awards","momentm:activity","focus","online"];
+    events.forEach(event=>window.addEventListener(event,queueRefresh));
+    return ()=>{active=false;clearTimeout(timer);clearTimeout(midnight);events.forEach(event=>window.removeEventListener(event,queueRefresh));};
   },[user,foods,status,viewing]);
   const earned:Record<string,string>={};
   const history:Record<string,string[]>={};

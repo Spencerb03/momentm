@@ -7,7 +7,7 @@ import {mealKey} from "@/app/nutrition/mealDraft";
 import Editor from "@/app/nutrition/Editor";
 import { useNutrition } from "@/components/NutritionProvider";
 import { toDateKey } from "@/lib/dates";
-import { goalOn, mealAt, totals, type Meal } from "@/lib/nutrition";
+import { goalOn, macros, macroStatus, mealAt, totals, type Meal } from "@/lib/nutrition";
 
 export default function QuickMeal({ date }: { date: string }) {
   const {entries:drafts}=useDrafts();
@@ -60,7 +60,12 @@ export default function QuickMeal({ date }: { date: string }) {
       </p>}
       {target&&!status&&<div style={{gridColumn:"1/-1",flexBasis:"100%",padding:12,borderRadius:14,background:"var(--color-surface)",borderLeft:"3px solid var(--color-accent)"}}>
       <strong>{Math.max(0,target.calories-eaten).toLocaleString()} cal remaining</strong>
-      <div className="small">{(["protein","carbs","fat"] as const).map(k=>Math.max(0,Math.round(target[k]-total[k]))+"g "+k).join(" · ")}</div></div>}
+      <div className="small">{macros.map(({key,label})=>{
+        const status=macroStatus(key,total[key],target[key]);
+        return <div key={key} style={{display:"flex",justifyContent:"space-between",gap:8}}>
+          {label}<span>{status.over && <span aria-hidden style={{color:"#d89521"}}>● </span>}{status.text}</span>
+        </div>;
+      })}</div></div>}
       {editing && <Editor edit={{ meal: editing }} date={date} close={() => setEditing(null)} />}
       {status && !status.startsWith("Loading") && <p className="small error-text">{status}</p>}
     </section>

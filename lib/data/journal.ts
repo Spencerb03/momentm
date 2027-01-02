@@ -1,3 +1,4 @@
+import {awardsChanged} from "./awards";
 // Database reads/writes for the daily journal.
 
 import { supabase } from "@/lib/supabase";
@@ -35,6 +36,7 @@ export async function saveEntry(date: string, body: string, mood: number | null,
   const {data,error} = await write.select().maybeSingle();
   if (error && error.code !== "23505") throw new Error(error.message);
   if (!data) throw new Error("This entry changed elsewhere. Reopen the day to review it. Your draft is still saved.");
+  awardsChanged();
   return data as JournalEntry;
 }
 
@@ -43,6 +45,7 @@ export async function deleteEntry(original: JournalEntry): Promise<void> {
     .eq("id",original.id).eq("updated_at",original.updated_at).select("id").maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Error("This entry changed elsewhere. Reopen the day before deleting.");
+  awardsChanged();
 }
 
 export function journalError(err: Error): string {

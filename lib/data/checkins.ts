@@ -1,3 +1,4 @@
+import {awardsChanged} from "./awards";
 import { supabase } from "@/lib/supabase";
 import { decision, type Checkin } from "@/lib/checkins";
 
@@ -18,5 +19,6 @@ export async function syncCheckin(item: Checkin) {
   const result = await write.select("id").maybeSingle();
   if (result.error?.code === "23505") return false;
   if (result.error) throw result.error;
+  awardsChanged();
   return !!result.data;
 }

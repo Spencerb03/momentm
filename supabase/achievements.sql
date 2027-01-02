@@ -18,7 +18,7 @@ revoke all on public.award_history,public.award_accounts from public,anon,authen
 
 -- The caller cannot provide totals, awards or another account's ID.
 create or replace function public.momentm_awards(zone_name text, mark_seen boolean default false)
-returns jsonb language plpgsql security definer set search_path='' as $$
+returns jsonb language plpgsql security definer set search_path='' set jit=off as $$
 declare
   uid uuid:=auth.uid(); d date; initial boolean; pending boolean;
   results jsonb; metrics jsonb;
@@ -31,6 +31,8 @@ begin
   initial:=found;
   select summary_pending into pending from public.award_accounts where user_id=uid;
 
+  -- Preserve old targets and challenge links. A weekly goal is due on Sunday
+  -- and cannot break a daily streak. Unscheduled days have no daily row.
   with sessions as materialized (
     select activity,workout_date day_key,duration_minutes mins
     from public.workouts where user_id=uid and workout_date<=d
@@ -48,8 +50,116 @@ begin
     select day_key-(extract(isodow from day_key)::int-1) monday,count(distinct activity) kinds from sessions group by 1
   ), months as (
     select date_trunc('month',day_key)::date first_day,count(distinct activity) kinds from sessions group by 1
+  ), account as (
+    select (u.created_at at time zone zone_name)::date joined,p.preferences->'water' water
+    from auth.users u left join public.profiles p on p.user_id=u.id where u.id=uid
+  ), activity(day_key) as (
+    select day_key from sessions
+    union select log_date from public.habit_logs where user_id=uid
+    union select log_date from public.food_entries where user_id=uid
+    union select weigh_date from public.weigh_ins where user_id=uid
+    union select entry_date from public.journal_entries where user_id=uid and (trim(body)<>'' or mood is not null)
+    union select review_date from public.day_reviews where user_id=uid
+    union select check_date from public.challenge_checks where user_id=uid
+  ), challenge_days as materialized (
+    select c.id, c.start_date+i dt
+    from public.challenges c cross join lateral generate_series(0,least(d,c.ended_on)-c.start_date) i
+    where c.user_id=uid and i<c.length_days+coalesce((select sum(p.end_date-p.start_date) from public.challenge_pauses p
+      where p.challenge_id=c.id and p.end_date<=c.start_date+i),0)
+    and not exists(select from public.challenge_pauses p where p.challenge_id=c.id and p.start_date<=c.start_date+i and (p.end_date is null or p.end_date>c.start_date+i))
+    and not exists(select from public.challenge_cheat_days x where x.challenge_id=c.id and x.day_date=c.start_date+i)
+  ), req as materialized (
+    select cd.dt,r.id,r.challenge_id,coalesce(old->>'label',r.label) label,
+      case when old is null then r.habit_id else (old->>'habit_id')::uuid end hid,
+      case when old is null then r.target else (old->>'target')::numeric end target,
+      case when old is null then r.workout_rule else nullif(old->'workout_rule','null') end rule,
+      case when old is null then r.rule_version else 0 end version_no
+    from challenge_days cd join public.challenge_requirements r on r.challenge_id=cd.id
+    left join lateral (select x old from jsonb_array_elements(r.previous_rules) x where cd.dt::text<x->>'until' order by x->>'until' limit 1) hist on true
+    where r.user_id=uid and not exists(select from public.challenge_exemptions e where e.requirement_id=r.id and e.exempt_date=cd.dt)
+  ), habit_days as materialized (
+    select h.id,h.name,h.category,h.frequency,h.tracking_type,dt,
+      coalesce(g->>'goal_direction',h.goal_direction)='at_most' limited,
+      coalesce((g->>'target')::numeric,h.target) own_goal,r.target override_goal,
+      case when h.workout_activities is null then l.value else nullif(momentm_push.credit(h,dt,dt),0) end amount,
+      l.id is not null logged
+    from public.habits h
+    cross join lateral (select (h.created_at at time zone zone_name)::date+i dt from generate_series(0,
+      least(d,(h.archived_at at time zone zone_name)::date-1)-(h.created_at at time zone zone_name)::date) i
+      union select log_date from public.habit_logs where habit_id=h.id and user_id=uid and log_date<=d
+      union select dt from req where hid=h.id) dates
+    left join public.habit_logs l on l.user_id=uid and l.habit_id=h.id and l.log_date=dt
+    left join lateral (select x g from jsonb_array_elements(h.goal_history) x where dt::text<=x->>'until' order by x->>'until' limit 1) hist on true
+    left join lateral (select target from req where hid=h.id and req.dt=dates.dt and target is not null order by id limit 1) r on true
+    where h.user_id=uid
+  ), habits as materialized (
+    select hd.*, (amount is not null or logged) and
+      case when limited then coalesce(amount,0)<=coalesce(override_goal,own_goal)
+      else amount>=coalesce(override_goal,own_goal) end met
+    from habit_days hd
+  ), checks as materialized (
+    select r.dt,r.label,r.hid,coalesce(r.rule->>'frequency'='weekly',false) weekly,
+      case when r.hid is not null then h.met
+      else momentm_push.workout_goal_met(uid,r.challenge_id,r.dt,r.rule,r.label,r.version_no)
+        or (r.rule is null and exists(select from public.challenge_checks cc where cc.user_id=uid and cc.requirement_id=r.id and cc.check_date=r.dt)) end met
+    from req r left join habits h on h.id=r.hid and h.dt=r.dt
+  ), week_totals as (
+    select *,sum(amount) over(partition by id,date_trunc('week',dt) order by dt) total
+    from habits where frequency='weekly'
+  ), habit_completions as (
+    select dt,name,category from habits where frequency='daily' and met
+    union all select dt,name,category from week_totals
+    where (limited and total<=own_goal and extract(isodow from dt)=7 and dt<d)
+       or (not limited and amount>0 and (tracking_type='checkbox' or (total>=own_goal and total-amount<own_goal)))
+  ), weekly as (
+    select dt,met from checks where weekly and extract(isodow from dt)=7
+    union all select dt,case when limited then total<=own_goal else total>=own_goal end
+    from week_totals where extract(isodow from dt)=7
+  ), completed as (
+    select * from habit_completions
+    union all select dt,label,'' from checks where met and not weekly
+  ), daily as (
+    select dt,met from habits where frequency='daily'
+    union all select dt,met from checks where not weekly
+  ), days as materialized (
+    select dt,case when bool_or(met is null) then 'unknown' when bool_and(met) then 'perfect'
+      when bool_or(met) then 'partial' when dt=d then 'pending' else 'missed' end state
+    from daily group by dt
+  ), runs as (
+    -- Today's unfinished goals only break the streak after local midnight.
+    select *,count(*) filter(where state in ('missed','partial') and dt<d) over(order by dt) grp from days
+  ), periods as (
+    select dt,state='perfect' ok from days where state<>'unknown'
+    union all select dt,coalesce(met,false) from weekly
+  ), events(k,dt) as (
+    select 1,dt from days where state='perfect'
+    union all select 3,date_trunc('week',dt)::date+6 from periods group by date_trunc('week',dt)
+      having bool_and(ok) and date_trunc('week',dt)::date+6<d
+    union all select 4,(date_trunc('month',dt)+interval '1 month')::date-1 from periods group by date_trunc('month',dt)
+      having bool_and(ok) and date_trunc('month',dt)+interval '1 month'<=d
+    union all select 5,dt from habit_completions
+    union all select 6,day_key from activity where day_key<=d
+    union all select 7,(joined+make_interval(years=>n))::date from account cross join generate_series(1,100) n where joined+make_interval(years=>n)<=d
+  ), scores as materialized (
+    select k,dt,count(*) over(partition by k order by dt) val from events
+    union all select 2,dt,count(*) over(partition by grp order by dt) from runs where state='perfect'
+  ), milestones as (
+    select k,tier,goals[i] target from (values (1,array[25,100,365,1000]),(2,array[7,14,30,75]),(3,array[5,10,50,100]),
+      (4,array[1,6,12,36]),(5,array[100,1000,5000,10000]),(6,array[30,100,365,1000]),(7,array[1,2,3,5])) t(k,goals)
+      cross join (values(1,'bronze'),(2,'silver'),(3,'gold'),(4,'platinum')) tiers(i,tier)
+  ), phase3(id,earned) as (
+    select 'm13_1',min(dt) from events where k=5
+    union all select 'm13_2',min(dt) from days where state='perfect'
+    union all select 'm13_14',min(dt) from (
+      select dt from habits,account where (category='hydration' or id::text=water->>'habitId') and frequency='daily'
+        and case when id::text=water->>'habitId' and water->>'separate'='true' then amount>=own_goal else met end
+      union all select dt from checks where hid is null and not weekly and met and label ~* '\m(water|hydration)\M') hydration
+    union all select 'm13_18',min(dt) from completed where category='reading' or name ~* '\m(read|reading)\M'
+    union all select 'm13_19',min(weigh_date) from public.weigh_ins where user_id=uid and weigh_date<=d
+    union all select 'm13_20',min(dt) from completed where name ~* '\m(no alcohol|alcohol[- ]free|sober|avoid alcohol|no drinking)\M'
+    union all select 'm14_'||k||'_'||tier,min(dt) from milestones join scores using(k) where val>=target group by k,tier
   ), awards(id,edition,earned) as (
-    select 'm13_4','once',min(start_date) from public.challenges where user_id=uid and start_date<=d
+    select id,'once',earned from phase3 union all select 'm13_4','once',min(start_date) from public.challenges where user_id=uid and start_date<=d
     union all select 'm13_12','once',min(log_date) from public.food_entries where user_id=uid and log_date<=d
     union all select 'm13_6','once',min(day_key) from sessions
     union all select 'm13_'||(k+4),'once',min(day_key) from series where k between 3 and 7 group by k
@@ -59,7 +169,12 @@ begin
     union all select 'm15_month','once',min((first_day+interval '1 month')::date-1) from months where kinds=5 and first_day+interval '1 month'<=d
   )
   select coalesce((select jsonb_agg(jsonb_build_object('id',id,'edition',edition,'earned',earned)) from awards where earned is not null),'[]'),
-    jsonb_build_object('series',coalesce((select jsonb_object_agg(k,total) from (select k,max(total) total from series group by k) q),'{}'),
+    jsonb_build_object(
+      'consistency',coalesce((select jsonb_object_agg(k,val) from (select k,max(val) val from scores group by k) best),'{}'),
+      'current',(select count(*) from runs where state='perfect' and grp=(select max(grp) from runs)),
+      'joined',(select joined from account),
+      'calendar',coalesce((select jsonb_object_agg(dt,state) from days),'{}'),
+      'series',coalesce((select jsonb_object_agg(k,total) from (select k,max(total) total from series group by k) q),'{}'),
       'week',coalesce((select kinds from weeks where monday=d-(extract(isodow from d)::int-1)),0),
       'month',coalesce((select kinds from months where first_day=date_trunc('month',d)::date),0))
     into results,metrics;

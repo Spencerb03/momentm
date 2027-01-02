@@ -8,7 +8,7 @@ import { usePrefs } from "@/lib/prefsStore";
 import { useDrafts } from "@/components/drafts/Drafts";
 import {mealKey} from "./mealDraft";
 import { useNutrition } from "@/components/NutritionProvider";
-import { servingBasis, mealAt, macros, meals, totals, goalOn, extraFacts, extraTotal } from "@/lib/nutrition";
+import { servingBasis, mealAt, macroStatus, macros, meals, totals, goalOn, extraFacts, extraTotal } from "@/lib/nutrition";
 import WaterCard from "@/components/water/WaterCard";
 import WeeklyChart, { CalendarPicker } from "./WeeklyChart";
 import {importedFoods} from "@/lib/recipeImport";
@@ -124,9 +124,11 @@ function FoodLog({ today, initial, openGoals }: { today: string; initial: string
           {macros.map(({key, label}) => {
             const goal = targets?.[key];
             const value = sum[key];
+            const status=goal==null?null:macroStatus(key,value,goal);
             return <div key={key}>
               <div className={styles.row}><strong>{label}</strong><span>{pretty(value)} / {goal ?? "—"} g</span></div>
-              <div className={styles.track}><div style={{ width: (goal ? Math.min(100, value / goal * 100) : 0) + "%" }} /></div>
+              <div className={styles.track} data-over={status?.over}><div style={{ width: (goal ? Math.min(100, value / goal * 100) : status?.over?100:0) + "%" }} /></div>
+              {status && <small>{status.text}</small>}
             </div>;
           })}
         </div>

@@ -2,7 +2,7 @@
 import {useRef,useState} from "react";
 import Image from "next/image";
 import {Trophy,tracked,useAwards} from "@/components/Awards";
-import {todayKey,weekRange,formatLongDate} from "@/lib/dates";
+import {parseDateKey,toDateKey,todayKey,weekRange,formatLongDate} from "@/lib/dates";
 import {workoutStats} from "@/lib/stats";
 import catalog from "./catalog.json";
 import styles from "./awards.module.css";
@@ -23,6 +23,11 @@ export default function Achievements(){
   function progress(a:Award){
     const series=a.id.match(/^m15_([1-7])_/i)?.[1];
     const goal=Number(a.threshold?.replaceAll(",",""));
+    const group=a.id.match(/^m14_([1-7])_/i)?.[1];
+    if(group && goal){
+      const unit=["","perfect days","consecutive days","perfect weeks","perfect months","habit completions","active days","years"][Number(group)];
+      return {value:metrics?.consistency?.[group]??0,goal,unit};
+    }
     if(series && goal){
       const total=metrics?.series[series]??0;
       return {value:series==="2"?total/60:total,goal,unit:series==="2"?"hours":"workouts"};
@@ -108,6 +113,7 @@ export default function Achievements(){
           <Badge award={selected} earned={!!earned[selected.id]}/>
           <h2>{selected.name}</h2>
           <p>{selected.requirement}</p>
+          {selected.id.startsWith("m14_2_") && <small>Current streak {metrics?.current??0} · Best {metrics?.consistency?.[2]??0} days</small>}
           {selectedProgress && <>
             <progress className={styles.meter} max={selectedProgress.goal} value={Math.min(selectedProgress.goal,selectedProgress.value)}/>
             <small>{Number(selectedProgress.value.toFixed(2))} / {selectedProgress.goal} {selectedProgress.unit}</small>
@@ -148,6 +154,7 @@ function Statistics(){
     rows.push(["Average daily "+k,Math.round(food.reduce((n,f)=>n+f[k]*f.servings,0)/dates.size)+(k==="calories"?" cal":" g")]);
   }
   return <>
+    <ConsistencyCalendar/>
     <select className="input" aria-label="Time period" value={period} onChange={e=>setPeriod(e.target.value)}>
       {["This week","This month","This year","All time","Custom"].map(o=><option key={o}>{o}</option>)}
     </select>
@@ -157,4 +164,38 @@ function Statistics(){
       <small>Nutrition averages include only days with food logged.</small>
     </details>}
   </>;
+}
+
+function ConsistencyCalendar(){
+  const {metrics}=useAwards();
+  const today=todayKey();
+  const [month,setMonth]=useState(today.slice(0,7));
+  if(!metrics?.calendar)return <p>Consistency tracking needs the Phase 3 database update.</p>;
+  const first=parseDateKey(month+"-01");
+  const offset=(first.getDay()+6)%7;
+  function shift(n:number){
+    return toDateKey(new Date(first.getFullYear(),first.getMonth()+n,1)).slice(0,7);
+  }
+  const length=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
+  const labels:Record<string,string>={perfect:"Perfect",partial:"Partial",missed:"Missed",rest:"Unscheduled",pending:"In progress",unknown:"Unknown"};
+  return <section className="card stack-tight">
+    <h2>Consistency</h2>
+    <small>Perfect day streak · {metrics.current} current · {metrics.consistency?.[2]??0} best</small>
+    <div className={styles.heading}>
+      <button className="btn" aria-label="Previous month" onClick={()=>setMonth(shift(-1))}>‹</button>
+      <strong>{first.toLocaleDateString(undefined,{month:"long",year:"numeric"})}</strong>
+      <button className="btn" aria-label="Next month" disabled={month>=today.slice(0,7)} onClick={()=>setMonth(shift(1))}>›</button>
+    </div>
+    <div className={styles.calendar}>
+      {["M","T","W","T","F","S","S"].map((day,i)=><small key={i}>{day}</small>)}
+      {Array.from({length},(_,i)=>{
+        const date=month+"-"+String(i+1).padStart(2,"0");
+        const state=date>today?"future":metrics.calendar?.[date]??(date<(metrics.joined??today)?"unknown":"rest");
+        return <span key={date} data-state={state} style={{gridColumnStart:i===0?offset+1:undefined}}
+          aria-current={date===today?"date":undefined} aria-label={date+" "+(labels[state]??"Future")} title={labels[state]}>{i+1}</span>;
+      })}
+    </div>
+    <div className={styles.legend}>{Object.entries(labels).map(([key,label])=><small key={key}><i data-state={key}/>{label}</small>)}</div>
+    <small className="muted">Unscheduled and unknown days pause your streak. Weekly goals count toward weeks and months only.</small>
+  </section>;
 }

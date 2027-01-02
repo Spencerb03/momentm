@@ -1,3 +1,4 @@
+import {awardsChanged} from "./awards";
 // All database reads/writes for habits. Pages call these functions instead of
 // talking to Supabase directly, so storage details live in one place.
 // Row Level Security (supabase/schema.sql) guarantees each user only ever
@@ -37,6 +38,7 @@ export async function createHabit(input: HabitInput,id?:string): Promise<Habit> 
     .select()
     .single();
   if (error) throw new Error(error.message);
+  awardsChanged();
   return toHabit(data as Habit);
 }
 
@@ -68,6 +70,7 @@ export async function restoreHabit(id: string): Promise<Habit> {
 export async function deleteHabit(id: string): Promise<void> {
   const { error } = await db().from("habits").delete().eq("id", id);
   if (error) throw new Error(error.message);
+  awardsChanged();
 }
 
 async function patchHabit(id: string, changes: Partial<Habit>): Promise<Habit> {
@@ -78,6 +81,7 @@ async function patchHabit(id: string, changes: Partial<Habit>): Promise<Habit> {
     .select()
     .single();
   if (error) throw new Error(error.message);
+  awardsChanged();
   return toHabit(data as Habit);
 }
 

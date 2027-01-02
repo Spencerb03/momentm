@@ -179,3 +179,10 @@ export function recipePlate(items:FoodInput[],recipe:Recipe,name:string,portion:
   const facts=recipeServing(included,{yieldCount:1,grams:null},name);
   return {...facts,serving:"1 adjusted portion"};
 }
+
+export function macroStatus(key:typeof macros[number]["key"],value:number,goal:number){
+  const delta=Math.round((value-goal)*10)/10;
+  const over=delta>0 && key!=="protein";
+  const text=over?`${delta} g over`:delta<0?`${-delta} g left`:"Goal met";
+  return {over,text};
+}

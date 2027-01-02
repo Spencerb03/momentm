@@ -1,3 +1,4 @@
+import {awardsChanged} from "./awards";
 // Database reads/writes for weigh-ins.
 //
 // Profile weight and weigh-ins stay linked: the profile's weight is always the
@@ -33,6 +34,7 @@ export async function saveWeighIn(date: string, weightKg: number): Promise<Weigh
     .single();
   if (error) throw new Error(weightError(error.message));
   await syncProfileWeight();
+  awardsChanged();
   return toWeighIn(data as WeighIn);
 }
 
@@ -40,6 +42,7 @@ export async function deleteWeighIn(id: string): Promise<void> {
   const { error } = await db().from("weigh_ins").delete().eq("id", id);
   if (error) throw new Error(weightError(error.message));
   await syncProfileWeight();
+  awardsChanged();
 }
 
 /**

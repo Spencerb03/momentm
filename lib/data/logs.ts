@@ -1,3 +1,4 @@
+import {awardsChanged} from "./awards";
 // All database reads/writes for habit logs (one row per habit per day).
 // Row Level Security only lets a user log against their own habits.
 
@@ -48,6 +49,7 @@ export async function setLogValue(
     .select()
     .single();
   if (error) throw new Error(error.message);
+  awardsChanged();
   return toLog(data as HabitLog);
 }
 
@@ -59,4 +61,5 @@ export async function clearLog(habitId: string, logDate: string): Promise<void> 
     .eq("habit_id", habitId)
     .eq("log_date", logDate);
   if (error) throw new Error(error.message);
+  awardsChanged();
 }

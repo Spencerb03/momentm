@@ -1,3 +1,4 @@
+import {awardsChanged} from "./awards";
 // Database reads/writes for challenges. Row Level Security keeps everything
 // scoped to the signed-in user.
 
@@ -54,6 +55,7 @@ export async function editRequirement(row:ChallengeRequirement,next:RequirementS
     .eq("id",row.id).eq("rule_version",version).select("id").maybeSingle();
   if(error)throw Error(error.message);
   if(!data)throw Error("This challenge changed elsewhere. Reload before editing.");
+  awardsChanged();
 }
 
 export async function listChecks(requirementIds: string[]): Promise<ChallengeCheck[]> {
@@ -108,6 +110,7 @@ export async function setChallengeStatus(
   endedOn: string,
 ): Promise<void> {
   check(await db().from("challenges").update({ status, ended_on: endedOn }).eq("id", id));
+  awardsChanged();
 }
 
 export async function setCheck(requirementId: string, date: string, on: boolean): Promise<void> {
@@ -126,6 +129,7 @@ export async function setCheck(requirementId: string, date: string, on: boolean)
         .eq("check_date", date),
     );
   }
+  awardsChanged();
 }
 
 export async function setCheatDay(challengeId: string, date: string, on: boolean): Promise<void> {
@@ -144,6 +148,7 @@ export async function setCheatDay(challengeId: string, date: string, on: boolean
         .eq("day_date", date),
     );
   }
+  awardsChanged();
 }
 
 export type ActiveChallenge = {
@@ -192,9 +197,11 @@ export async function listPauses(challengeId?: string): Promise<ChallengePause[]
 }
 
 export async function pauseChallenge(challengeId: string, date: string): Promise<ChallengePause> {
-  return check(
+  const saved=check<ChallengePause>(
     await db().from("challenge_pauses").insert({ challenge_id: challengeId, start_date: date }).select().single(),
   );
+  awardsChanged();
+  return saved;
 }
 
 /** Ends a pause. Resuming on the day it started removes it (no days were paused). */
@@ -204,6 +211,7 @@ export async function resumeChallenge(pause: ChallengePause, date: string): Prom
   } else {
     check(await db().from("challenge_pauses").update({ end_date: date }).eq("id", pause.id));
   }
+  awardsChanged();
 }
 
 export async function listExemptions(requirementIds: string[]): Promise<ChallengeExemption[]> {
@@ -223,16 +231,19 @@ export async function listExemptions(requirementIds: string[]): Promise<Challeng
 /** Excuse (on = true) or un-excuse one requirement on one day. */
 export async function setExemption(requirementId: string, date: string, on: boolean): Promise<ChallengeExemption | null> {
   if (on) {
-    return check(
+    const saved=check(
       await db()
         .from("challenge_exemptions")
         .upsert({ requirement_id: requirementId, exempt_date: date }, { onConflict: "requirement_id,exempt_date" })
         .select()
         .single(),
     );
+    awardsChanged();
+    return saved;
   }
   check(
     await db().from("challenge_exemptions").delete().eq("requirement_id", requirementId).eq("exempt_date", date),
   );
+  awardsChanged();
   return null;
 }
