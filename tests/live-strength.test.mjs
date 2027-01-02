@@ -24,3 +24,10 @@ test("bodyweight needs positive whole reps and negative loads are rejected",()=>
   assert.equal(validSet({...blankRow(),reps:"8.5"}),false);
   assert.equal(validSet({...blankRow(),reps:"8",weight:"-10"}),false);
 });
+test("timed holds save seconds without adding repetitions or volume",()=>{
+  const rows=[{weight:"",reps:"45",done:true}];
+  const [set]=completed([{...lift,name:"Plank",timed:true,paired:false,rows}]);
+  assert.equal(set.seconds,45);
+  assert.equal(set.reps,0);
+  assert.equal(set.weight,0);
+});

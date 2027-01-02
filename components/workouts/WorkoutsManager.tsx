@@ -1,6 +1,7 @@
 "use client";
 // Workouts page: log a workout and browse / edit / delete workout history.
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import {useDrafts} from "@/components/drafts/Drafts";
 import {ActiveBanner,useStartWorkout} from "./LiveWorkout";
@@ -20,7 +21,9 @@ import type { PlannedWorkout, Workout, WorkoutInput } from "@/lib/types";
 // any other string = id of the workout being edited.
 type Editing = null | "new" | "generate" | "again" | string;
 
+const ExerciseLibrary=dynamic(()=>import("./ExerciseLibrary"),{ssr:false});
 export default function WorkoutsManager() {
+  const [library,setLibrary]=useState(false);
   const {entries}=useDrafts();
   const {active,ready,start}=useStartWorkout();
   const [workouts, setWorkouts] = useState<Workout[] | null>(null);
@@ -156,6 +159,12 @@ export default function WorkoutsManager() {
           {!active && <button type="button" className="btn" disabled={!ready} onClick={()=>{
             try {start({...emptyWorkout(todayKey(),workoutDefaults()),activity:"strength"});} catch(err){setError((err as Error).message);}
           }}>Start strength</button>}
+          <button type="button" className="btn" onClick={()=>setLibrary(true)}>Exercise library</button>
+          {library && <ExerciseLibrary workouts={workouts??[]} date={todayKey()} close={()=>setLibrary(false)} starting
+            add={active||!ready?undefined:items=>{
+              try{start({...emptyWorkout(todayKey(),workoutDefaults()),activity:"strength"},null,undefined,items);}
+              catch(err){setError((err as Error).message);}
+            }}/>}
           <button type="button" className="btn" onClick={() => setEditing("new")}>
             Log past workout
           </button>

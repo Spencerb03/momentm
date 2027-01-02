@@ -1,7 +1,7 @@
 import type {SetGroup} from "./types";
 
 export type LiftRow={weight:string;reps:string;done:boolean;previous?:string;edited?:boolean};
-export type Lift={id:string;name:string;unit:"lb"|"kg";paired:boolean;rows:LiftRow[];independent?:boolean;collapsed?:boolean};
+export type Lift={id:string;name:string;unit:"lb"|"kg";paired:boolean;timed?:boolean;body?:boolean;note?:string;rows:LiftRow[];independent?:boolean;collapsed?:boolean};
 export const blankRow=():LiftRow=>({weight:"",reps:"",done:false});
 export function validSet(row:LiftRow){
   const reps=Number(row.reps),weight=Number(row.weight);
@@ -17,7 +17,7 @@ export function editSet(lift:Lift,index:number,field:"weight"|"reps",value:strin
 }
 export function completed(lifts:Lift[]):SetGroup[]{
   return lifts.flatMap(l=>l.rows.filter(r=>r.done && validSet(r)).map(r=>({
-    name:l.name,sets:1,reps:Number(r.reps),weight:Number(r.weight)*(l.paired?2:1),unit:l.unit
+    name:l.name,sets:1,reps:l.timed?0:Number(r.reps),...(l.timed?{seconds:Number(r.reps)}:{}),weight:Number(r.weight)*(l.paired?2:1),unit:l.unit
   })));
 }
 export function priorRows(groups:SetGroup[],unit:Lift["unit"],paired:boolean):LiftRow[]{

@@ -4,6 +4,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useDrafts } from "@/components/drafts/Drafts";
 import { activeId,activeContent,clockLabel,draftUrl,elapsed,type Clock,type WorkoutFields } from "@/lib/workoutDrafts";
+import type {Lift} from "@/lib/liveStrength";
 import type {WorkoutInput} from "@/lib/types";
 import {todayKey,toDateKey} from "@/lib/dates";
 import {emptyWorkout} from "@/lib/workouts";
@@ -15,11 +16,13 @@ export function useStartWorkout() {
   const router=useRouter();
   const active=entries.find(e=>e.id===activeId&&(e.content||e.conflict));
   const ready=!!store && status!=="Checking account…";
-  function start(input?:WorkoutInput,planned:number|null=null,planId?:string) {
+  function start(input?:WorkoutInput,planned:number|null=null,planId?:string,lifts?:Lift[]) {
     if (!ready || active) throw Error("Resume your existing workout first.");
     const prefs=cachedPrefs();
     const w=input??emptyWorkout(todayKey(),{duration:prefs.default_duration,difficulty:prefs.default_difficulty});
-    if (!store.save(activeId,activeContent(w,planned,planId),null)) throw Error("Could not start a timer. Check Drafts.");
+    const content=activeContent(w,planned,planId);
+    if(lifts)(content.fields as WorkoutFields).log.lifts=lifts;
+    if (!store.save(activeId,content,null)) throw Error("Could not start a timer. Check Drafts.");
     void store.sync();
     router.push(draftUrl(activeId));
   }
